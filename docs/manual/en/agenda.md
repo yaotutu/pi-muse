@@ -17,7 +17,7 @@ This guide explains the 「日程」 (Agenda) capability: one set of **items** c
 
 ## Use Agenda in the Client {#use-in-client}
 
-1. Open 日程 (Agenda) in the bottom bar. The page shows a month calendar on top and the item list below; both read the same server-side facts.
+1. Open 日程 (Agenda). In phone portrait, the item list sits below the calendar; in tablet landscape, the calendar sits to the left of the list. Both read the same server-side data.
 2. The calendar marks the day's schedule (event icon), deadline (flag icon), and pending reminders (alarm icon). Tap a day to filter the list to that day, and tap it again to clear the filter.
 3. Above the list you can switch between 未完成 (Unfinished) and 全部 (All). The toolbar search button matches the title and notes; submit the keyword with the keyboard's search key.
 4. Tap the 「新建事项」 (New item) icon in the top right to create an item: the title is required and notes are optional. 安排时间 (Schedule) and 截止时间 (Deadline) can take a date only, or a date plus a time. Items without any time show up in the list but not on the calendar.
@@ -30,7 +30,7 @@ This guide explains the 「日程」 (Agenda) capability: one set of **items** c
 The main assistant routes explicit agenda requests to the Agenda Assistant. Each call runs in a clean in-memory session with no inherited chat history, and its tool set is fixed to five tools: item search, create, update, reminder management, and the current-time query.
 
 - 「提醒我交电费」 (Remind me to pay the electricity bill): creates an unfinished item. Without a date it asks no follow-up question and adds no reminder.
-- 「周五提醒我交电费」 (Remind me on Friday to pay the electricity bill): the assistant first confirms the server's current date and time zone, then stores an absolute reminder. When you give a date without a time, the server uses 09:00.
+- 「周五提醒我交电费」 (Remind me on Friday to pay the electricity bill): the assistant first checks the server's date and time zone, then stores a reminder. When you give a date without a time, the server uses 09:00. Follow up with “Move it to four in the afternoon” to update that same Friday reminder.
 - 「周五下午三点看牙」 (Dentist on Friday at 3 p.m.): stores the schedule start only; it does not guess an end time and does not add a reminder.
 - 「最晚周五交」 (Submit by Friday at the latest): stores the deadline date only.
 

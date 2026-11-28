@@ -50,13 +50,28 @@ const timeFields = ({ scheduleStart, scheduleEnd, due, timeZone }: {
   return { schedule, due: deadline };
 };
 
-const reminderChange = z.discriminatedUnion("action", [
-  z.strictObject({ action: z.literal("add"), itemId, reminder: agendaReminderInputSchema }),
-  z.strictObject({ action: z.literal("replace"), itemId, reminderId, reminder: agendaReminderInputSchema }),
-  z.strictObject({ action: z.literal("cancel"), itemId, reminderId }),
-]);
+const reminderInput = z.strictObject({
+  action: z.enum(["add", "replace", "cancel"]).describe("Use replace to reschedule an existing reminder. Use add only for a new additional reminder"),
+  itemId,
+  reminderId: reminderId.optional().describe("Required for replace and cancel: copy the existing reminder ID from agenda_search"),
+  at: moment.optional().describe("For a fixed reminder, YYYY-MM-DDTHH:mm in server local time, or YYYY-MM-DD to use 09:00"),
+  kind: z.enum(["before_start", "before_due"]).optional().describe("Set only for a relative reminder; use with offsetMinutes instead of at"),
+  offsetMinutes: z.number().int().min(0).max(43_200).optional(),
+});
 
-// 模型和 HTTP 共用入参定义；工具只暴露专职角色所需的操作。
+// 模型使用顶层字段表达提醒操作，写入仍由领域服务统一校验。
+const reminderTiming = ({ at, kind, offsetMinutes }: z.output<typeof reminderInput>) => {
+  const mixedTiming = at !== undefined && (kind !== undefined || offsetMinutes !== undefined);
+  const timing = at === undefined ? { kind, offsetMinutes }
+    : calendarDateSchema.safeParse(at).success ? { kind: "absolute", date: at } : { kind: "absolute", at };
+  const parsed = agendaReminderInputSchema.safeParse(timing);
+  if (mixedTiming || !parsed.success) {
+    throw new AgendaError("INVALID_INPUT", "Use at for a fixed reminder, or kind and offsetMinutes for a relative reminder");
+  }
+  return parsed.data;
+};
+
+// 工具只暴露专职角色所需的操作。
 const agendaTool = <S extends z.ZodType>(
   name: string, description: string, schema: S, run: (value: z.output<S>) => unknown,
 ) => {
@@ -101,24 +116,33 @@ const createTools = (agenda: AgendaService, record?: SubagentChatRunContext["rec
       if (item.schedule) return saved(item, "schedule_created", item.schedule.start, item.schedule.timeZone);
       return saved(item, "item_created", item.due?.value, item.due?.timeZone);
     }),
-    agendaTool("agenda_update", "Modify or complete one existing item by ID. Omitted fields stay as saved; null clears scheduleStart, due or notes.",
+    agendaTool("agenda_update", "Modify one existing item by ID. For completion pass only itemId and completed: true. Omitted fields stay as saved; null clears scheduleStart, due or notes.",
       updateInput, async ({ itemId: id, title, notes, completed, ...times }) => {
         const patch = { title, notes, completed, ...timeFields(times) };
+        if (Object.values(patch).every((value) => value === undefined)) {
+          throw new AgendaError("INVALID_INPUT", "Provide at least one change, such as completed: true to complete the item");
+        }
         const item = await agenda.update(id, patch);
         return saved(item, patch.completed ? "item_completed" : "item_updated",
           patch.schedule ? item?.schedule?.start : patch.due ? item?.due?.value : undefined,
           patch.schedule ? item?.schedule?.timeZone : item?.due?.timeZone);
       }),
-    agendaTool("agenda_reminder", "Add, replace or cancel a reminder on one existing item by ID. To edit or cancel, use its saved reminder ID.", z.strictObject({ change: reminderChange }), async ({ change: input }) => {
-      if (input.action === "add") {
-        const item = await agenda.addReminder(input.itemId, input.reminder);
+    agendaTool("agenda_reminder", "Add, reschedule or cancel a reminder. For rescheduling, use action replace with the saved reminderId and the new at, for example 2030-05-03T16:00.", reminderInput, async (input) => {
+      const { action, itemId, reminderId, at, kind, offsetMinutes } = input;
+      if (action === "add") {
+        if (reminderId !== undefined) throw new AgendaError("INVALID_INPUT", "Use action replace with reminderId to reschedule an existing reminder");
+        const item = await agenda.addReminder(itemId, reminderTiming(input));
         return saved(item, "reminder_added", item?.reminders.at(-1)?.fireAt);
       }
-      if (input.action === "replace") {
-        const item = await agenda.replaceReminder(input.itemId, input.reminderId, input.reminder);
-        return saved(item, "item_updated", item?.reminders.find((reminder) => reminder.id === input.reminderId)?.fireAt);
+      if (reminderId === undefined) throw new AgendaError("INVALID_INPUT", `action ${action} requires reminderId from agenda_search`);
+      if (action === "replace") {
+        const item = await agenda.replaceReminder(itemId, reminderId, reminderTiming(input));
+        return saved(item, "item_updated", item?.reminders.find((reminder) => reminder.id === reminderId)?.fireAt);
       }
-      return saved(await agenda.cancelReminder(input.itemId, input.reminderId), "item_updated");
+      if (at !== undefined || kind !== undefined || offsetMinutes !== undefined) {
+        throw new AgendaError("INVALID_INPUT", "action cancel takes only itemId and reminderId; use replace for a timing change");
+      }
+      return saved(await agenda.cancelReminder(itemId, reminderId), "item_updated");
     }),
   ];
 };
@@ -130,7 +154,8 @@ export const createAgendaSubagent = ({ agenda, config, layout, modelRuntime }: A
   routingHint: "Always delegate personal to-dos, appointments, deadlines, one-off personal reminders and explicit item completions to `agenda` before replying. " +
     "For example, ‘提醒我交电费’ is an undated to-do; delegate immediately without asking for a time. ‘周五提醒我交电费’ is a personal reminder; delegate immediately without asking for an hour. " +
     "‘周五下午三点看牙’ is an appointment, ‘最晚周五交’ is a deadline, and ‘电费交了’ explicitly completes a to-do. " +
-    "Pass the user's wording and any known item ID. Ordinary life updates without an item action do not require a write.",
+    "For follow-up edits, pass the target and timing from the conversation, along with the user's exact change and any known item ID. " +
+    "Report the saved reminder time and app status without promising a push notification or future message. Ordinary life updates without an item action do not require a write.",
   triggers: ["chat"],
   executionPolicy: { stateless: true, parallelAllowed: false },
   prompts: () => [builtinSection("chat", "日程任务提示词", "chat", promptPath)],

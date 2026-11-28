@@ -295,6 +295,8 @@ export async function createFakeModel() {
       const task = last.replace(/^Task: /, "");
       if (declaresTool("subagent")) {
         event(toolCall("subagent", { mode: "single", tasks: [{ agent: "agenda", task }] }));
+      } else if (declaresTool("agenda_search") && (last.includes("move") || last.includes("empty-update"))) {
+        event(toolCall("agenda_search", { q: "电费测试事项" }));
       } else if (declaresTool("agenda_create")) {
         event(toolCall("agenda_create", {
           title: "电费测试事项",
@@ -307,12 +309,26 @@ export async function createFakeModel() {
       res.end("data: [DONE]\n\n");
       return;
     }
+    if (last.includes("AGENDA-FIXTURE") && declaresTool("agenda_reminder") && pendingToolResult) {
+      const result = textOf(pendingToolResult.content);
+      if (result.startsWith("[")) {
+        const [item] = JSON.parse(result) as { id: string; reminders: { id: string }[] }[];
+        if (!item?.reminders[0]) throw new Error("Agenda search fixture requires an existing reminder");
+        const call = last.includes("empty-update") ? toolCall("agenda_update", { itemId: item.id })
+          : toolCall("agenda_reminder", {
+            action: "replace", itemId: item.id, at: "2030-05-03T16:00",
+            ...(last.includes("missing-id") ? {} : { reminderId: item.reminders[0].id }),
+          });
+        event(call);
+        event({}, "tool_calls");
+        res.end("data: [DONE]\n\n");
+        return;
+      }
+    }
     if (last.includes("AGENDA-FIXTURE split") && declaresTool("agenda_reminder") && pendingToolResult) {
       const item = JSON.parse(textOf(pendingToolResult.content)) as { id: string; reminders: unknown[] };
       if (!item.reminders.length) {
-        event(toolCall("agenda_reminder", { change: {
-          action: "add", itemId: item.id, reminder: { kind: "absolute", date: "2030-05-03" },
-        } }));
+        event(toolCall("agenda_reminder", { action: "add", itemId: item.id, at: "2030-05-03" }));
         event({}, "tool_calls");
         res.end("data: [DONE]\n\n");
         return;
