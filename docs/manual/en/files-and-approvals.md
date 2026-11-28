@@ -38,7 +38,7 @@ Limits:
 
 ## Browse Workspace Files {#manage-workspace-files}
 
-1. Open 「工作区文件」 (Workspace files) from the top-left menu of the chat. This is a secondary page without a bottom bar that shows the shared workspace of the connected server; every conversation opens the same directory.
+1. Open the session list from the chat app bar and select 「工作区文件」 (Workspace files). This page shows the shared workspace of the connected server; every conversation opens the same directory.
 2. Tap a folder to open it, tap 「刷新目录」 (Refresh directory) to update the list, and use Back to return to the parent.
 3. Text files are shown as selectable source. Markdown, HTML, and SVG all open as untrusted text and are neither rendered nor executed.
 4. PNG, JPEG, GIF, and WebP can be zoomed; other binary files show their name and size. The server reads files up to 8 MiB.

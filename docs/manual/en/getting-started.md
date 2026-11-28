@@ -92,7 +92,7 @@ Restarting the service does not rerun expired one-off reminders, and failed jobs
    - On a LAN, enter the computer's actual address, such as `http://192.168.1.100:12330`, and allow inbound port `12330` through the computer firewall.
 3. Open Pi Muse:
    - Before the first connection, the app shows a centered welcome sign-in screen. Enter the address and key there, then tap 「连接」 (Connect).
-   - Once connected, open 「设置」 (Settings) from the bottom bar and pick 「服务器连接」 (Server connection). The same form is used to inspect or change the address and key, and its button reads 「保存并连接」 (Save & connect).
+   - Once connected, open 「设置」 (Settings) and pick 「服务器连接」 (Server connection). The same form is used to inspect or change the address and key, and its button reads 「保存并连接」 (Save & connect).
 4. On the form, enter:
    - 「服务器地址」 (Server address): the server base address, without `/api`, `/docs`, or a trailing path slash.
    - 「访问密钥」 (Access key): the `server.accessKey` from the configuration file, not `model.apiKey`.
@@ -103,7 +103,7 @@ The client stores only the server address and the Token issued by the server; th
 
 ## Send a message and receive a reply {#send-first-real-reply}
 
-1. Tap 聊天 (Chat) in the bottom bar to enter the main chat. Open the top-left menu for the session drawer to create or switch conversations; the current session name is shown centered at the top.
+1. Tap 聊天 (Chat) to enter the main chat. Use the menu in the top app bar to access the session list and create or switch sessions.
 2. Enter text and optionally tap 「添加附件」 (Add attachment) on the left of the composer to pick images or text files to send with that message.
 3. Replies stream into the conversation. The model's ordinary `write` / `edit` calls on workspace files land directly on disk and are no longer gated by per-operation approval; only controlled operations (for example `skills.save`) suspend the run and wait for a full preview plus human approval.
 4. While a reply is being generated, tap 「停止回复」 (Stop reply) in the composer. If the run started on this device, entering the next message or adding an attachment offers 「停止并发送」 (Stop and send); the client sends it only after confirming the stop and syncing history.

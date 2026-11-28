@@ -32,7 +32,7 @@ Plain-text replies with zero steps are not recorded here.
 
 ## Create and Control Scheduled Jobs {#scheduled-jobs}
 
-1. Open 聊天 (Chat) in the bottom bar to enter a session. A new job belongs to the session that creates it.
+1. Open 聊天 (Chat) to enter a session. A new job belongs to the session that creates it.
 2. State the job content and its one-time or daily time in a message. For example: “Create a daily job at 09:00 to summarize today's todo items” or “Create a one-time job tomorrow at 09:00 Shanghai time to remind me to review the checklist.”
 3. Wait for the model to actually call the `schedule` tool. A successful result should include the job ID and next execution time; a natural-language promise is not a scheduled job.
 4. Open 「会话详情 → 定时任务」 to review the current session's jobs: title, time, status, last result, and errors. The list is read-only; when refreshing fails, tap 「刷新失败，点此重试」 (Refresh failed, tap to retry).
@@ -43,7 +43,7 @@ A one-time time must include an explicit timezone. A daily job uses `HH:mm`, int
 
 ## Create and Control Web Monitors {#web-monitors}
 
-1. Open 聊天 (Chat) in the bottom bar to enter a session. Monitor notifications go to the origin session.
+1. Open 聊天 (Chat) to enter a session. Monitor notifications go to the origin session.
 2. Provide a public HTTP(S) URL, trigger condition, and check interval of at least five minutes. For example: “Monitor `https://example.com/product` and notify me when ‘restock’ appears; check every 5 minutes.”
 3. There are only two trigger conditions: `change` means the content fingerprint changes; `contains` means a specified keyword changes from not matched to matched and requires a keyword.
 4. Wait for the model to actually call the `monitor` tool, then use its list result to check the condition, interval, accumulated checks, and errors. 「会话详情 → 定时任务」 can refresh the view of the current session's monitors with their title, status, condition, and errors; that page is read-only, while pause, resume, stop, and delete use the server interfaces `POST /api/monitors/:id/control` (pause/resume/stop) and `DELETE /api/monitors/:id` and require confirmation.

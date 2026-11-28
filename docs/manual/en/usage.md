@@ -4,7 +4,7 @@ This page keeps only capability entry points. Detailed procedures live in their 
 
 ## Conversations and Sessions {#conversations-and-agents}
 
-The client's bottom bar has three primary entries: 聊天 (Chat), 日程 (Agenda), and 设置 (Settings), plus a not-yet-enabled 新闻 (News) placeholder. Chat opens the current session, and the side drawer creates or switches sessions. The server retains topic-session foundations with isolated chat histories and active runs, while assistant instructions and skill switches are shared globally. All sessions share one flat workspace. Chat supports streaming replies, stopping, and stop-and-send; see [Conversations](conversations-and-agents.md) and [Instructions and prompts](instructions.md). Current source capabilities do not mean the installed APK has been updated; check its Release.
+The client's primary destinations are 聊天 (Chat), 日程 (Agenda), and 设置 (Settings). They appear in the bottom bar in phone portrait and in a left rail in wider windows. Chat opens the current session, and the session list lets you create or switch sessions. The server retains topic-session foundations with isolated chat histories and active runs, while assistant instructions and skill switches are shared globally. All sessions share one flat workspace. Chat supports streaming replies, stopping, and stop-and-send; see [Conversations](conversations-and-agents.md) and [Instructions and prompts](instructions.md). Current source capabilities do not mean the installed APK has been updated; check its Release.
 
 ## Attachments, Files, and Approvals {#files-and-approvals}
 

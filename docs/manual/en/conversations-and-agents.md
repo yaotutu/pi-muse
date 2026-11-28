@@ -8,7 +8,7 @@ Follow [Getting started](getting-started.md#connect-mobile-client) and connect t
 
 ## Session boundaries {#session-model}
 
-Tap the top-left menu button to open the side drawer, which lists every session and offers 「新建会话」 (New session). The current session name is shown centered at the top. The bottom of the drawer provides 「工作区文件」 (Workspace files) and 「设置」 (Settings). Switching sessions or opening Settings keeps each session's draft and running reply.
+The top app bar shows the current session name. Use its menu button to access the session list, 「新建会话」 (New session), and 「工作区文件」 (Workspace files). In narrow windows the list opens in a drawer. In wider windows with room for two panes the session list is collapsible. The drawer also provides 「设置」 (Settings). Switching sessions or opening Settings keeps each session's draft and running reply.
 
 The server retains multiple topic sessions: each session has its own chat history and active runs, while identity profile, assistant instructions, skill switches, long-term memory, and the workspace are instance-global and shared by every session. Memory is retrieved on demand rather than loaded in full each turn.
 

@@ -7,7 +7,7 @@ This page explains the client's settings entries, appearance, server connection,
 - Complete the first connection as described in [Quick Start](getting-started.md#connect-mobile-client). Before the app is connected it only shows the centered welcome sign-in screen, so the settings screen is unreachable; appearance, connection maintenance, MCP servers, subagents, SMS sync, and app updates all become available after connecting.
 - Assistant and user profiles are stored on the server and shared by all sessions. Theme and palette preferences are stored only on this device.
 
-In portrait or narrow windows, the settings home is a list page: tap an entry to open its page and Back returns to the settings home; the bottom bar keeps 「聊天」 (Chat) available. In landscape wide-screen layouts such as tablets, navigation moves to a vertical rail on the right to free vertical space, and every settings entry renders in a unified left-menu, right-detail split pane.
+Open Settings from the bottom bar in phone portrait or from the left navigation rail in wider windows. When space permits, as on a landscape tablet, the settings list and details appear side by side. In a single pane, tap an entry to open it and use Back to return to the list.
 
 ## Settings home {#settings-home}
 
@@ -77,9 +77,9 @@ You can save metadata first and then upload the images one by one. A pack appear
 
 ## Appearance {#appearance}
 
-1. Open 「设置」 (Settings) from the bottom bar and tap 「外观」 (Appearance).
+1. Open 「设置」 (Settings) and tap 「外观」 (Appearance).
 2. Under 「主题模式」 (Theme mode), toggle 「跟随系统自动切换」 (Follow system automatically). It follows the system light/dark setting by default; turning it off lets you fix 「浅色」 (Light) or 「深色」 (Dark) manually.
-3. Under 「配色」 (Color palette), pick 靛蓝 (Indigo, default), 森林绿 (Forest Green), 暖棕 (Warm Brown), or 紫色 (Violet). The change applies immediately, and the app restores the last saved appearance next time it starts.
+3. Under 「配色」 (Color palette), choose 「跟随系统配色」 (Follow system colors) or a fixed palette such as 靛蓝 (Indigo), 森林绿 (Forest Green), 暖棕 (Warm Brown), or 紫色 (Violet). By default, the app uses the wallpaper theme on Android 12 and later when the device provides dynamic color, with Indigo as the fallback. The change applies immediately and is saved for the next launch.
 
 Appearance preferences are stored only on this device and are kept separate from the server connection, AccessKey, Token, and business data; changing servers or re-authenticating does not clear them.
 
@@ -87,7 +87,7 @@ Appearance preferences are stored only on this device and are kept separate from
 
 See [Quick Start](getting-started.md#connect-mobile-client) for the first address, key, and connection steps. Afterwards you can maintain them as follows:
 
-1. Open 「设置」 (Settings) from the bottom bar and tap 「服务器连接」 (Server connection).
+1. Open 「设置」 (Settings) and tap 「服务器连接」 (Server connection).
 2. Change 「服务器地址」 (Server address) or 「访问密钥」 (Access key) and tap 「保存并连接」 (Save & connect). The client first exchanges the current input for a session Token and writes the local configuration only after that succeeds; there is no separate test step, and a failed verification does not overwrite the existing connection.
 3. To re-authenticate against the same address, enter a new access key and save; the client verifies with the new key and does not reuse the old login state.
 4. When you change servers and the device still has a running reply or an unsent draft, the app first asks 「更换服务器连接？」 (Change server connection?), explaining that saving the new connection stops the in-progress reply on this device and clears local session drafts; that action does not delete any data on the remote server.
@@ -102,7 +102,7 @@ See the [Real Browser Guide](browser.md) for deployment and control details.
 
 ## Android App Updates {#android-updates}
 
-1. Open 「设置」 (Settings) from the bottom bar and tap 「应用更新」 (App updates). The app checks once at startup while in the foreground, checks again as soon as it returns to the foreground, and then checks every hour while it stays in the foreground; backgrounding stops the timer. You can also check manually here.
+1. Open 「设置」 (Settings) and tap 「应用更新」 (App updates). The app checks once at startup while in the foreground, checks again as soon as it returns to the foreground, and then checks every hour while it stays in the foreground; backgrounding stops the timer. You can also check manually here.
 2. When connected to a Pi Muse server, updates are fetched from the server's mirrored release channel (`GET /updates/android/latest`) to avoid client-side GitHub rate limits or proxy blocks; when disconnected, the client falls back to the official GitHub release. Either way, the client picks the split package matching the device CPU architecture (such as `app-arm64-v8a-release.apk`) and falls back to the universal `app-release.apk` when the split package is missing or the architecture is unknown, then strictly verifies the file size, SHA-256, package ID, version number, and the release signing certificate.
 3. Once a newer version is found, the app shows the current and target versions and starts downloading. The download can be cancelled and retried, the app stays usable during it, and it may consume mobile data.
 4. After the download, the client opens the Android system installer. On a first install it may require system approval to let Pi Muse install unknown apps, and you still confirm the installation in the system UI; opening the installer does not mean the upgrade finished.
