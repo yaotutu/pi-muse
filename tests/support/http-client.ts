@@ -1,10 +1,10 @@
-import { sessionRecordResponse, sessionSchedulesResponse, deleteSessionResponse } from "../../src/http/contracts/responses.js";
+import { sessionRecordResponse, sessionSchedulesResponse, deleteSessionResponse } from "../../src/conversation/http/schemas.js";
 import { randomUUID } from "node:crypto";
-import { sseEventSchema, type SseEvent } from "../../src/http/contracts/sse-events.js";
+import { sseEventSchema, type SseEvent } from "../../src/conversation/http/sse-events-contract.js";
 import {
   workspaceEvents,
   type ReadyEventDto,
-} from "../../src/http/contracts/workspace-events.js";
+} from "../../src/workspace/http/workspace-events-contract.js";
 
 /** 测试客户端也遵循真实协议：增量输入、首终态、SSE跨chunk分帧与有界等待。 */
 export const createTestClient = (baseUrl: () => string, token: string, timeoutMs = 45_000, lifetimeSignal?: AbortSignal) => {

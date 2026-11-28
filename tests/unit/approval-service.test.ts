@@ -22,14 +22,14 @@ import {
   MAX_APPROVAL_BYTES,
   MAX_PENDING_APPROVALS,
   MAX_PENDING_APPROVAL_BYTES,
-} from "../../src/features/actions/action-service.js";
+} from "../../src/approvals/domain/action-service.js";
 import { openActionStore } from "./actions-sqlite-fixture.js";
 import type {
   ActionRepository,
   ApprovalChange,
   ApprovalHistoryQuery,
   PendingAction,
-} from "../../src/features/actions/types.js";
+} from "../../src/approvals/domain/types.js";
 
 type MemoryRepository = {
   repository: ActionRepository;

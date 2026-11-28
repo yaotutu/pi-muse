@@ -4,11 +4,11 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { test, type TestContext } from "node:test";
-import { createDatabaseService } from "../../src/features/database/database-service.js";
-import { DatabaseToolError } from "../../src/features/database/errors.js";
-import type { DatabaseExecutionResult, DatabaseName, DatabaseRequest } from "../../src/features/database/types.js";
-import { createDatabaseToolStore, type DatabaseToolConnection } from "../../src/adapters/storage/database-tool-store.js";
-import { databaseTool } from "../../src/adapters/pi/tools/database.js";
+import { createDatabaseService } from "../../src/agent/tools/database/domain/database-service.js";
+import { DatabaseToolError } from "../../src/agent/tools/database/domain/errors.js";
+import type { DatabaseExecutionResult, DatabaseName, DatabaseRequest } from "../../src/agent/tools/database/domain/types.js";
+import { createDatabaseToolStore, type DatabaseToolConnection } from "../../src/agent/tools/database/storage/database-tool-store.js";
+import { databaseTool } from "../../src/agent/tools/database/database.js";
 
 /** Real SQLite; only the shared connection scheduling contract is supplied by this fixture. */
 function managed(database = new DatabaseSync(":memory:")): DatabaseToolConnection {

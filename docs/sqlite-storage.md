@@ -10,7 +10,7 @@
 
 ## 连接与生命周期
 
-- 路径只在 `src/adapters/storage/data-layout.ts` 声明。`main.sqlite` 在启动时打开并校验结构，由 bootstrap 统一注入，不允许各开 writer。
+- 路径只在 `src/storage/data-layout.ts` 声明。`main.sqlite` 在启动时打开并校验结构，由 bootstrap 统一注入，不允许各开 writer。
 - `openSqliteDatabase()` 基于 Node.js 24.18.0+ 内置 `node:sqlite`：WAL、`synchronous=FULL`、外键开启、5000ms busy timeout；库与边车 0600，新建目录 0700，不隐式 chmod 已有目录。
 - 读改写与工具执行都经过该实例的 `serialize()` 队列；`transaction()` 只包同步短事务，事务内不得 await 模型、网络或人工决定。
 - 关闭先拒绝新入口、收敛运行与在途请求，再等队列并关库。提交后的权限收紧或回执错误仍可能让结果未知，不自动重放写入。
@@ -20,7 +20,7 @@
 `main.sqlite` 用按模块登记的账本 `app_schema_migrations(module, version, applied_at)`，而不是 `PRAGMA user_version`——后者只能表达一个全局版本，多模块无法区分。
 
 - 账本登记过的模块必须表齐全且版本一致；缺表、版本不符、发现未登记却已存在的表都视为结构损坏，明确失败，不补默认值、不整库重建。
-- 新建空库时按注册顺序建立全部模块并一次登记。
+- 业务模块在 `capability.sqlite` 声明迁移和 repository 工厂。`src/storage/sqlite-registry.ts` 汇总这些声明和公共服务的迁移。新建空库时按汇总顺序建立全部模块并一次登记。
 - 版本变化必须由代码显式提供新 DDL；本约定不提供自动迁移脚本。
 
 ## 表与归属
@@ -50,7 +50,7 @@
 | --- | --- | --- |
 | `workspace/assistant/{SOUL,USER}.md` | Markdown | 全局助手人设与用户资料 |
 | `workspace/assistant/AGENTS.md`、`workspace/subagents/sms/AGENTS.md` | Markdown | 主助手与短信领域 Agent 的用户指令 |
-| `prompts/**`（随仓库发布） | Markdown | 统一系统提示词模板（含 Dream、短信、主助手与工具说明） |
+| `src/agent/prompts/templates/` 与各业务的提示词目录 | Markdown | 系统提示词模板，构建产物沿用相同相对路径 |
 | `state/assistant/memory.md` | Markdown | 长期记忆条目，带稳定 id 供按 id 修改/删除 |
 | `state/assistant/identity.json` | JSON | 身份设置，属于配置 |
 | `state/monitors.json` | JSON | 网页监控本次不迁数据库 |

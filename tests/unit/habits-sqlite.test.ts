@@ -3,11 +3,11 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
-import { createHabitsRepository } from "../../src/adapters/storage/habits-repository.js";
-import { HABITS_SCHEMA_VERSION, habitsModule } from "../../src/adapters/storage/habits-schema.js";
-import { openSqliteDatabase, type ManagedSqliteDatabase } from "../../src/adapters/storage/sqlite-database.js";
-import { ensureSqliteModules } from "../../src/adapters/storage/sqlite-modules.js";
-import { MAX_HABITS_PER_SUBAGENT, type HabitSignalPayload } from "../../src/features/habits/types.js";
+import { createHabitsRepository } from "../../src/modules/habits/storage/habits-repository.js";
+import { HABITS_SCHEMA_VERSION, habitsModule } from "../../src/modules/habits/storage/habits-schema.js";
+import { openSqliteDatabase, type ManagedSqliteDatabase } from "../../src/storage/sqlite-database.js";
+import { ensureSqliteModules } from "../../src/storage/sqlite-modules.js";
+import { MAX_HABITS_PER_SUBAGENT, type HabitSignalPayload } from "../../src/modules/habits/domain/types.js";
 
 const tempDir = (prefix: string) => mkdtemp(join(tmpdir(), `${prefix}-`));
 

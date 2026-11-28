@@ -3,17 +3,17 @@ import { test, type TestContext } from "node:test";
 import { mkdtemp, readFile, rm, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { createMemoryRepository } from "../../src/adapters/storage/memory-repository.js";
-import { createIdentityRepository } from "../../src/adapters/storage/identity-repository.js";
+import { createMemoryRepository } from "../../src/modules/memory/storage/memory-repository.js";
+import { createIdentityRepository } from "../../src/modules/identity/storage/identity-repository.js";
 import {
   parseMemoryMarkdown,
   renderMemoryMarkdown,
-} from "../../src/adapters/storage/memory-markdown.js";
-import { InvalidDocumentError } from "../../src/adapters/storage/document-schemas.js";
-import { createIdentityService } from "../../src/features/identity/identity-service.js";
-import { defaultIdentity } from "../../src/features/identity/types.js";
-import { createMemoryService } from "../../src/features/memory/memory-service.js";
-import type { MemoryItem } from "../../src/features/memory/types.js";
+} from "../../src/modules/memory/storage/memory-markdown.js";
+import { InvalidDocumentError } from "../../src/storage/document-schemas.js";
+import { createIdentityService } from "../../src/modules/identity/domain/identity-service.js";
+import { defaultIdentity } from "../../src/modules/identity/domain/types.js";
+import { createMemoryService } from "../../src/modules/memory/domain/memory-service.js";
+import type { MemoryItem } from "../../src/modules/memory/domain/types.js";
 
 const setup = async (t: TestContext) => {
   const directory = await mkdtemp(join(tmpdir(), "personal-bot-memory-markdown-"));

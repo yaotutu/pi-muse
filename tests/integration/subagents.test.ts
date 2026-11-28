@@ -10,7 +10,7 @@ import {
   subagentDetailResponseSchema,
   subagentMcpSelectionResponseSchema,
   subagentsListResponseSchema,
-} from "../../src/http/contracts/subagents.js";
+} from "../../src/agent/subagents/http/subagents-contract.js";
 
 test("GET /api/subagents and GET /api/subagents/:id expose all 4 specialized subagents and full capabilities", async () => {
   const dataDir = await mkdtemp(join(tmpdir(), "pi-muse-subagents-api-"));

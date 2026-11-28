@@ -3,7 +3,7 @@ import { mkdir, mkdtemp, readFile, readdir, rm, stat, writeFile } from "node:fs/
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test, type TestContext } from "node:test";
-import { writeJsonDocument } from "../../src/adapters/storage/json-document.js";
+import { writeJsonDocument } from "../../src/storage/json-document.js";
 
 // 每个测试独占临时目录，使用真实文件系统触发失败，不替换全局 fs 方法。
 const tempDirectory = async (t: TestContext): Promise<string> => {

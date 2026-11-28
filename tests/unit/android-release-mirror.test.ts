@@ -4,9 +4,9 @@ import { mkdtemp, mkdir, readFile, rm, stat, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
-import { createAndroidUpdateRoutes } from "../../src/http/routes/android-updates.js";
-import { androidReleaseManifest } from "../../src/shared/android-release.js";
-import { createAndroidReleaseMirror, githubAndroidReleaseUrl } from "../../src/adapters/releases/android-release-mirror.js";
+import { createAndroidUpdateRoutes } from "../../src/releases/http/android-updates.js";
+import { androidReleaseManifest } from "../../src/releases/http/android-release-contract.js";
+import { createAndroidReleaseMirror, githubAndroidReleaseUrl } from "../../src/releases/android-release-mirror.js";
 
 test("mirror publishes versioned APKs only after verifying bytes and keeps the previous release on failure", async (t) => {
   const root = await mkdtemp(join(tmpdir(), "pi-muse-apk-"));

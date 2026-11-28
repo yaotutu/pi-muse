@@ -8,18 +8,18 @@ import {
   sameAttachmentList,
   type ConversationAttachmentInput,
   type ConversationAttachment,
-} from "../../src/features/conversation/attachments.js";
-import { ConversationError } from "../../src/features/conversation/errors.js";
+} from "../../src/conversation/domain/attachments.js";
+import { ConversationError } from "../../src/conversation/domain/errors.js";
 import {
   TURN_ENTRY_TYPE,
   type ConversationInput,
   type HistoryMessage,
   type ConversationTurn,
-} from "../../src/features/conversation/types.js";
-import { projectConversationHistory } from "../../src/adapters/pi/history-projection.js";
-import { validateConversationInput } from "../../src/features/conversation/validate-input.js";
-import { messageAttachmentSchema, runRequestSchema } from "../../src/http/contracts/rest.js";
-import { conversationResponse } from "../../src/http/contracts/responses.js";
+} from "../../src/conversation/domain/types.js";
+import { projectConversationHistory } from "../../src/conversation/runtime/history-projection.js";
+import { validateConversationInput } from "../../src/conversation/domain/validate-input.js";
+import { messageAttachmentSchema, runRequestSchema } from "../../src/conversation/http/schemas.js";
+import { conversationResponse } from "../../src/conversation/http/schemas.js";
 
 const png = (suffix = "image") => Buffer.concat([
   Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),

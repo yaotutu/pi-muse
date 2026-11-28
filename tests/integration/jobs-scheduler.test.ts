@@ -4,13 +4,13 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
-import { createJobRepository } from "../../src/adapters/storage/job-repository.js";
-import { openSqliteDatabase } from "../../src/adapters/storage/sqlite-database.js";
-import { ensureSqliteModules } from "../../src/adapters/storage/sqlite-modules.js";
-import { jobsModule } from "../../src/adapters/storage/jobs-schema.js";
-import { createJobService } from "../../src/features/jobs/job-service.js";
-import { createScheduler } from "../../src/features/jobs/scheduler.js";
-import type { Conversation } from "../../src/features/conversation/conversation-service.js";
+import { createJobRepository } from "../../src/modules/jobs/storage/job-repository.js";
+import { openSqliteDatabase } from "../../src/storage/sqlite-database.js";
+import { ensureSqliteModules } from "../../src/storage/sqlite-modules.js";
+import { jobsModule } from "../../src/modules/jobs/storage/jobs-schema.js";
+import { createJobService } from "../../src/modules/jobs/domain/job-service.js";
+import { createScheduler } from "../../src/modules/jobs/domain/scheduler.js";
+import type { Conversation } from "../../src/conversation/domain/conversation-service.js";
 
 // 这里只替换模型执行端口，任务规则和 JSON 存储都使用真实实现；假时钟用于
 // 跨日验证，不修改进程时区、系统时钟或真实 DATA_DIR，也不声称是真实模型验收。

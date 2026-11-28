@@ -1,11 +1,11 @@
-import { COMPANION_STATES, COMPANION_PACK_ID_PATTERN } from "../features/companions/types.js";
-import { HABIT_SUBAGENT_PATTERN, HABIT_ID_PATTERN } from "../features/habits/types.js";
-import { SUBAGENT_ID_PATTERN } from "../features/subagents/types.js";
-import { MCP_SERVER_NAME_PATTERN } from "../features/mcp/types.js";
-import { SESSION_ID_PATTERN } from "../features/conversation/session-id.js";
+import { COMPANION_STATES, COMPANION_PACK_ID_PATTERN } from "../modules/companions/domain/types.js";
+import { HABIT_SUBAGENT_PATTERN, HABIT_ID_PATTERN } from "../modules/habits/domain/types.js";
+import { SUBAGENT_ID_PATTERN } from "../agent/subagents/domain/types.js";
+import { MCP_SERVER_NAME_PATTERN } from "../agent/mcp/domain/types.js";
+import { SESSION_ID_PATTERN } from "../conversation/domain/session-id.js";
 import { z } from "zod";
 import { endpoints } from "./contracts/endpoints.js";
-import { browserWebSocketContract } from "./contracts/browser.js";
+import { browserWebSocketContract } from "../modules/browser/http/browser-contract.js";
 import { serviceVersion, type ServiceVersion } from "../bootstrap/service-version.js";
 
 const defaultVersion = await serviceVersion;

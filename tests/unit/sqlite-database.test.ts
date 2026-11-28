@@ -3,7 +3,7 @@ import { chmod, lstat, mkdir, mkdtemp, rm, stat, symlink, writeFile } from "node
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import test from "node:test";
-import { openSqliteDatabase } from "../../src/adapters/storage/sqlite-database.js";
+import { openSqliteDatabase } from "../../src/storage/sqlite-database.js";
 
 const databaseFile = async (prefix: string): Promise<{ file: string; cleanup: () => Promise<void> }> => {
   const dir = await mkdtemp(join(tmpdir(), `${prefix}-`));

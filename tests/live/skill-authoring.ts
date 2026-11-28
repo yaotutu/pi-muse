@@ -7,7 +7,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { serve } from "@hono/node-server";
 import { parseLiveOptions } from "./options.js";
-import type { ApprovalViewDto } from "../../src/http/contracts/approvals.js";
+import type { ApprovalViewDto } from "../../src/approvals/http/approvals-contract.js";
 import type { CallTrace } from "../support/live-model.js";
 
 type Outcome = { name: string; passed: boolean; evidence?: Record<string, unknown> };

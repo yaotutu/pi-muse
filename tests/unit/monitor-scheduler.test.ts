@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { createMonitorScheduler } from "../../src/features/monitors/monitor-scheduler.js";
-import { createMonitorService } from "../../src/features/monitors/monitor-service.js";
-import type { Monitor, MonitorRepository } from "../../src/features/monitors/types.js";
+import { createMonitorScheduler } from "../../src/modules/monitors/domain/monitor-scheduler.js";
+import { createMonitorService } from "../../src/modules/monitors/domain/monitor-service.js";
+import type { Monitor, MonitorRepository } from "../../src/modules/monitors/domain/types.js";
 
 const until = async (condition: () => boolean) => {
   for (let index = 0; index < 100; index++) {

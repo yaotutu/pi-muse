@@ -13,15 +13,15 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
-import { createBrowserDownloadStore } from "../../src/adapters/browser/download-store.js";
+import { createBrowserDownloadStore } from "../../src/modules/browser/driver/download-store.js";
 import { createService } from "../../src/bootstrap/create-service.js";
 import { createConfig } from "../../src/config/load-config.js";
-import { createBrowserService } from "../../src/features/browser/browser-service.js";
-import type { BrowserService } from "../../src/features/browser/browser-service.js";
+import { createBrowserService } from "../../src/modules/browser/domain/browser-service.js";
+import type { BrowserService } from "../../src/modules/browser/domain/browser-service.js";
 import {
   MAX_BROWSER_DOWNLOAD_BYTES,
   MAX_BROWSER_UPLOAD_BYTES,
-} from "../../src/features/browser/files.js";
+} from "../../src/modules/browser/domain/files.js";
 import {
   BrowserError,
   type BrowserDownload,
@@ -29,9 +29,9 @@ import {
   type BrowserDownloadStore,
   type BrowserDriver,
   type BrowserUpload,
-} from "../../src/features/browser/types.js";
-import { browserUploadRequest } from "../../src/http/contracts/browser.js";
-import { createBrowserRoutes } from "../../src/http/routes/browser.js";
+} from "../../src/modules/browser/domain/types.js";
+import { browserUploadRequest } from "../../src/modules/browser/http/browser-contract.js";
+import { createBrowserRoutes } from "../../src/modules/browser/http/browser.js";
 
 const tab = {
   id: "tab-one",

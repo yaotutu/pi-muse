@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { createWeatherService } from "../../src/features/weather/weather-service.js";
-import type { WeatherReport, WeatherTransport } from "../../src/features/weather/types.js";
+import { createWeatherService } from "../../src/modules/weather/domain/weather-service.js";
+import type { WeatherReport, WeatherTransport } from "../../src/modules/weather/domain/types.js";
 
 const report: WeatherReport = {
   location: {

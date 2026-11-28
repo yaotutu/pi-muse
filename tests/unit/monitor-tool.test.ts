@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { monitorTool } from "../../src/adapters/pi/tools/monitor.js";
-import { projectExecutionEvent } from "../../src/adapters/pi/execution.js";
-import type { Monitor } from "../../src/features/monitors/types.js";
+import { monitorTool } from "../../src/modules/monitors/agent/monitor.js";
+import { projectExecutionEvent } from "../../src/conversation/runtime/execution.js";
+import type { Monitor } from "../../src/modules/monitors/domain/types.js";
 
 const createMockMonitors = () => {
   const items: Monitor[] = [];

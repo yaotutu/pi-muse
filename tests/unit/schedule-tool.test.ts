@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { scheduleTool } from "../../src/adapters/pi/tools/schedule.js";
-import type { Job } from "../../src/features/jobs/types.js";
+import { scheduleTool } from "../../src/modules/jobs/agent/schedule.js";
+import type { Job } from "../../src/modules/jobs/domain/types.js";
 
 const createJobs = (items: Job[]) => ({
   items,

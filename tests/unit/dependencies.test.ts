@@ -1,8 +1,13 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { readFile, readdir } from "node:fs/promises";
-import { resolve, relative, dirname, join } from "node:path";
+import { resolve, relative, dirname, join, posix } from "node:path";
+import { pathToFileURL } from "node:url";
 import ts from "typescript";
+import { loadPrompt } from "../../src/agent/prompts/loader.js";
+import { capabilities } from "../../src/modules/catalog.js";
+import type { Capability } from "../../src/modules/contract.js";
+import { mainSqliteModules } from "../../src/storage/sqlite-registry.js";
 
 const sourceRoot = resolve(import.meta.dirname, "../../src");
 const listSources = async (directory: string): Promise<string[]> => {
@@ -22,6 +27,8 @@ const importsOf = (file: string, text: string) => {
       imports.push(node.moduleSpecifier.text);
     if (ts.isImportTypeNode(node) && ts.isLiteralTypeNode(node.argument) && ts.isStringLiteral(node.argument.literal))
       imports.push(node.argument.literal.text);
+    if (ts.isExternalModuleReference(node) && ts.isStringLiteral(node.expression))
+      imports.push(node.expression.text);
     if (ts.isCallExpression(node) && (node.expression.kind === ts.SyntaxKind.ImportKeyword || (ts.isIdentifier(node.expression) && node.expression.text === "require")) && node.arguments[0] && ts.isStringLiteral(node.arguments[0]))
       imports.push(node.arguments[0].text);
     ts.forEachChild(node, visit);
@@ -30,48 +37,140 @@ const importsOf = (file: string, text: string) => {
   return imports;
 };
 
-test("features depend only on features/shared and native IDs, never protocol, filesystem or adapters", async () => {
-  for (const file of await listSources(join(sourceRoot, "features"))) {
+const isDomain = (path: string) => path.includes("/domain/") ||
+  /^conversation\/(?:messages|sessions)\/[^/]+$/.test(path);
+
+test("domain code depends on domain, shared values and native IDs", async () => {
+  const files = await listSources(sourceRoot);
+  const domains = files.filter((file) => isDomain(relative(sourceRoot, file)));
+  assert.ok(domains.some((file) => relative(sourceRoot, file).startsWith("modules/")));
+  for (const file of domains) {
     for (const dependency of importsOf(file, await readFile(file, "utf8"))) {
       if (dependency === "node:crypto") continue;
       assert.ok(dependency.startsWith("."), `${relative(sourceRoot, file)} imports external ${dependency}`);
       const target = relative(sourceRoot, resolve(dirname(file), dependency));
-      assert.ok(target.startsWith("features/") || target.startsWith("shared/"), `${relative(sourceRoot, file)} imports outer layer ${dependency}`);
+      assert.ok(isDomain(target) || target.startsWith("shared/"), `${relative(sourceRoot, file)} imports outer layer ${dependency}`);
+    }
+  }
+});
+
+test("every capability directory is registered through its public entry", async () => {
+  const root = join(sourceRoot, "modules");
+  const directories = (await readdir(root, { withFileTypes: true }))
+    .filter((entry) => entry.isDirectory()).map((entry) => entry.name).sort();
+  const catalog: Readonly<Record<string, Capability>> = capabilities;
+  assert.deepEqual(Object.keys(catalog).sort(), directories, "src/modules/catalog.ts must register every src/modules/<id>/ directory");
+  for (const id of directories) {
+    const directory = join(root, id);
+    const entry = `src/modules/${id}/index.ts`;
+    const module = await import(pathToFileURL(join(directory, "index.ts")).href);
+    const registered = catalog[id];
+    assert.match(id, /^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/, `${entry}: invalid capability directory name`);
+    assert.equal(registered.id, id, `${entry}: capability id must match its directory`);
+    assert.equal(registered, module.capability, `${entry}: catalog must register the exported capability`);
+    const children = await readdir(directory);
+    if (registered.http || children.includes("http")) {
+      assert.ok(registered.http?.endpoints.length, `${entry}: HTTP requires routes and at least one endpoint in capability.http`);
+    }
+    const files = await listSources(directory);
+    if (files.includes(join(directory, "agent/subagent.ts"))) {
+      assert.ok(registered.subagent, `${entry}: agent/subagent.ts requires capability.subagent`);
+    }
+    for (const file of files.filter((file) => relative(directory, file).startsWith("storage/"))) {
+      const imports = importsOf(file, await readFile(file, "utf8"));
+      if (imports.some((dependency) => resolve(dirname(file), dependency) === join(sourceRoot, "storage/sqlite-modules.js"))) {
+        assert.ok(registered.sqlite, `${entry}: ${relative(directory, file)} requires capability.sqlite`);
+      }
+    }
+    if (files.some((file) => /^domain\/(?:[a-z-]+-)?scheduler\.ts$/.test(relative(directory, file)))) {
+      assert.ok(registered.background, `${entry}: the scheduler must be declared as capability.background`);
+    }
+    const skillRoot = join(directory, "agent/skills");
+    const skills = await readdir(skillRoot).catch((error: NodeJS.ErrnoException) => {
+      if (error.code === "ENOENT") return [];
+      throw error;
+    });
+    const skill = registered.tools?.skill;
+    assert.deepEqual(skills.sort(), skill ? [skill.name] : [], `${entry}: agent/skills must match capability.tools.skill`);
+    if (skill) {
+      assert.equal(skill.directory, `modules/${id}/agent/skills/${skill.name}`, `${entry}: skill must belong to the capability`);
+      assert.match(await readFile(join(sourceRoot, skill.directory, "SKILL.md"), "utf8"), /^name:\s*\S+/m, `${entry}: Skill metadata is missing`);
+    }
+    const promptPath = registered.tools?.promptPath;
+    if (promptPath) {
+      assert.ok(posix.normalize(promptPath).startsWith(`modules/${id}/agent/prompts/`), `${entry}: ${promptPath} must belong to the capability`);
+      assert.doesNotThrow(() => loadPrompt(promptPath), `${entry}: could not load ${promptPath}`);
+    }
+  }
+});
+
+test("production imports use capability public entries and contracts", async () => {
+  const modules = /^modules\/([^/]+)\/(.+)$/;
+  const httpContract = /^http\/[a-z0-9-]+-contract\.[jt]s$/;
+  for (const file of await listSources(sourceRoot)) {
+    const from = relative(sourceRoot, file);
+    const owner = modules.exec(from);
+    const isHttpContract = owner && httpContract.test(owner[2]);
+    for (const dependency of importsOf(file, await readFile(file, "utf8"))) {
+      if (!dependency.startsWith(".")) continue;
+      const target = relative(sourceRoot, resolve(dirname(file), dependency));
+      const match = modules.exec(target);
+      if (isHttpContract) {
+        assert.ok(isDomain(target) || target.startsWith("shared/") || /\/http\/[a-z0-9-]+-contract\.js$/.test(target),
+          `${from} imports ${dependency}; public HTTP contracts may use domain, shared, or other HTTP contracts`);
+      }
+      if (owner) {
+        assert.notEqual(target, "modules/catalog.js", `${from} imports the host capability catalog ${dependency}; declare dependencies explicitly`);
+        if (/^(http|agent)\//.test(owner[2]) && owner[1] === match?.[1]) {
+          assert.ok(!/^(storage\/|index\.js$)/.test(match[2]), `${from} imports ${dependency}; adapt the domain service supplied by the host`);
+        }
+      }
+      if (!match || owner?.[1] === match[1]) continue;
+      assert.ok(
+        match[2] === "index.js" || match[2].startsWith("domain/") || httpContract.test(match[2]),
+        `${from} imports private capability code ${dependency}; use ${match[1]}/index.ts or a public contract`,
+      );
+    }
+  }
+});
+
+test("registered SQLite modules have distinct ledger ids and table owners", () => {
+  const ledgers = new Set<string>();
+  const tables = new Map<string, string>();
+  for (const module of mainSqliteModules) {
+    assert.ok(!ledgers.has(module.id), `Duplicate SQLite module id: ${module.id}`);
+    ledgers.add(module.id);
+    assert.ok(module.tables.length && module.ddl.length, `SQLite module ${module.id} must declare its tables and DDL`);
+    for (const table of module.tables) {
+      assert.ok(!tables.has(table), `SQLite table ${table} is declared by ${tables.get(table)} and ${module.id}`);
+      tables.set(table, module.id);
     }
   }
 });
 
 test("browser core and protocol adapters stay independently extractable", async () => {
+  const owner = "modules/browser";
   const browserCoreFiles = [
-    ...(await listSources(join(sourceRoot, "features/browser"))),
-    ...(await listSources(join(sourceRoot, "adapters/browser"))),
+    ...(await listSources(join(sourceRoot, owner, "domain"))),
+    ...(await listSources(join(sourceRoot, owner, "driver"))),
   ];
   for (const file of browserCoreFiles) {
-    for (const dependency of importsOf(file, await readFile(file, "utf-8"))) {
+    for (const dependency of importsOf(file, await readFile(file, "utf8"))) {
       if (["node:crypto", "node:dns/promises", "node:fs/promises", "node:net", "node:path", "playwright-core"].includes(dependency)) continue;
       assert.ok(dependency.startsWith("."), `${relative(sourceRoot, file)} imports external ${dependency}`);
       const target = relative(sourceRoot, resolve(dirname(file), dependency));
-      assert.ok(
-        target.startsWith("features/browser/") || target.startsWith("shared/"),
-        `${relative(sourceRoot, file)} couples to non-browser target ${dependency}`,
-      );
+      assert.ok(target.startsWith(`${owner}/domain/`) || target.startsWith("shared/"),
+        `${relative(sourceRoot, file)} couples to non-browser target ${dependency}`);
     }
   }
 
-  const protocolFiles = [
-    join(sourceRoot, "http/routes/browser.ts"),
-    join(sourceRoot, "http/browser-websocket.ts"),
-  ];
-  for (const file of protocolFiles) {
-    for (const dependency of importsOf(file, await readFile(file, "utf-8"))) {
+  for (const name of ["browser.ts", "browser-websocket.ts"]) {
+    const file = join(sourceRoot, owner, "http", name);
+    for (const dependency of importsOf(file, await readFile(file, "utf8"))) {
       if (!dependency.startsWith(".")) continue;
       const target = relative(sourceRoot, resolve(dirname(file), dependency));
-      assert.ok(
-        target.startsWith("features/browser/") ||
-        target.startsWith("http/contracts/browser") ||
-        target.startsWith("http/browser-viewer-page"),
-        `${relative(sourceRoot, file)} couples browser transport to ${dependency}`,
-      );
+      assert.ok(target.startsWith(`${owner}/domain/`) || target.startsWith(`${owner}/http/browser-contract`) || target.startsWith(`${owner}/http/browser-viewer-page`),
+        `${relative(sourceRoot, file)} couples browser transport to ${dependency}`);
     }
   }
 });

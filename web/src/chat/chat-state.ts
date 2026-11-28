@@ -3,7 +3,7 @@
  * 运行结束后由服务端权威历史（GET /api/conversation）替换，避免双份事实。
  */
 import type { ApiMessage, SseEvent } from "../lib/api.js";
-import type { MessageFeedbackDto } from "../../../src/http/contracts/messages.js";
+import type { MessageFeedbackDto } from "../../../src/conversation/http/messages-contract.js";
 
 export type ToolCallView = {
   id: string;

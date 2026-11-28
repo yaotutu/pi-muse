@@ -9,7 +9,9 @@ import { createFakeModel } from "../support/fake-model.js";
 import { buildOpenApiDocument } from "../../src/http/openapi.js";
 import { endpoints } from "../../src/http/contracts/endpoints.js";
 import { serviceVersion } from "../../src/bootstrap/service-version.js";
-import { healthResponse } from "../../src/http/contracts/responses.js";
+import { healthResponse } from "../../src/http/contracts/schemas.js";
+import { Hono } from "hono";
+import { capabilityList } from "../../src/modules/catalog.js";
 
 /**
  * 文档防漂移契约测试：
@@ -973,13 +975,28 @@ test("docs: every served route is registered and every registration is served (n
       runtime: { dataDir, runTimeoutMs: 3000, schedulerIntervalMs: 60000, monitorScanIntervalMs: 60000 },
     }),
   );
-  const allRoutes = (service.app as unknown as { routes: { method: string; path: string }[] }).routes;
-  const served = allRoutes
+  const describeRoutes = (app: Hono) => app.routes
     .filter((r) => ["GET", "POST", "PUT", "PATCH", "DELETE"].includes(r.method))
     .map((r) => `${r.method.toLowerCase()} ${r.path}`);
+  const served = describeRoutes(service.app);
+  for (const { id, http } of capabilityList) {
+    if (!http) continue;
+    const app = new Hono();
+    for (const route of http.routes(service)) app.route(route.prefix, route.app);
+    assert.deepEqual(
+      new Set(describeRoutes(app)),
+      new Set(http.endpoints.map(({ method, path }) => `${method} ${path}`)),
+      `Capability ${id}: its HTTP routes must match its own endpoint declarations`,
+    );
+  }
   // 文档基础设施路由：自身即文档面，不进注册表（登记会造成自引用）。
   const docsInfra = new Set(["get /openapi.json", "get /docs", "get /scalar.js"]);
-  const registry = new Set(endpoints.map((e) => `${e.method} ${e.path}`));
+  const registry = new Set<string>();
+  for (const { method, path } of endpoints) {
+    const key = `${method} ${path}`;
+    assert.ok(!registry.has(key), `Duplicate HTTP endpoint: ${key}`);
+    registry.add(key);
+  }
 
   for (const key of served) {
     if (docsInfra.has(key)) continue;

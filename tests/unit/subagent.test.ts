@@ -2,9 +2,9 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { validateToolArguments, type ToolCall } from "@earendil-works/pi-ai";
 import { makeStrictJsonSchema, resolveJsonSchemaStrictSampling } from "@earendil-works/pi-ai/api/constrained-sampling";
-import { createSubagentTool } from "../../src/adapters/pi/subagent/extension.js";
-import type { SubagentChatDescriptor } from "../../src/features/subagents/types.js";
-import { projectExecutionEvent } from "../../src/adapters/pi/execution.js";
+import { createSubagentTool } from "../../src/agent/subagents/delegation/extension.js";
+import type { SubagentChatDescriptor } from "../../src/agent/subagents/domain/types.js";
+import { projectExecutionEvent } from "../../src/conversation/runtime/execution.js";
 
 const agents: SubagentChatDescriptor[] = [
   { id: "sms", name: "短信助手", description: "SMS subagent", parallelAllowed: true },

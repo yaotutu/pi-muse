@@ -1,10 +1,10 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { createNotificationMessage, notificationSubagentIdOf } from "../../src/adapters/pi/notification-message.js";
+import { createNotificationMessage, notificationSubagentIdOf } from "../../src/conversation/runtime/notification-message.js";
 import {
   SUBAGENTS_HEADING,
   buildSubagentsSystemPrompt,
-} from "../../src/adapters/pi/system-prompt.js";
+} from "../../src/agent/prompts/system-prompt.js";
 
 const runId = "inforun_01234567-89ab-cdef-0123-456789abcdef";
 

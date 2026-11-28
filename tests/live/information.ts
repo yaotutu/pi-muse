@@ -9,7 +9,7 @@ import { createConfig } from "../../src/config/load-config.js";
 import { createService } from "../support/test-service.js";
 import { createLiveModel, redactApiKey } from "../support/live-model.js";
 import { createTestClient, waitForTest } from "../support/http-client.js";
-import { informationRunDetailResponse, informationRunsResponse, informationItemsResponse } from "../../src/http/contracts/information.js";
+import { informationRunDetailResponse, informationRunsResponse, informationItemsResponse } from "../../src/modules/information/http/information-contract.js";
 
 /** 全局短信管线专项。只读显式配置的 model，业务与凭据文件始终使用新的隔离实例。 */
 const execute = async (options: { configPath: string; keepArtifacts: boolean }) => {

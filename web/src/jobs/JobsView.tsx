@@ -7,7 +7,7 @@ import {
   controlMonitor,
   deleteMonitor,
   listMonitors,
-  type MonitorDto,
+  type MonitorItemDto,
   type JobDto,
 } from "../lib/api";
 
@@ -35,7 +35,7 @@ export const JobsView = () => {
   const [tasks, setTasks] = useState<JobDto[]>([]);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState("");
-  const [monitors, setMonitors] = useState<MonitorDto[]>([]);
+  const [monitors, setMonitors] = useState<MonitorItemDto[]>([]);
   const [watchUrl, setWatchUrl] = useState("");
   const [watchCond, setWatchCond] = useState<"change" | "contains">("change");
   const [watchValue, setWatchValue] = useState("");

@@ -1,9 +1,9 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { createJobsRoutes } from "../../src/http/routes/jobs.js";
-import { createJobService } from "../../src/features/jobs/job-service.js";
-import type { Job } from "../../src/features/jobs/types.js";
-import type { JobRepository } from "../../src/features/jobs/ports.js";
+import { createJobsRoutes } from "../../src/modules/jobs/http/jobs.js";
+import { createJobService } from "../../src/modules/jobs/domain/job-service.js";
+import type { Job } from "../../src/modules/jobs/domain/types.js";
+import type { JobRepository } from "../../src/modules/jobs/domain/ports.js";
 
 test("POST /api/jobs/:id/control checks target agent running state, not hardcoded main", async () => {
   let items: Job[] = [];

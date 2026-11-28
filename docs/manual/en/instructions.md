@@ -6,7 +6,7 @@ Pi Muse assembles model context in a unified three-layer structure: repository-m
 
 For every model request, the server assembles three layers in order:
 
-1. **System prompts (read-only, shipped with source)**: English templates stored centrally in the server repository under `prompts/` for reliable tool calling and cross-task consistency. By default, they direct the model to produce user-facing text (such as summaries, reasons, and notifications) in Simplified Chinese unless your instructions request another language. The server reads them from the repository (or the built `dist/prompts/` output) with **no** runtime data-directory overrides.
+1. **System prompts (read-only, shipped with source)**: English templates kept in the server repository with shared resources or their owning capabilities for reliable tool calling and cross-task consistency. By default, they direct the model to produce user-facing text (such as summaries, reasons, and notifications) in Simplified Chinese unless your instructions request another language. The server reads these templates from the source tree or alongside the compiled modules. Runtime data-directory overrides are unavailable.
 2. **User instructions and consolidated habits**: Markdown files you maintain inside the workspace (highest user authority), plus structured long-term behavioral habits maintained for SMS by the shared habit consolidation engine (and manually editable by you).
 3. **Current turn input**: in chat, your message, conversation history, and on-demand recalled memories; in SMS background runs, recent unconsolidated feedback examples from the hot buffer plus raw items wrapped inside an explicit `UNTRUSTED INPUT DATA` boundary to defend against prompt injection.
 

@@ -4,14 +4,14 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
 import type { AgentSessionEvent } from "@earendil-works/pi-coding-agent";
-import { createToolPresentation } from "../../src/adapters/ag-ui/tool-presentation.js";
-import { createSessionHistory, pruneJunkAgentStatusFromJsonlFile } from "../../src/adapters/pi/session-history.js";
-import { createStatusObserver } from "../../src/adapters/pi/status-observer.js";
-import { createDataLayout } from "../../src/adapters/storage/data-layout.js";
+import { createToolPresentation } from "../../src/conversation/ag-ui/tool-presentation.js";
+import { createSessionHistory, pruneJunkAgentStatusFromJsonlFile } from "../../src/conversation/runtime/session-history.js";
+import { createStatusObserver } from "../../src/conversation/runtime/status-observer.js";
+import { createDataLayout } from "../../src/storage/data-layout.js";
 import { loadConfig } from "../../src/config/load-config.js";
-import { AGENT_STATUS_ENTRY_TYPE } from "../../src/features/conversation/types.js";
-import { isMeaningfulExecutionRun, summarizeRunSteps, type SessionStatus } from "../../src/features/workspace/session-status.js";
-import { createWorkspaceEvents } from "../../src/features/workspace/workspace-events.js";
+import { AGENT_STATUS_ENTRY_TYPE } from "../../src/conversation/domain/types.js";
+import { isMeaningfulExecutionRun, summarizeRunSteps, type SessionStatus } from "../../src/conversation/domain/session-status.js";
+import { createWorkspaceEvents } from "../../src/workspace/domain/workspace-events.js";
 
 test("createStatusObserver records sanitized allowlisted step details, hides hidden tool names, and closes open steps on cancel", () => {
   const events = createWorkspaceEvents();

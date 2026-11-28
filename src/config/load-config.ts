@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { z } from "zod";
-import { registeredToolNames } from "../adapters/pi/tools/index.js";
+import { registeredToolNames } from "../agent/tools/index.js";
 
 /**
  * 配置文件是唯一的外部配置来源：常规设置和密钥都直接写在 JSON 中。

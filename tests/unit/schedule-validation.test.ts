@@ -6,7 +6,7 @@ import {
   assertValidSchedule,
   InvalidScheduleError,
   nextRunAfter,
-} from "../../src/features/jobs/schedule-calculator.js";
+} from "../../src/modules/jobs/domain/schedule-calculator.js";
 
 test("isStrictDailyTime accepts 00:00 to 23:59 and rejects invalid patterns", () => {
   // 合法边界

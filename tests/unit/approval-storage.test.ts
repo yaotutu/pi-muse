@@ -13,10 +13,10 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
-import { InvalidDocumentError } from "../../src/adapters/storage/document-schemas.js";
-import { parseActions } from "../../src/adapters/storage/actions-schema.js";
+import { InvalidDocumentError } from "../../src/storage/document-schemas.js";
+import { parseActions } from "../../src/approvals/storage/actions-schema.js";
 import { openActionStore } from "./actions-sqlite-fixture.js";
-import type { PendingAction } from "../../src/features/actions/types.js";
+import type { PendingAction } from "../../src/approvals/domain/types.js";
 
 const at = "2026-10-19T00:00:00.000Z";
 

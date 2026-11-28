@@ -7,9 +7,9 @@ import test, { type TestContext } from "node:test";
 import { createFakeModel } from "../support/fake-model.js";
 import { createServiceProcess } from "../support/service-process.js";
 import { createTestClient, waitForTest } from "../support/http-client.js";
-import { identitySnapshot } from "../../src/http/contracts/responses.js";
-import { approvalView } from "../../src/http/contracts/approvals.js";
-import { workspaceEvents } from "../../src/http/contracts/workspace-events.js";
+import { identitySnapshot } from "../../src/modules/identity/http/schemas.js";
+import { approvalView } from "../../src/approvals/http/approvals-contract.js";
+import { workspaceEvents } from "../../src/workspace/http/workspace-events-contract.js";
 
 const fixture = async (t: TestContext) => {
   let model: Awaited<ReturnType<typeof createFakeModel>> | undefined;

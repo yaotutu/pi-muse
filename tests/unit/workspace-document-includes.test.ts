@@ -7,7 +7,7 @@ import {
   MAX_WORKSPACE_INCLUDE_DEPTH,
   RESOLVED_WORKSPACE_TEXT_LIMIT,
   readResolvedProfileFile,
-} from "../../src/adapters/storage/workspace-document-includes.js";
+} from "../../src/workspace/storage/workspace-document-includes.js";
 
 const makeWorkspace = async (t: test.TestContext) => {
   const root = await mkdtemp(join(tmpdir(), "pi-muse-doc-includes-"));

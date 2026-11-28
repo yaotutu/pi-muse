@@ -6,7 +6,7 @@ import { once } from "node:events";
 import { randomUUID } from "node:crypto";
 import { serve } from "@hono/node-server";
 import { parseLiveOptions } from "./options.js";
-import { conversationResponse } from "../../src/http/contracts/responses.js";
+import { conversationResponse } from "../../src/conversation/http/schemas.js";
 
 const sseFinished = (text: string) =>
   text.split("\n").some((line) => {

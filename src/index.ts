@@ -1,3 +1,4 @@
+import { attachUpgradeHandler, createBrowserUpgradeHandler } from "./modules/browser/index.js";
 import { execSync } from "node:child_process";
 import { createServer } from "node:net";
 import type { Server } from "node:http";
@@ -5,7 +6,6 @@ import { serve, type ServerType } from "@hono/node-server";
 import { once } from "node:events";
 import { createService } from "./bootstrap/create-service.js";
 import { loadConfig } from "./config/load-config.js";
-import { attachUpgradeHandler, createBrowserUpgradeHandler } from "./http/browser-websocket.js";
 
 /**
  * 探测 (host, port) 是否可绑定。仅探测一次，被占用时直接抛错，错误信息包含占用的 PID（若可查出）。

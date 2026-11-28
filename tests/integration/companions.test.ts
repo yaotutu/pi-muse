@@ -5,9 +5,9 @@ import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { createService } from "../support/test-service.js";
 import { createConfig } from "../../src/config/load-config.js";
-import { COMPANION_STATES, MAX_COMPANION_PNG_BYTES } from "../../src/features/companions/types.js";
-import { companionPackDir } from "../../src/adapters/storage/data-layout.js";
-import { companionResponse, companionsResponse, saveCompanionResponse, saveCompanionAssetResponse } from "../../src/http/contracts/companions.js";
+import { COMPANION_STATES, MAX_COMPANION_PNG_BYTES } from "../../src/modules/companions/domain/types.js";
+import { companionPackDir } from "../../src/storage/data-layout.js";
+import { companionResponse, companionsResponse, saveCompanionResponse, saveCompanionAssetResponse } from "../../src/modules/companions/http/companions-contract.js";
 
 const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC1lEQVR42mP8/x8AAwMCAO+/l9sAAAAASUVORK5CYII=", "base64");
 const start = async (t: TestContext) => {

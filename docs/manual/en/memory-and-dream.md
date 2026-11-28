@@ -25,7 +25,7 @@ Deletion is irreversible and affects all sessions without deleting chat. Never s
 
 ## Configure Dream {#configure-dream}
 
-Dream has only one global enable/disable switch (`GET`/`PUT /api/dream`). Its consolidation system prompt and non-overridable safety rules are maintained centrally in the server repository under `prompts/dream/`, with no data-directory override. Disabling affects only subsequent scheduled/manual runs and does not undo previous writes. No custom instructions, profiles, or skills can expand the consolidation tool set.
+Dream has only one global enable/disable switch (`GET`/`PUT /api/dream`). Its consolidation system prompt and non-overridable safety rules are maintained centrally in the server repository under `src/modules/dream/agent/prompts/`, with no data-directory override. Disabling affects only subsequent scheduled/manual runs and does not undo previous writes. No custom instructions, profiles, or skills can expand the consolidation tool set.
 
 Every two hours the background service scans existing sessions, reads new messages using source cursors, and skips busy sessions. Dream reads expanded managed workspace documents (including sub-files referenced via [top-of-file Frontmatter `include:`](instructions.md#frontmatter-include)) to avoid duplicate suggestions, without overwriting split child files.
 

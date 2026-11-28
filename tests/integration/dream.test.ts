@@ -5,10 +5,8 @@ import { join } from "node:path";
 import { test, type TestContext } from "node:test";
 import { createService } from "../support/test-service.js";
 import { createConfig } from "../../src/config/load-config.js";
-import {
-  dreamOverviewResponse,
-  memoriesResponse,
-} from "../../src/http/contracts/responses.js";
+import { dreamOverviewResponse } from "../../src/modules/dream/http/schemas.js";
+import { memoriesResponse } from "../../src/modules/memory/http/schemas.js";
 import { createFakeModel } from "../support/fake-model.js";
 
 const createFixture = async (t: TestContext) => {
@@ -184,7 +182,7 @@ test("Dream integration: non-main chat holds shared instruction and profile sugg
   assert.equal(failedState.cursors[id], prevCursor);
 
   // 6. 记忆满 500 条时 POST /api/agent/memories 返回 409，不丢弃旧条目。
-  const { renderMemoryMarkdown } = await import("../../src/adapters/storage/memory-markdown.js");
+  const { renderMemoryMarkdown } = await import("../../src/modules/memory/storage/memory-markdown.js");
   await writeFile(
     join(dataDir, "state", "assistant", "memory.md"),
     renderMemoryMarkdown(Array.from({ length: 500 }, (_, i) => ({

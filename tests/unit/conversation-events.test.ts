@@ -2,8 +2,8 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { type BaseEvent } from "@ag-ui/core";
 import type { AgentSessionEvent } from "@earendil-works/pi-coding-agent";
-import { createEventProjector } from "../../src/adapters/ag-ui/events.js";
-import { projectExecutionEvent } from "../../src/adapters/pi/execution.js";
+import { createEventProjector } from "../../src/conversation/ag-ui/events.js";
+import { projectExecutionEvent } from "../../src/conversation/runtime/execution.js";
 
 const projector = () => {
   const events: BaseEvent[] = [];

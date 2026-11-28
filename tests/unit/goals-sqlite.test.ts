@@ -3,12 +3,12 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test, { type TestContext } from "node:test";
-import { createGoalRepository } from "../../src/adapters/storage/goal-repository.js";
-import { goalsModule } from "../../src/adapters/storage/goals-schema.js";
-import { openSqliteDatabase, type ManagedSqliteDatabase } from "../../src/adapters/storage/sqlite-database.js";
-import { ensureSqliteModules } from "../../src/adapters/storage/sqlite-modules.js";
-import { createGoalService } from "../../src/features/goals/goal-service.js";
-import type { Goal } from "../../src/features/goals/types.js";
+import { createGoalRepository } from "../../src/modules/goals/storage/goal-repository.js";
+import { goalsModule } from "../../src/modules/goals/storage/goals-schema.js";
+import { openSqliteDatabase, type ManagedSqliteDatabase } from "../../src/storage/sqlite-database.js";
+import { ensureSqliteModules } from "../../src/storage/sqlite-modules.js";
+import { createGoalService } from "../../src/modules/goals/domain/goal-service.js";
+import type { Goal } from "../../src/modules/goals/domain/types.js";
 
 const TIMESTAMP = "2026-11-01T08:00:00.000Z";
 

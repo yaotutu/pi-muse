@@ -3,13 +3,13 @@ import test, { type TestContext } from "node:test";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { createJobRepository } from "../../src/adapters/storage/job-repository.js";
-import { jobsModule } from "../../src/adapters/storage/jobs-schema.js";
-import { InvalidDocumentError } from "../../src/adapters/storage/document-schemas.js";
-import { ensureSqliteModules } from "../../src/adapters/storage/sqlite-modules.js";
-import { openSqliteDatabase } from "../../src/adapters/storage/sqlite-database.js";
-import { createJobService } from "../../src/features/jobs/job-service.js";
-import type { Job } from "../../src/features/jobs/types.js";
+import { createJobRepository } from "../../src/modules/jobs/storage/job-repository.js";
+import { jobsModule } from "../../src/modules/jobs/storage/jobs-schema.js";
+import { InvalidDocumentError } from "../../src/storage/document-schemas.js";
+import { ensureSqliteModules } from "../../src/storage/sqlite-modules.js";
+import { openSqliteDatabase } from "../../src/storage/sqlite-database.js";
+import { createJobService } from "../../src/modules/jobs/domain/job-service.js";
+import type { Job } from "../../src/modules/jobs/domain/types.js";
 
 const TIMESTAMP = "2030-01-01T00:00:00.000Z";
 

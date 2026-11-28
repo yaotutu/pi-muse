@@ -1,11 +1,11 @@
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { createActionRepository } from "../../src/adapters/storage/action-repository.js";
-import { actionsModule } from "../../src/adapters/storage/actions-schema.js";
-import { openSqliteDatabase, type ManagedSqliteDatabase } from "../../src/adapters/storage/sqlite-database.js";
-import { ensureSqliteModules } from "../../src/adapters/storage/sqlite-modules.js";
-import type { ActionRepository } from "../../src/features/actions/types.js";
+import { createActionRepository } from "../../src/approvals/storage/action-repository.js";
+import { actionsModule } from "../../src/approvals/storage/actions-schema.js";
+import { openSqliteDatabase, type ManagedSqliteDatabase } from "../../src/storage/sqlite-database.js";
+import { ensureSqliteModules } from "../../src/storage/sqlite-modules.js";
+import type { ActionRepository } from "../../src/approvals/domain/types.js";
 
 /**
  * 审批仓储测试夹具：每个用例独占临时目录与 main.sqlite，

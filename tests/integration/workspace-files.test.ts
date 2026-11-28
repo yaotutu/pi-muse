@@ -7,14 +7,14 @@ import { join } from "node:path";
 import { execFileSync } from "node:child_process";
 import { createService } from "../support/test-service.js";
 import { createConfig } from "../../src/config/load-config.js";
-import { instructionsTool } from "../../src/adapters/pi/tools/instructions.js";
-import { createWritableFileTools } from "../../src/adapters/pi/tools/files-writable.js";
-import type { WorkspaceFileSelector } from "../../src/features/workspace/files-service.js";
+import { instructionsTool } from "../../src/agent/instructions/instructions.js";
+import { createWritableFileTools } from "../../src/workspace/agent/files-writable.js";
+import type { WorkspaceFileSelector } from "../../src/workspace/domain/files-service.js";
 import {
   workspaceContentResponse,
   workspaceListResponse,
   workspaceTextWriteResponse,
-} from "../../src/http/contracts/workspace-files.js";
+} from "../../src/workspace/http/workspace-files-contract.js";
 
 type Service = Awaited<ReturnType<typeof createService>>;
 

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { buildExecutionBoundary } from "../../src/features/conversation/execution-boundary.ts";
+import { buildExecutionBoundary } from "../../src/conversation/domain/execution-boundary.ts";
 
 const turn = (runId) => ({ runId, userId: `user-${runId}`, assistantId: `assistant-${runId}`, text: "hello" });
 const records = (...runs) => ({

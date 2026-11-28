@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { Type } from "typebox";
 import type { AgentToolResult, ToolDefinition } from "@earendil-works/pi-coding-agent";
-import { guardTool } from "../../src/adapters/pi/tools/path-guard.js";
+import { guardTool } from "../../src/workspace/agent/path-guard.js";
 
 /**
  * guardTool 对 fs 抛出的 ENOENT/ENOTDIR 必须返回受控 "File not found."，

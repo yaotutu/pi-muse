@@ -5,7 +5,8 @@ import { tmpdir } from "node:os";
 import { once } from "node:events";
 import { serve } from "@hono/node-server";
 import { parseLiveOptions } from "./options.js";
-import { conversationResponse, jobItem, jobsResponse, type JobDto } from "../../src/http/contracts/responses.js";
+import { conversationResponse } from "../../src/conversation/http/schemas.js";
+import { jobItem, jobsResponse, type JobDto } from "../../src/modules/jobs/http/schemas.js";
 
 type ScenarioOutcome = {
   name: string;

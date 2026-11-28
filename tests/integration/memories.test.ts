@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { test, type TestContext } from "node:test";
 import { createService } from "../support/test-service.js";
 import { createConfig } from "../../src/config/load-config.js";
-import { deleteMemoryResponse, memoriesResponse, memoryItem } from "../../src/http/contracts/responses.js";
+import { deleteMemoryResponse, memoriesResponse, memoryItem } from "../../src/modules/memory/http/schemas.js";
 
 const createFixture = async (t: TestContext) => {
   const dataDir = await mkdtemp(join(tmpdir(), "personal-bot-memories-int-"));

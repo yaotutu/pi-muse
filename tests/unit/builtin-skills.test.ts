@@ -1,142 +1,105 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { mkdirSync, readdirSync, rmSync, mkdtempSync, writeFileSync, realpathSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, symlinkSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { dirname, resolve } from "node:path";
+import { join, relative, resolve } from "node:path";
 import { test } from "node:test";
+import { pathToFileURL } from "node:url";
+import { builtinSkillDirectories, builtinSkillsDefaultsFile } from "../../src/agent/skills/builtin-skills.js";
 
 const projectRoot = resolve(import.meta.dirname, "../..");
+const sourceRoot = resolve(projectRoot, "src");
+const resourceScript = resolve(projectRoot, "scripts/copy-assets.mjs");
+const skillModule = "agent/skills/builtin-skills";
 
-/**
- * 通过 import.meta.url 定位的内置技能解析器有两个不变量：
- *  - 不读 process.cwd()，因此调用方切到任意 cwd 都应得到相同的解析结果。
- *  - 同时存在源码侧与构建侧 assets/ 时，只能依据自身位置判断，
- *    不会因为 dev 路径先存在而错误地选中源码侧。
- *
- * 单元测试无法在同一进程里同时跑两条分支（同一个 import.meta.url 只对应
- * 一个位置），所以切到子进程：dev 分支在无关 cwd 里 import 源码测；prod
- * 分支用单文件 tsc 把同一份源码编译到一个模拟 dist 的临时树里，再在无关
- * cwd 里 import 编译产物并枚举 9 项内置技能。
- */
-
-const runNode = (args: string[], cwd: string): { status: number; stdout: string; stderr: string } => {
-  const result = spawnSync("node", args, { cwd, encoding: "utf8" });
-  return { status: result.status ?? -1, stdout: result.stdout, stderr: result.stderr };
+const runNode = (args: string[], cwd: string): string => {
+  const result = spawnSync(process.execPath, args, { cwd, encoding: "utf8" });
+  assert.equal(result.status, 0, result.stderr || result.error?.message);
+  return result.stdout;
 };
 
-test("src 分支：getBuiltinSkillsDir 不依赖 process.cwd()，恒指项目根 assets/skills", () => {
-  const foreignCwd = mkdtempSync(resolve(tmpdir(), "builtin-skills-src-"));
-  try {
-    // 在无关 cwd 里 chdir 再动态加载源码模块并打印解析结果。
-    // 用临时 .mjs 文件而非 --eval，避免 tsx 在 CJS 输出下抛 top-level await。
-    const bootstrap = `
-      import { chdir } from "node:process";
-      chdir(${JSON.stringify(foreignCwd)});
-      const mod = await import(${JSON.stringify(resolve(projectRoot, "src/adapters/storage/builtin-skills.ts"))});
-      process.stdout.write(mod.getBuiltinSkillsDir());
-    `;
-    const tmpScript = resolve(foreignCwd, "_bootstrap.mjs");
-    writeFileSync(tmpScript, bootstrap);
-    const { status, stdout, stderr } = runNode([tmpScript], foreignCwd);
-    assert.equal(status, 0, `node 退出码=${status}, stderr=${stderr}`);
-    assert.equal(stdout, resolve(projectRoot, "assets/skills"));
-  } finally {
-    rmSync(foreignCwd, { recursive: true, force: true });
+const readResourceLocations = (modulePath: string, cwd: string, source = false) => {
+  const code = `
+    import { builtinSkillDirectories, builtinSkillsDefaultsFile } from ${JSON.stringify(pathToFileURL(modulePath).href)};
+    process.stdout.write(JSON.stringify({ builtinSkillDirectories, builtinSkillsDefaultsFile }));
+  `;
+  const loader = source ? ["--import", import.meta.resolve("tsx")] : [];
+  return JSON.parse(runNode([...loader, "--input-type=module", "-e", code], cwd)) as {
+    builtinSkillDirectories: string[];
+    builtinSkillsDefaultsFile: string;
+  };
+};
+
+test("source locates all registered skill directories independently of cwd", (t) => {
+  const cwd = mkdtempSync(join(tmpdir(), "builtin-skills-source-"));
+  t.after(() => rmSync(cwd, { recursive: true, force: true }));
+  const locations = readResourceLocations(resolve(sourceRoot, `${skillModule}.ts`), cwd, true);
+  assert.deepEqual(locations.builtinSkillDirectories, builtinSkillDirectories);
+  assert.equal(locations.builtinSkillsDefaultsFile, builtinSkillsDefaultsFile);
+  const names = new Set<string>();
+  for (const directory of builtinSkillDirectories) {
+    const content = readFileSync(join(directory, "SKILL.md"), "utf8");
+    const name = /^name:\s*(\S+)/m.exec(content)?.[1];
+    assert.equal(name, directory.split("/").at(-1), `${directory}: Skill name must match its directory`);
+    assert.ok(!names.has(name!), `Duplicate built-in Skill: ${name}`);
+    names.add(name!);
+    assert.match(content, /description:/);
   }
+  const defaults = JSON.parse(readFileSync(builtinSkillsDefaultsFile, "utf8")) as { defaultEnabled: string[] };
+  for (const name of defaults.defaultEnabled) assert.ok(names.has(name), `Unknown default built-in Skill: ${name}`);
 });
 
-test("copy-assets 脚本连跑两次不会产生 assets/assets 嵌套", () => {
-  const tempDest = mkdtempSync(resolve(tmpdir(), "builtin-skills-copy-"));
-  try {
-    // 第一次：dest 不存在，应当完整复制 assets/ 内容直接展开到 dest
-    let res = runNode([resolve(projectRoot, "scripts/copy-assets.mjs"), tempDest], projectRoot);
-    assert.equal(res.status, 0, `首次复制失败 stderr=${res.stderr}`);
-    const firstListing = readdirSync(tempDest);
-    assert.ok(firstListing.includes("skills"), `首次复制后 dest 应直接含 skills/, 实际: ${firstListing.join(",")}`);
-    assert.ok(!firstListing.includes("assets"), `首次复制后 dest 不应再含 assets/ 目录, 实际: ${firstListing.join(",")}`);
-
-    // 第二次：dest 已存在，必须是覆盖语义而不是把 assets 再嵌一层
-    res = runNode([resolve(projectRoot, "scripts/copy-assets.mjs"), tempDest], projectRoot);
-    assert.equal(res.status, 0, `二次复制失败 stderr=${res.stderr}`);
-    const secondListing = readdirSync(tempDest);
-    assert.ok(!secondListing.includes("assets"), `二次复制后仍不应含 assets/ 目录, 实际: ${secondListing.join(",")}`);
-    assert.ok(readdirSync(resolve(tempDest, "skills")).length >= 1, "二次复制仍应保留 skills/ 子目录");
-  } finally {
-    rmSync(tempDest, { recursive: true, force: true });
-  }
+test("copying resources twice preserves owner-relative paths without copying TypeScript", (t) => {
+  const output = mkdtempSync(join(tmpdir(), "builtin-skills-copy-"));
+  t.after(() => rmSync(output, { recursive: true, force: true }));
+  runNode([resourceScript, output], projectRoot);
+  const initial = readdirSync(output, { recursive: true }).sort();
+  runNode([resourceScript, output], projectRoot);
+  assert.deepEqual(readdirSync(output, { recursive: true }).sort(), initial);
+  assert.ok(existsSync(join(output, "modules/goals/agent/skills/goal/SKILL.md")));
+  assert.ok(existsSync(join(output, "modules/goals/agent/prompts/goal.md")));
+  assert.ok(!existsSync(join(output, `${skillModule}.ts`)));
+  assert.ok(!existsSync(join(output, "assets/skills")));
 });
 
-test("隔离 dist 拷贝后，从任意 cwd 通过编译产物解析并枚举出全部 8 项内置技能", () => {
-  // 在临时项目布局里：<stage>/fake-project/dist/{adapters/storage,assets/skills}/…
-  // 编译单一文件 builtin-skills.ts 到 fake-project/dist/adapters/storage/；
-  // 再用 copy-assets.mjs 把源码 assets/ 复制到 fake-project/dist/assets/。
-  // 然后切到无关 cwd 加载编译产物，断言它返回 fake-project/dist/assets/skills
-  // 且能从该目录枚举出与真实内置技能完全一致的 8 项。
-  const stageRoot = mkdtempSync(resolve(tmpdir(), "builtin-skills-prod-"));
-  const distRoot = resolve(stageRoot, "fake-project", "dist");
-  const foreignCwd = mkdtempSync(resolve(tmpdir(), "builtin-skills-prod-run-"));
+test("compiled runtime loads the same skills and prompt from an isolated output directory", (t) => {
+  const output = mkdtempSync(join(tmpdir(), "builtin-skills-build-"));
+  const cwd = mkdtempSync(join(tmpdir(), "builtin-skills-runtime-"));
+  t.after(() => {
+    rmSync(output, { recursive: true, force: true });
+    rmSync(cwd, { recursive: true, force: true });
+  });
+  runNode([
+    resolve(projectRoot, "node_modules/typescript/bin/tsc"),
+    "--ignoreConfig",
+    resolve(sourceRoot, `${skillModule}.ts`),
+    resolve(sourceRoot, "agent/prompts/loader.ts"),
+    "--outDir", output,
+    "--rootDir", sourceRoot,
+    "--module", "nodenext",
+    "--target", "es2023",
+    "--strict",
+    "--skipLibCheck",
+    "--types", "node",
+  ], projectRoot);
+  runNode([resourceScript, output], projectRoot);
 
-  try {
-    mkdirSync(resolve(distRoot, "adapters", "storage"), { recursive: true });
-
-    // 单文件 tsc：直接调用包内 bin/tsc.js，避免 .bin 下的 shell 包装
-    // TypeScript 6 单文件编译需显式 --ignoreConfig 忽略工程 tsconfig
-    // --outDir 必须包含 "dist" 段，让编译产物的 import.meta.url 路径里出现 dist/
-    const compile = runNode(
-      [
-        resolve(projectRoot, "node_modules/typescript/bin/tsc"),
-        "--ignoreConfig",
-        resolve(projectRoot, "src/adapters/storage/builtin-skills.ts"),
-        "--outDir", resolve(stageRoot, "fake-project", "dist"),
-        "--rootDir", resolve(projectRoot, "src"),
-        "--module", "nodenext",
-        "--moduleResolution", "nodenext",
-        "--target", "es2023",
-        "--strict",
-        "--skipLibCheck",
-        "--esModuleInterop",
-        "--types", "node",
-      ],
-      projectRoot,
-    );
-    assert.equal(compile.status, 0, `tsc 单文件编译失败 stderr=${compile.stderr}`);
-
-    const compiledJs = resolve(distRoot, "adapters", "storage", "builtin-skills.js");
-    assert.ok(
-      readdirSync(dirname(compiledJs)).includes("builtin-skills.js"),
-      "未生成预期的编译产物",
-    );
-
-    // 把源码侧 assets/ 同步到隔离 dist 下：脚本接受可选 dest 参数
-    const copyRes = runNode(
-      [resolve(projectRoot, "scripts/copy-assets.mjs"), resolve(distRoot, "assets")],
-      projectRoot,
-    );
-    assert.equal(copyRes.status, 0, `copy-assets 失败 stderr=${copyRes.stderr}`);
-
-    // 真实内置技能列表用来与隔离 dist 解析结果对比，确保列表真来自该目录
-    const realBuiltinSkills = readdirSync(resolve(projectRoot, "assets/skills")).sort();
-
-    // 在无关 cwd 下加载隔离 dist 的编译产物并打印解析结果
-    const bootstrap = `
-      import { chdir } from "node:process";
-      chdir(${JSON.stringify(foreignCwd)});
-      const mod = await import(${JSON.stringify(compiledJs)});
-      const dir = mod.getBuiltinSkillsDir();
-      const fs = await import("node:fs/promises");
-      const entries = (await fs.readdir(dir)).sort();
-      process.stdout.write(JSON.stringify({ dir, entries }));
-    `;
-    const load = runNode(["--input-type=module", "-e", bootstrap], foreignCwd);
-    assert.equal(load.status, 0, `加载编译产物失败 stderr=${load.stderr}`);
-    const { dir, entries } = JSON.parse(load.stdout) as { dir: string; entries: string[] };
-
-    // 用 realpath 对比，规避 macOS 上 /var/folders → /private/var/folders 软链的字面差异
-    assert.equal(realpathSync.native(dir), realpathSync.native(resolve(distRoot, "assets", "skills")));
-    assert.equal(entries.length, 8, `预期 8 项内置技能, 实际 ${entries.length}: ${entries.join(",")}`);
-    assert.deepEqual(entries, realBuiltinSkills);
-  } finally {
-    rmSync(stageRoot, { recursive: true, force: true });
-    rmSync(foreignCwd, { recursive: true, force: true });
+  // 隔离源码和工作目录，运行时仍使用与正常构建相同的已安装依赖。
+  symlinkSync(join(projectRoot, "node_modules"), join(output, "node_modules"), "junction");
+  const compiled = readResourceLocations(resolve(output, `${skillModule}.js`), cwd);
+  const outputPath = (path: string) => resolve(realpathSync(output), relative(sourceRoot, path));
+  assert.deepEqual(compiled.builtinSkillDirectories, builtinSkillDirectories.map(outputPath));
+  assert.equal(compiled.builtinSkillsDefaultsFile, outputPath(builtinSkillsDefaultsFile));
+  for (const directory of builtinSkillDirectories) {
+    assert.deepEqual(readFileSync(join(outputPath(directory), "SKILL.md")), readFileSync(join(directory, "SKILL.md")));
   }
+  assert.deepEqual(readFileSync(compiled.builtinSkillsDefaultsFile), readFileSync(builtinSkillsDefaultsFile));
+
+  const loader = pathToFileURL(resolve(output, "agent/prompts/loader.js")).href;
+  const prompt = "modules/goals/agent/prompts/goal.md";
+  const result = runNode([
+    "--input-type=module", "-e",
+    `import { loadPrompt } from ${JSON.stringify(loader)}; process.stdout.write(loadPrompt(${JSON.stringify(prompt)}));`,
+  ], cwd);
+  assert.equal(result, readFileSync(resolve(sourceRoot, prompt), "utf8").trimEnd());
 });

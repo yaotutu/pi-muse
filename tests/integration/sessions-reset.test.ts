@@ -7,10 +7,10 @@ import { once } from "node:events";
 import { serve } from "@hono/node-server";
 import { createService } from "../support/test-service.js";
 import { createConfig } from "../../src/config/load-config.js";
-import { openSqliteDatabase } from "../../src/adapters/storage/sqlite-database.js";
-import { ensureSqliteModules } from "../../src/adapters/storage/sqlite-modules.js";
-import { mainSqliteModules } from "../../src/adapters/storage/sqlite-registry.js";
-import { createJobRepository } from "../../src/adapters/storage/job-repository.js";
+import { openSqliteDatabase } from "../../src/storage/sqlite-database.js";
+import { ensureSqliteModules } from "../../src/storage/sqlite-modules.js";
+import { mainSqliteModules } from "../../src/storage/sqlite-registry.js";
+import { createJobRepository } from "../../src/modules/jobs/storage/job-repository.js";
 
 // 重置路由新增真实通信生命周期依赖；不再用缺字段的路由替身检查函数调用顺序。
 test("session reset preserves schedules and pending notifications", async (t) => {

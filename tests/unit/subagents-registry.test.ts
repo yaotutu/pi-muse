@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { createSubagentRegistry, SubagentError } from "../../src/features/subagents/registry.js";
-import type { SubagentRegistration } from "../../src/features/subagents/types.js";
+import { createSubagentRegistry, SubagentError } from "../../src/agent/subagents/domain/registry.js";
+import type { SubagentRegistration } from "../../src/agent/subagents/domain/types.js";
 
 const sampleAgent = (overrides: Partial<SubagentRegistration> = {}): SubagentRegistration => ({
   id: "sms",
@@ -15,7 +15,7 @@ const sampleAgent = (overrides: Partial<SubagentRegistration> = {}): SubagentReg
       label: "聊天路由提示词",
       trigger: "chat",
       source: "builtin",
-      sourcePath: "prompts/subagents/sms-chat.md",
+      sourcePath: "src/modules/information/agent/prompts/subagent.md",
       editable: false,
       content: "sms chat prompt",
     },

@@ -7,15 +7,15 @@ import { join } from "node:path";
 import { createServer, type Server } from "node:http";
 import { serve } from "@hono/node-server";
 import WebSocket from "ws";
-import { createTools } from "../../src/adapters/pi/tools/index.js";
+import { createTools } from "../../src/agent/tools/index.js";
 import { createConfig } from "../../src/config/load-config.js";
-import { attachUpgradeHandler, createBrowserUpgradeHandler } from "../../src/http/browser-websocket.js";
+import { attachUpgradeHandler, createBrowserUpgradeHandler } from "../../src/modules/browser/http/browser-websocket.js";
 import {
   browserStatusResponse,
   browserTab,
   browserViewerTicketResponse,
   browserViewportResponse,
-} from "../../src/http/contracts/browser.js";
+} from "../../src/modules/browser/http/browser-contract.js";
 import { createService } from "../support/test-service.js";
 
 const chromeExecutable = process.env.PI_MUSE_TEST_CHROME ??

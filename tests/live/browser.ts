@@ -6,7 +6,7 @@ import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { serve } from "@hono/node-server";
-import { attachUpgradeHandler, createBrowserUpgradeHandler } from "../../src/http/browser-websocket.js";
+import { attachUpgradeHandler, createBrowserUpgradeHandler } from "../../src/modules/browser/http/browser-websocket.js";
 import { parseLiveOptions, type LiveOptions } from "./options.js";
 
 const execute = async (options: LiveOptions) => {

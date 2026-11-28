@@ -1,4 +1,4 @@
-import { informationRunDetailResponse, informationRunsResponse } from "../../src/http/contracts/information.js";
+import { informationRunDetailResponse, informationRunsResponse } from "../../src/modules/information/http/information-contract.js";
 import assert from "node:assert/strict";
 import { readFile, writeFile } from "node:fs/promises";
 import { mkdtemp, rm } from "node:fs/promises";
@@ -9,7 +9,7 @@ import test, { type TestContext } from "node:test";
 import { createFakeModel, type ModelRequest } from "../support/fake-model.js";
 import { createConfig } from "../../src/config/load-config.js";
 import { createService } from "../support/test-service.js";
-import { conversationResponse } from "../../src/http/contracts/responses.js";
+import { conversationResponse } from "../../src/conversation/http/schemas.js";
 import { waitForTest } from "../support/http-client.js";
 
 type RunDetail = {

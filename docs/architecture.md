@@ -6,7 +6,7 @@
 
 新入口复用同一套文字会话接口，统一以 `sessionId` 选择上下文。接入渠道只负责输入输出；语音转写、设备事件转成文字等留在调用方。主会话是默认入口，也是用户显式保留任务时的接收会话。
 
-新增能力先按下列归属落到已有层，再检查停止、重试、重启和多端回读。
+新增业务先按[能力模块开发规范](capability-development.md)确定归属与公开入口。客户端接口、助手工具和后台流程共用同一个业务服务；会话、审批和连接通知等机制由宿主统一提供。接入后检查停止、重试、重启和多端回读。
 
 | 能力 | 归属与接入方式 |
 | --- | --- |
@@ -22,10 +22,12 @@
 | --- | --- |
 | `src/index.ts` | 配置、监听、信号退出 |
 | `src/bootstrap/create-service.ts` | 唯一 repository、服务、模型 runtime、调度器和关闭流程 |
-| `src/features/` | 领域规则与最小 ports，不依赖 Hono、pi SDK 或具体文件系统 adapter |
-| `src/adapters/pi/` | SDK 装配、执行事件、历史投影、受控工具与错误脱敏 |
-| `src/adapters/storage/` | 路径布局、校验、原子文件写入和串行读改写 |
-| `src/http/` | 薄路由、鉴权、契约、presenter 与自动文档 |
+| `src/modules/<name>/` | 业务规则、存储、API 与 Agent 入口按业务归属 |
+| `src/conversation/` | 聊天与会话、消息反馈、运行状态、历史投影与 AG-UI |
+| `src/agent/` | SDK 装配、受控工具、系统提示词装配、Skill、MCP、Subagent、模型追踪 |
+| `src/workspace/`、`src/approvals/`、`src/releases/` | 分别维护文件与连接事件、审批、Android 更新及各自接口 |
+| `src/storage/` | 实例路径、SQLite 底座、迁移账本、原子文件写入 |
+| `src/http/` | Hono 宿主、中间件、鉴权、端点汇总与自动文档 |
 | `web/` | 同仓库接口联调台，不是原生移动产品 |
 
 使用函数式工厂和显式依赖注入，不引入厚重 DI、通用事件总线或第二套执行循环。相同业务文档必须共用一个 repository 和写队列。依赖方向由 `tests/unit/dependencies.test.ts` 检查。
@@ -52,18 +54,26 @@ pi `createAgentSession` 是执行循环唯一实现；`SessionManager`/JSONL 是
 
 ## 提示词与技能
 
-所有静态系统提示词统一托管在仓库根目录 `prompts/`（全英文模板 + 中文索引 `prompts/README.md`；源码模式直读磁盘，构建时同步至 `dist/prompts/`；不做数据目录覆盖）。各执行入口按任务装配上下文，模板入口见[提示词目录](../prompts/README.md)。
+全局提示词维护在 `src/agent/prompts/templates/`，专属提示词跟随所属服务。构建将模板复制到 `dist/` 内的对应位置，源码和构建运行使用同一路径规则。模板保持英文，资产索引见[提示词目录](prompts.md)。
 
-主对话每轮装配顺序是 `prompts/assistant/base.md`、本轮实际工具说明（`prompts/assistant/tools/*.md` 及主聊天开放路由的专职 Subagent 清单 `prompts/assistant/subagents.md`）、SOUL、USER、共享助手 `workspace/assistant/AGENTS.md`、memory 检索说明。助手指令在各聊天会话每轮重读，不能扩大工具权限。短信专职 Subagent 读取本领域 `AGENTS.md`。全部 4 份工作区托管文档（`workspace/assistant/{SOUL,USER,AGENTS}.md` 与 `workspace/subagents/sms/AGENTS.md`）均支持在文件最顶部使用 YAML Frontmatter `include:` 引用 `workspace/` 内相对路径的纯文本文件（读写 API 保持原文不拍平，并在 `/api/assistant/instructions`、`/api/information/preferences` 与 `/api/subagents/:id` 附带只读 `includes` 诊断数组；注入模型前按当前文件所在目录实时展开，最多 5 层嵌套与 60,000 字符上限，环路/重复自动去重，缺失或越界静默跳过；AI 归纳习惯绝不解析 `include:`）。
+主对话每轮装配顺序是 `src/agent/prompts/templates/base.md`、本轮实际工具说明与主聊天开放路由的专职 Subagent 清单 `src/agent/prompts/templates/subagents.md`、SOUL、USER、共享助手 `workspace/assistant/AGENTS.md`、memory 检索说明。助手指令在各聊天会话每轮重读，不能扩大工具权限。短信专职 Subagent 读取本领域 `AGENTS.md`。全部 4 份工作区托管文档（`workspace/assistant/{SOUL,USER,AGENTS}.md` 与 `workspace/subagents/sms/AGENTS.md`）均支持在文件最顶部使用 YAML Frontmatter `include:` 引用 `workspace/` 内相对路径的纯文本文件（读写 API 保持原文不拍平，并在 `/api/assistant/instructions`、`/api/information/preferences` 与 `/api/subagents/:id` 附带只读 `includes` 诊断数组；注入模型前按当前文件所在目录实时展开，最多 5 层嵌套与 60,000 字符上限，环路/重复自动去重，缺失或越界静默跳过；AI 归纳习惯绝不解析 `include:`）。
 
-技能资产全局共用，开关全局保存并绑定 `source/name`；默认值只来自随服务端发布的内置清单 `assets/skills-defaults.json`，通用与自建来源一律默认关闭，最终装配以手动选择优先。目录优先级为实例 `DATA_DIR/assets/skills/` > 内置技能 > 服务端用户 `~/.agents/skills/`，来源在目录、维护视图和 HTTP 清单中一致；关闭不回退，同名新来源不继承旧选择。复用 pi loader 解析标准 SKILL.md，不写私有技能 config，也不发现个人 CLI 的其他配置、扩展或凭据。通用技能目录只读，入口链接规范化为真实技能根，内部链接与超限正文拒绝；共享脚本/extension.ts 不执行。自有可信扩展仍是服务端代码，路径 guard 不是操作系统沙箱。只有本轮启用技能的精确 SKILL.md 与支持的文本资源可作为 read 的额外只读例外；不扩大目录、代码或配置访问。专职 Subagent 默认零继承主聊天技能，只加载自身静态绑定的能力。
+技能资产全局共用，开关全局保存并绑定 `source/name`；默认值只来自随服务端发布的内置清单 `src/agent/skills/defaults.json`，通用与自建来源一律默认关闭，最终装配以手动选择优先。目录优先级为实例 `DATA_DIR/assets/skills/` > 内置技能 > 服务端用户 `~/.agents/skills/`，来源在目录、维护视图和 HTTP 清单中一致；关闭不回退，同名新来源不继承旧选择。复用 pi loader 解析标准 SKILL.md，不写私有技能 config，也不发现个人 CLI 的其他配置、扩展或凭据。通用技能目录只读，入口链接规范化为真实技能根，内部链接与超限正文拒绝；共享脚本/extension.ts 不执行。自有可信扩展仍是服务端代码，路径 guard 不是操作系统沙箱。只有本轮启用技能的精确 SKILL.md 与支持的文本资源可作为 read 的额外只读例外；不扩大目录、代码或配置访问。专职 Subagent 默认零继承主聊天技能，只加载自身静态绑定的能力。
+
+### 内置技能接入约定
+
+- **技能只描述用法**：内置 Skill 是随服务端发布的 Agent 指南，说明已有工具何时用、如何组合以及怎么处理结果。一个 Skill 可指导使用一个或多个工具，不必新增工具，也不负责提供 HTTP 接口、存储数据或运行调度。
+- **需要客户端使用时，再提供配套业务模块和接口**：业务模块持有数据和规则；客户端走鉴权 REST API，助手走工具，后台调度直接调用业务模块。它们各自只暴露所需操作，共用校验和写入逻辑。HTTP 契约由服务端维护，不挂在 `/api/skills` 下，也不经模型转发。已有定时任务和目标分别通过 `schedule` / `/api/jobs` 与 `goal` / `/api/goals` 使用同类分工。
+- **注册与授权**：`SKILL.md` 的 frontmatter 声明稳定的 `name` 和适用场景 `description`。能力模块在 `capability.tools` 声明工具、Skill 和提示词，宿主从[能力登记表](../src/modules/catalog.ts)装配。共用 Skill 在[技能目录](../src/agent/skills/builtin-skills.ts)声明。绑定关系由服务端代码控制。服务可用、用户技能开关和运行角色都满足时，才装配受该技能控制的工具；子代理默认不继承。是否暴露工具与操作本身的校验、权限及审批是两道独立检查。
+- **上下文**：向模型提供当轮可调用工具的简明描述和参数定义，以及可用技能的名称、简介与文件位置。匹配时按需读取 `SKILL.md` 中的详细规则和示例，业务记录则通过工具查询。按需读指南不等于按需注册工具，不默认引入 `tool_search`。服务端工具与业务层必须自行校验输入和执行条件，不依赖模型先读指南。
+- **开关范围**：关闭技能只影响由它提供的助手入口，不删除业务数据、不关闭 HTTP 接口，也不取消已经安排的后台工作。业务停用与取消必须通过各自的显式操作。新技能达到可用条件后才登记资产和发布默认值；未实施能力只放 [backlog](backlog.md)，不进入运行时技能目录。
 
 ## 统一 Subagent 架构与管理
 
 全仓统一为**「唯一底层执行内核 + 唯一上层专职 Subagent 注册中心」**，不再并存动态聊天角色文件与独立 `domain_agent` 目录：
 
-- **底层唯一内核（`src/adapters/pi/subagent-runner.ts`）**：`runSubagent` 与结构化薄封装 `runStructuredSubagent` 坚持默认零权限（Deny-by-default），每次执行创建独立 `SessionManager.inMemory`，纯函数语义（无跨次聊天上下文，仅在单次执行周期内持有独立内存会话记录），不落盘、不创建会话目录、不发现个人 CLI 资源，硬拦截 `bash` 与递归 `subagent`，统一管理超时、`AbortSignal` 取消、错误脱敏、`modelTrace` 与资源释放。
-- **上层统一注册中心（`src/features/subagents/` + `src/adapters/pi/subagents/catalog.ts`）**：所有专职 Subagent 提前静态声明自身提示词、工具和技能，聊天型 Subagent 可配置 MCP，集中注册在 `create-service.ts`，当前内置 4 个专职 Subagent：
+- **底层唯一内核（`src/agent/subagents/runner.ts`）**：`runSubagent` 与结构化薄封装 `runStructuredSubagent` 坚持默认零权限（Deny-by-default），每次执行创建独立 `SessionManager.inMemory`，纯函数语义（无跨次聊天上下文，仅在单次执行周期内持有独立内存会话记录），不落盘、不创建会话目录、不发现个人 CLI 资源，硬拦截 `bash` 与递归 `subagent`，统一管理超时、`AbortSignal` 取消、错误脱敏、`modelTrace` 与资源释放。
+- **上层统一注册中心（`src/agent/subagents/domain/` + `src/agent/subagents/catalog.ts`）**：各业务模块定义自己的专职角色和资源，聊天型 Subagent 可配置 MCP，`catalog.ts` 显式汇总后由 `create-service.ts` 注册，当前内置 4 个专职 Subagent：
   - `sms`（`chat` + `background`）：后台实时/归档/简报筛选 + 主聊天路由查短信与修改 `workspace/subagents/sms/AGENTS.md`（经父运行的工作区权限及版本检查）。
   - `browser`（`chat`，`parallelAllowed: false`）：独占共享真实 GUI Chrome，执行多步网页浏览、交互与信息提取，遇登录或验证码发起人工接管；在 `parallel` 模式下直接拒绝以防抢占同一桌面窗口。
   - `habits`（`background`）：后台定期归纳各领域未消化用户反馈样本为长期行为习惯。
@@ -82,13 +92,13 @@ pi `createAgentSession` 是执行循环唯一实现；`SessionManager`/JSONL 是
 短信业务模块持有自己的持久化数据、用户指令文件 `workspace/subagents/<id>/AGENTS.md` 与通用行为习惯引擎；AI 执行与主聊天交互统一由对应的 `sms` 专职 Subagent 承载：
 
 - **指令写入**：设置页与工作区文件页共享各领域的 `workspace/subagents/<id>/AGENTS.md` 原文（字段名统一为 `instructions`）。主聊天路由至 `sms` Subagent 修改规则时，使用父运行提供的工作区写入能力，保留权限与版本校验。
-- **后台技能彻底剥离**：聊天 `SKILL.md` 与全局技能开关只服务主聊天会话；后台 Subagent 绝不注入主聊天技能、也不读取 `workspace/assistant/AGENTS.md` 或全局 `memory.md`，只依赖仓库 `prompts/` 中各自的系统提示词、独立用户 `AGENTS.md` 与通用习惯引擎维护的长期习惯条目及未消化反馈热缓冲。
-- **通用习惯定期归纳与热缓冲（`src/features/habits/`）**：跨领域管理长期行为习惯（`habit_items`，每领域上限 50 条、每条 `<= 300` 字、支持用户手动通过 `/api/habits/:subagentId` 增删改且不写用户 `AGENTS.md`；`GET /api/habits` 列举全部已注册领域摘要，`GET /api/habits/:domain` 附带 `name`、`summary` 与活跃待归纳 `pendingSignals` 明细）与按递增 `seq` 游标追踪的原始反馈热缓冲（`habit_signals`）。达到每领域 5 个去重活跃反馈目标、固定 2 小时周期或手动触发 `POST /api/habits/:domain/consolidate` 时，受限 `habit-runner` 增量输出 `add/edit/delete` 并在成功校验后原子推进 `cursorSeq` 与清理已消化样本；模型失败、取消或并发手工修改均受游标与乐观版本保护，绝不丢弃未消化反馈。未及归纳的近期反馈通过热缓冲即时进入下一轮领域推理，彻底避免仅截断保留最近 10 条导致的规则遗忘。
+- **后台技能彻底剥离**：聊天 `SKILL.md` 与全局技能开关只服务主聊天会话；后台 Subagent 绝不注入主聊天技能、也不读取 `workspace/assistant/AGENTS.md` 或全局 `memory.md`，只依赖各自模块提供的系统提示词、独立用户 `AGENTS.md` 与通用习惯引擎维护的长期习惯条目及未消化反馈热缓冲。
+- **通用习惯定期归纳与热缓冲（`src/modules/habits/`）**：跨领域管理长期行为习惯（`habit_items`，每领域上限 50 条、每条 `<= 300` 字、支持用户手动通过 `/api/habits/:subagentId` 增删改且不写用户 `AGENTS.md`；`GET /api/habits` 列举全部已注册领域摘要，`GET /api/habits/:domain` 附带 `name`、`summary` 与活跃待归纳 `pendingSignals` 明细）与按递增 `seq` 游标追踪的原始反馈热缓冲（`habit_signals`）。达到每领域 5 个去重活跃反馈目标、固定 2 小时周期或手动触发 `POST /api/habits/:domain/consolidate` 时，受限 `habit-runner` 增量输出 `add/edit/delete` 并在成功校验后原子推进 `cursorSeq` 与清理已消化样本；模型失败、取消或并发手工修改均受游标与乐观版本保护，绝不丢弃未消化反馈。未及归纳的近期反馈通过热缓冲即时进入下一轮领域推理，彻底避免仅截断保留最近 10 条导致的规则遗忘。
 - **通知与主聊天可见性**：每个业务自行决定输出形态：重要短信提醒与归档简报推送到主聊天窗口。推入 `main` 会话的通知携带显式 `subagentId`（仅允许 `source === "notification"` 且存在 `notificationId`），不额外触发一轮主聊天模型；凡已进入主聊天窗口的消息均对主模型直接可见，不再对主模型隐藏过滤。
 
-短信是一条全局信息管线（`src/features/information/`），启停状态由统一的 Subagent 配置（`DATA_DIR/state/subagent-settings.json`，与 `/api/information/settings` 双向同步）管理，默认关闭，在收到实时或历史短信上传时自动开启，系统提示词采用默认静默（Default-Silent）基线与四级优先级（`用户 AGENTS.md` > `近期未消化反馈热缓冲` > `已归纳长期习惯` > `默认静默基线`），严格分离两条通道并共享同一套用户指令（`workspace/subagents/sms/AGENTS.md`）与通用习惯引擎（`sms` 域）：1）日常实时单周期（`queue=realtime`）：接入后经 O(1) 索引查询到期或手动触发（`POST /api/information/runs` 支持 `{}` 或 `{ retryFailed: true }` 重试失败条目），单轮判定（`submit_information_result`）落库后直接推送主对话；多条目批次被上游内容安全审核（`MODEL_CONTENT_REJECTED`）拒绝时自动二分隔离，仅真正触发审核的条目失败，其余条目正常处理；2）历史批量归档（`queue=archive`）：通过 `/api/information/archive/*` 独立导入并显式运行，与实时调度彻底隔离，逐批向通用习惯库增量提交 `habitOperations`，多条目批次被上游内容安全审核（`MODEL_CONTENT_REJECTED`）拒绝时同样自动二分隔离毒丸条目；当归档队列 pending=0 且不再存在非审核类失败（瞬时故障、`INVALID_MODEL_RESULT` 等仍阻断并等待 `retryFailed`）时，通过 `submit_information_briefing` 至多推送 1 条 <= 1200 字简报，其中自然告知被审核跳过的条目数（`skippedCount`，不泄露内部字段名）。仓储层采用 `main.sqlite` `sms` v4 直接 SQL 定向查询/事务（含 `idx_sms_items_queue_status`、`idx_sms_items_accepted`、`idx_sms_runs_started`、`idx_sms_decisions_item` 四组索引），归档 run 的 `started_at`/`finished_at` 单调推进以保证波次边界确定性，列表/详情接口直接投影 `decision` 与 `reason`，并在每轮收尾按有界保留上限自动清理历史（始终保留待处理/运行中/失败条目）。专题会话不接收通知，silent 或失败不制造通知；disable/reset/shutdown 取消未落盘投递，已落盘通知不回滚。
+短信是一条全局信息管线（`src/modules/information/`），启停状态由统一的 Subagent 配置（`DATA_DIR/state/subagent-settings.json`，与 `/api/information/settings` 双向同步）管理，默认关闭，在收到实时或历史短信上传时自动开启，系统提示词采用默认静默（Default-Silent）基线与四级优先级（`用户 AGENTS.md` > `近期未消化反馈热缓冲` > `已归纳长期习惯` > `默认静默基线`），严格分离两条通道并共享同一套用户指令（`workspace/subagents/sms/AGENTS.md`）与通用习惯引擎（`sms` 域）：1）日常实时单周期（`queue=realtime`）：接入后经 O(1) 索引查询到期或手动触发（`POST /api/information/runs` 支持 `{}` 或 `{ retryFailed: true }` 重试失败条目），单轮判定（`submit_information_result`）落库后直接推送主对话；多条目批次被上游内容安全审核（`MODEL_CONTENT_REJECTED`）拒绝时自动二分隔离，仅真正触发审核的条目失败，其余条目正常处理；2）历史批量归档（`queue=archive`）：通过 `/api/information/archive/*` 独立导入并显式运行，与实时调度彻底隔离，逐批向通用习惯库增量提交 `habitOperations`，多条目批次被上游内容安全审核（`MODEL_CONTENT_REJECTED`）拒绝时同样自动二分隔离毒丸条目；当归档队列 pending=0 且不再存在非审核类失败（瞬时故障、`INVALID_MODEL_RESULT` 等仍阻断并等待 `retryFailed`）时，通过 `submit_information_briefing` 至多推送 1 条 <= 1200 字简报，其中自然告知被审核跳过的条目数（`skippedCount`，不泄露内部字段名）。仓储层采用 `main.sqlite` `sms` v4 直接 SQL 定向查询/事务（含 `idx_sms_items_queue_status`、`idx_sms_items_accepted`、`idx_sms_runs_started`、`idx_sms_decisions_item` 四组索引），归档 run 的 `started_at`/`finished_at` 单调推进以保证波次边界确定性，列表/详情接口直接投影 `decision` 与 `reason`，并在每轮收尾按有界保留上限自动清理历史（始终保留待处理/运行中/失败条目）。专题会话不接收通知，silent 或失败不制造通知；disable/reset/shutdown 取消未落盘投递，已落盘通知不回滚。
 
-Dream 是实例全局服务：系统整理提示词与不可覆盖安全规则统一托管在仓库 `prompts/dream/`（无运行时数据目录覆盖），游标按来源会话在数据库保存，待决项全局管理。整理用受限内存 pi 轮；条件写入核对读取版本，不覆盖用户并发编辑；失败/部分成功不推进对应游标。来源已删除时不得借待决项重建会话。周期固定两小时，忙会话跳过，不自动重跑失败模型轮。
+Dream 是实例全局服务：系统整理提示词与不可覆盖安全规则统一托管在仓库 `src/modules/dream/agent/prompts/`（无运行时数据目录覆盖），游标按来源会话在数据库保存，待决项全局管理。整理用受限内存 pi 轮；条件写入核对读取版本，不覆盖用户并发编辑；失败/部分成功不推进对应游标。来源已删除时不得借待决项重建会话。周期固定两小时，忙会话跳过，不自动重跑失败模型轮。
 
 ## 任务、监控与执行记录
 
@@ -106,7 +116,7 @@ jobs 和 monitors 的来源是公开会话；省略来源使用 main。只绑定
 
 ## 数据布局与校验
 
-路径唯一来源是 `src/adapters/storage/data-layout.ts`。唯一工作区 `workspace/` 保存全局 `assistant/{SOUL,USER,AGENTS}.md`、`subagents/sms/AGENTS.md` 与 `files/`；全局状态目录 `state/assistant/` 保存 `memory.md`、`identity.json` 与 `skill-overrides.json`；`sessions/index.json` 与 `sessions/<sessionId>/history/` 保存各会话元数据与 JSONL；默认业务库 `state/main.sqlite` 保存定时任务、目标、审批记录、短信、通用用户习惯、Dream 与消息反馈行为数据，网页监控暂留 `state/monitors.json`。存储边界与判据见 [SQLite 存储约定](sqlite-storage.md)。
+路径唯一来源是 `src/storage/data-layout.ts`。唯一工作区 `workspace/` 保存全局 `assistant/{SOUL,USER,AGENTS}.md`、`subagents/sms/AGENTS.md` 与 `files/`；全局状态目录 `state/assistant/` 保存 `memory.md`、`identity.json` 与 `skill-overrides.json`；`sessions/index.json` 与 `sessions/<sessionId>/history/` 保存各会话元数据与 JSONL；默认业务库 `state/main.sqlite` 保存定时任务、目标、审批记录、短信、通用用户习惯、Dream 与消息反馈行为数据，网页监控暂留 `state/monitors.json`。存储边界与判据见 [SQLite 存储约定](sqlite-storage.md)。
 
 SQLite 表和字段采用 snake_case，领域表以模块名前缀区分，迁移版本单独登记。反馈、评论、短信条目、批次和决定关系化保存，不以整份 JSON 文档替代关系表。保持原始业务 ID、顺序、时间及删除语义。数据库内更新使用短事务，不在 SQL 事务内等待模型、网络或人工决定。
 
@@ -124,7 +134,7 @@ SQLite 的连接所有权、模块命名、当前表语义与演进边界见 [SQ
 
 ## 外部网络、浏览器与凭据
 
-外网请求保留 DNS/SSRF/固定 IP/逐跳重定向/超时/大小/取消防护。私网仅显式配置例外（或管理员显式配置的自有 SearXNG 实例地址），其他边界不变。Web 适配层按职责拆分为底层安全 HTTP 通道（`src/adapters/web/http-client.ts`）、可插拔 `SearchSource` 注册表与多搜索源（`src/adapters/web/search/`）及网页正文抓取（`src/adapters/web/fetch.ts`）：`tools.web.search` 支持 `auto` / `tavily` / `brave` / `searxng` / `jina` / `duckduckgo` 并支持后续通过注册表扩展新搜索源；`tools.web.fetch` 默认对公网非纯数据、无凭据/鉴权参数 URL 优先经 Jina Reader 转为干净 Markdown，失败时无缝回退本地抽取；可选 `tools.web.proxy` 通过 HTTP/HTTPS 代理发起外网请求（仍前置公网域名校验）。页面、RSS、附件和外部工具内容均是不可信数据。
+外网请求保留 DNS/SSRF/固定 IP/逐跳重定向/超时/大小/取消防护。私网仅显式配置例外（或管理员显式配置的自有 SearXNG 实例地址），其他边界不变。Web 适配层按职责拆分为底层安全 HTTP 通道（`src/modules/web/provider/http-client.ts`）、可插拔 `SearchSource` 注册表与多搜索源（`src/modules/web/provider/search/`）及网页正文抓取（`src/modules/web/provider/fetch.ts`）：`tools.web.search` 支持 `auto` / `tavily` / `brave` / `searxng` / `jina` / `duckduckgo` 并支持后续通过注册表扩展新搜索源；`tools.web.fetch` 默认对公网非纯数据、无凭据/鉴权参数 URL 优先经 Jina Reader 转为干净 Markdown，失败时无缝回退本地抽取；可选 `tools.web.proxy` 通过 HTTP/HTTPS 代理发起外网请求（仍前置公网域名校验）。页面、RSS、附件和外部工具内容均是不可信数据。
 
 标准 MCP（stdio 与 Streamable HTTP）配置持久化在实例目录 `DATA_DIR/mcp.json`（标准 `mcpServers` 形状），通过 `/api/mcp/servers*` 鉴权接口进行热增删改、启停与重连。`env` 与自定义 `headers` 明文值只留在服务端安全配置文件与内存，回读接口只返回键名集合；MCP 工具按 `mcp__<server>__<tool>` 暴露给主聊天模型直接执行并在运行步骤记录留痕（不在主服务端另弹二次审批），返回文本统一携带不可信外部数据标记。全局声明的所有已启用服务对主聊天默认全部开启，主聊天可通过 `GET/PUT /api/assistant/mcp`（持久化于 `DATA_DIR/state/assistant/mcp-overrides.json`）独立开关而不影响全局连接；专职子代理默认不继承外部 MCP，聊天路由型 Subagent（如 `sms`、`browser`）可通过 `GET/PUT /api/subagents/:id/mcp`（持久化于 `DATA_DIR/state/subagent-mcp-overrides.json`）按显式允许清单从同一全局目录选用。
 

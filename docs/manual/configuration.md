@@ -119,7 +119,7 @@ chmod 600 .pi-muse/config.json
 | `tools.browser.allowPrivateTargets` | `false` | 仅本机联调/测试时允许回环与私网页面；默认保持公网 HTTP(S) 边界 |
 | `tools.browser.timeoutMs` | `30000` | 标签导航和元素操作超时 |
 | `tools.presentation.default` | `hidden` | 客户端实时流与历史投影的工具展示策略：`hidden` 隐藏工具调用，`summary` 只发送受控摘要 |
-| `tools.presentation.overrides` | `{}` | 按工具名覆盖默认策略；名称以 `src/adapters/pi/tools/index.ts` 的显式注册表为准，包括 `currentTime`、`database`、`instructions`、`memory`、`memory_search`、`schedule`、`subagent`、`goal`、`monitor`、`read`、`grep`、`find`、`ls`、`write`、`edit`、`skills`、`search_web`、`web_fetch`、`get_weather`、`browser` |
+| `tools.presentation.overrides` | `{}` | 按工具名覆盖默认策略；名称以 `src/agent/tools/index.ts` 的显式注册表为准，包括 `currentTime`、`database`、`instructions`、`memory`、`memory_search`、`schedule`、`subagent`、`goal`、`monitor`、`read`、`grep`、`find`、`ls`、`write`、`edit`、`skills`、`search_web`、`web_fetch`、`get_weather`、`browser` |
 | `traces.enabled` | `true` | 启用模型调用追踪，保存在本机 `runtime/traces/`。按敏感数据管理追踪记录。 |
 | `traces.maxTotalBytes` | `1073741824` | 追踪文件的总保留上限，单位为字节，默认 1 GiB，最小 16 MiB。 |
 
@@ -165,7 +165,7 @@ GitHub 发布成功后可向 `POST /updates/android/refresh` 发送空请求，�
 
 服务端统一发现三类标准 `SKILL.md` 技能：实例自有目录 `DATA_DIR/assets/skills/`、随服务端发布的内置技能，以及运行服务端用户的 `~/.agents/skills/` 通用目录。这里的家目录属于服务端运行用户；容器部署需要将所需共享目录挂载到该用户可读的位置。
 
-同名时按“实例自有 > 内置自有 > 通用”选择，清单标明来源和当前启用状态；优先项关闭时，不会自动改用低优先级的同名技能。默认开关分来源：内置技能按随服务端发布的 `assets/skills-defaults.json` 清单；通用技能与实例自建技能一律默认关闭，只有用户手动保存的选择才生效。新增或发现的通用/自建技能不会自动启用，关闭技能不会进入本轮技能装配。手动保存的选择始终优先于默认值；来源身份随选择保存，新来源不会继承另一来源的开关。
+同名时按“实例自有 > 内置自有 > 通用”选择，清单标明来源和当前启用状态；优先项关闭时，不会自动改用低优先级的同名技能。默认开关分来源：内置技能按随服务端发布的 `src/agent/skills/defaults.json` 清单；通用技能与实例自建技能一律默认关闭，只有用户手动保存的选择才生效。新增或发现的通用/自建技能不会自动启用，关闭技能不会进入本轮技能装配。手动保存的选择始终优先于默认值；来源身份随选择保存，新来源不会继承另一来源的开关。
 
 通用目录只读，Pi Muse 不复制、修改这些技能，也不在其中生成私有配置。标准技能不需要附加 `config.json`；旧技能配置文件不被改写，也不再用来默认开启技能。按名称保存的旧选择不生效，需要在当前技能清单中重新选择。服务端提供统一清单、正文详情和启用保存接口（`GET`/`PUT /api/assistant/skills`），具体字段与错误以当前 `/docs` 为准。
 

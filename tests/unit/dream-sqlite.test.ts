@@ -3,11 +3,11 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
-import { createDreamRepository } from "../../src/adapters/storage/dream-repository.js";
-import { dreamModule } from "../../src/adapters/storage/dream-schema.js";
-import { openSqliteDatabase, type ManagedSqliteDatabase } from "../../src/adapters/storage/sqlite-database.js";
-import { ensureSqliteModules } from "../../src/adapters/storage/sqlite-modules.js";
-import { defaultDreamState, type DreamState } from "../../src/features/dream/types.js";
+import { createDreamRepository } from "../../src/modules/dream/storage/dream-repository.js";
+import { dreamModule } from "../../src/modules/dream/storage/dream-schema.js";
+import { openSqliteDatabase, type ManagedSqliteDatabase } from "../../src/storage/sqlite-database.js";
+import { ensureSqliteModules } from "../../src/storage/sqlite-modules.js";
+import { defaultDreamState, type DreamState } from "../../src/modules/dream/domain/types.js";
 
 const TIMESTAMP = "2026-11-01T08:00:00.000Z";
 const SESSION = "00000000-0000-4000-8000-000000000001";

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { createMonitorService } from "../../src/features/monitors/monitor-service.js";
-import type { Monitor, MonitorRepository } from "../../src/features/monitors/types.js";
+import { createMonitorService } from "../../src/modules/monitors/domain/monitor-service.js";
+import type { Monitor, MonitorRepository } from "../../src/modules/monitors/domain/types.js";
 
 const createFixture = () => {
   let items: Monitor[] = [];

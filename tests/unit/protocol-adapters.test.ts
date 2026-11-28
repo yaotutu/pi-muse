@@ -1,8 +1,9 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { presentJob } from "../../src/http/job-presenters.js";
-import { createMemorySchema, editMemorySchema, identitySchema } from "../../src/http/contracts/rest.js";
-import type { Job } from "../../src/features/jobs/types.js";
+import { presentJob } from "../../src/modules/jobs/http/job-presenters.js";
+import { createMemorySchema, updateMemorySchema } from "../../src/modules/memory/http/schemas.js";
+import { identitySchema } from "../../src/modules/identity/http/schemas.js";
+import type { Job } from "../../src/modules/jobs/domain/types.js";
 
 const job: Job = {
   id: "job-id", prompt: "x".repeat(100), daily: false,
@@ -98,7 +99,7 @@ test("schemas retain trimming, bounds, optional fields and unknown-field strippi
   assert.deepEqual(createMemorySchema.parse({ text: " tea ", source: "UI", unknown: "ignored" }), { text: "tea", source: "UI" });
   for (const text of ["  ", "x".repeat(2001)]) {
     assert.equal(createMemorySchema.safeParse({ text }).success, false);
-    assert.equal(editMemorySchema.safeParse({ text }).success, false);
+    assert.equal(updateMemorySchema.safeParse({ text }).success, false);
   }
   assert.deepEqual(identitySchema.parse({ name: " Tea Bot ", tone: "warm", unknown: "ignored" }), { name: "Tea Bot", tone: "warm" });
   assert.deepEqual(identitySchema.parse({}), {});

@@ -10,13 +10,13 @@ import { test, type TestContext } from "node:test";
 import { Type } from "typebox";
 import { defineTool, ModelRuntime } from "@earendil-works/pi-coding-agent";
 import { createConfig } from "../../src/config/load-config.js";
-import { createDataLayout, ensureLayout } from "../../src/adapters/storage/data-layout.js";
+import { createDataLayout, ensureLayout } from "../../src/storage/data-layout.js";
 import {
   isContentRejectedError,
   runStructuredSubagent,
   runSubagent,
   type SubagentRuntimeDeps,
-} from "../../src/adapters/pi/subagent-runner.js";
+} from "../../src/agent/subagents/runner.js";
 import { createFakeModel } from "../support/fake-model.js";
 import { createService, enableBuiltinSkills } from "../support/test-service.js";
 

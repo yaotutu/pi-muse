@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { createWebTools } from "../../src/adapters/pi/tools/web.js";
-import type { WebService } from "../../src/features/web/types.js";
+import { createWebTools } from "../../src/modules/web/agent/web.js";
+import type { WebService } from "../../src/modules/web/domain/types.js";
 
 /**
  * 工具层 AbortSignal 透传：每个工具的 execute 都必须把上层传入的 signal 原样

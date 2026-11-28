@@ -5,23 +5,23 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { Type } from "typebox";
 import type { ToolDefinition } from "@earendil-works/pi-coding-agent";
-import { createDataLayout, ensureLayout, initializeWorkspaceDocuments } from "../../src/adapters/storage/data-layout.js";
-import { createMemoryRepository } from "../../src/adapters/storage/memory-repository.js";
-import { createIdentityRepository } from "../../src/adapters/storage/identity-repository.js";
-import { renderMemoryMarkdown } from "../../src/adapters/storage/memory-markdown.js";
-import { createJobRepository } from "../../src/adapters/storage/job-repository.js";
-import { jobsModule } from "../../src/adapters/storage/jobs-schema.js";
-import { ensureSqliteModules } from "../../src/adapters/storage/sqlite-modules.js";
-import { openSqliteDatabase } from "../../src/adapters/storage/sqlite-database.js";
-import { createMemoryService } from "../../src/features/memory/memory-service.js";
-import { createIdentityService } from "../../src/features/identity/identity-service.js";
-import { createJobService } from "../../src/features/jobs/job-service.js";
-import type { WebService } from "../../src/features/web/types.js";
-import type { WeatherService } from "../../src/features/weather/types.js";
-import { buildSystemPrompt } from "../../src/adapters/pi/system-prompt.js";
-import { createResourceLoader } from "../../src/adapters/pi/resource-loader.js";
-import { createTools } from "../../src/adapters/pi/tools/index.js";
-import { guardPath, guardTool } from "../../src/adapters/pi/tools/path-guard.js";
+import { createDataLayout, ensureLayout, initializeWorkspaceDocuments } from "../../src/storage/data-layout.js";
+import { createMemoryRepository } from "../../src/modules/memory/storage/memory-repository.js";
+import { createIdentityRepository } from "../../src/modules/identity/storage/identity-repository.js";
+import { renderMemoryMarkdown } from "../../src/modules/memory/storage/memory-markdown.js";
+import { createJobRepository } from "../../src/modules/jobs/storage/job-repository.js";
+import { jobsModule } from "../../src/modules/jobs/storage/jobs-schema.js";
+import { ensureSqliteModules } from "../../src/storage/sqlite-modules.js";
+import { openSqliteDatabase } from "../../src/storage/sqlite-database.js";
+import { createMemoryService } from "../../src/modules/memory/domain/memory-service.js";
+import { createIdentityService } from "../../src/modules/identity/domain/identity-service.js";
+import { createJobService } from "../../src/modules/jobs/domain/job-service.js";
+import type { WebService } from "../../src/modules/web/domain/types.js";
+import type { WeatherService } from "../../src/modules/weather/domain/types.js";
+import { buildSystemPrompt } from "../../src/agent/prompts/system-prompt.js";
+import { createResourceLoader } from "../../src/agent/runtime/resource-loader.js";
+import { createTools } from "../../src/agent/tools/index.js";
+import { guardPath, guardTool } from "../../src/workspace/agent/path-guard.js";
 
 const setup = async (t: TestContext) => {
   const dir = await mkdtemp(join(tmpdir(), "personal-bot-pi-adapters-"));
@@ -66,11 +66,10 @@ test("tool registration defines one explicit ordered allowlist and unchanged sch
   assert.ok(tools.every((tool) => tool.name !== "bash"));
   const readOnly = createTools({ root: layout.workspaceDir, memory, jobs, writableEnabled: false });
   assert.ok(readOnly.every((tool) => !["bash", "edit", "write"].includes(tool.name)));
-  assert.equal(tools[0].parameters.additionalProperties, false);
-  assert.deepEqual(tools[0].parameters.properties, {});
-  assert.deepEqual(tools[1].parameters.required, ["action"]);
-  assert.deepEqual(tools[2].parameters.required, ["query"]);
-  assert.deepEqual(tools[3].parameters.required, ["action", "prompt", "at"]);
+  assert.partialDeepStrictEqual(tools[0].parameters, { additionalProperties: false, properties: {} });
+  assert.deepEqual(Reflect.get(tools[1].parameters, "required"), ["action"]);
+  assert.deepEqual(Reflect.get(tools[2].parameters, "required"), ["query"]);
+  assert.deepEqual(Reflect.get(tools[3].parameters, "required"), ["action", "prompt", "at"]);
 });
 
 test("path guard accepts workspace paths but rejects traversal and prefix siblings", () => {

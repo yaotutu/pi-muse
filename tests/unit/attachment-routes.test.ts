@@ -1,11 +1,11 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { createAgUiRoutes } from "../../src/adapters/ag-ui/routes.js";
-import type { SessionHub } from "../../src/features/conversation/conversation-hub.js";
-import type { ToolPresentation } from "../../src/adapters/ag-ui/tool-presentation.js";
-import { runRequestSchema } from "../../src/http/contracts/rest.js";
-import { validateConversationInput } from "../../src/features/conversation/validate-input.js";
-import type { ConversationInput } from "../../src/features/conversation/types.js";
+import { createAgUiRoutes } from "../../src/conversation/ag-ui/routes.js";
+import type { SessionHub } from "../../src/conversation/domain/conversation-hub.js";
+import type { ToolPresentation } from "../../src/conversation/ag-ui/tool-presentation.js";
+import { runRequestSchema } from "../../src/conversation/http/schemas.js";
+import { validateConversationInput } from "../../src/conversation/domain/validate-input.js";
+import type { ConversationInput } from "../../src/conversation/domain/types.js";
 
 const routes = () => createAgUiRoutes(
   undefined as unknown as SessionHub,

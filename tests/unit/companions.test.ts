@@ -3,10 +3,10 @@ import { test, type TestContext } from "node:test";
 import { lstat, mkdir, mkdtemp, readFile, rm, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
-import { createCompanionService } from "../../src/features/companions/service.js";
-import { COMPANION_STATES, CompanionError, MAX_COMPANION_PNG_BYTES } from "../../src/features/companions/types.js";
-import { createCompanionStore } from "../../src/adapters/storage/companions-store.js";
-import { companionPackDir, createDataLayout, ensureLayout, isCompanionPackId } from "../../src/adapters/storage/data-layout.js";
+import { createCompanionService } from "../../src/modules/companions/domain/service.js";
+import { COMPANION_STATES, CompanionError, MAX_COMPANION_PNG_BYTES } from "../../src/modules/companions/domain/types.js";
+import { createCompanionStore } from "../../src/modules/companions/storage/companions-store.js";
+import { companionPackDir, createDataLayout, ensureLayout, isCompanionPackId } from "../../src/storage/data-layout.js";
 
 const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/l9sAAAAASUVORK5CYII=", "base64");
 const fixture = async (t: TestContext) => {

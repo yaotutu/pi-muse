@@ -29,7 +29,7 @@ The server includes a built-in responsive viewer at `/browser` (and embeds it in
 ## Agent Tools & Security Boundaries {#agent-and-security}
 
 - **Unified `browser` Tool**: Supports `status`, `tabs` (`list`/`new`/`close`/`activate`), `navigate`, `back`/`forward`/`reload`, `snapshot` (ARIA tree + element `ref`s), `screenshot` (JPEG image block for visual reasoning), `act` (1–20 steps including `click`/`type`/`press`/`scroll`/`hover`/`select`), `wait`, and `request_handoff`.
-- **Built-in `browser` Subagent**: Its built-in prompt lives in `prompts/subagents/browser.md`. Use `single` or `chain` delegation. The `parallel` mode rejects this subagent so that a single subagent controls the shared browser.
+- **Built-in `browser` Subagent**: Its built-in prompt lives in `src/modules/browser/agent/prompts/subagent.md`. Use `single` or `chain` delegation. The `parallel` mode rejects this subagent so that a single subagent controls the shared browser.
 - **Safety Boundaries**: Never exposes arbitrary JS `evaluate`, cookies, localStorage, or passwords to the model; blocks loopback and private-network targets unless `tools.browser.allowPrivateTargets: true` is configured; treats external page text and screenshots as untrusted data.
 
 Related pages:

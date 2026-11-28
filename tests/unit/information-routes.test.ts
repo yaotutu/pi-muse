@@ -4,12 +4,12 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test, { type TestContext } from "node:test";
-import { openSqliteDatabase } from "../../src/adapters/storage/sqlite-database.js";
-import { ensureSqliteModules } from "../../src/adapters/storage/sqlite-modules.js";
-import { smsModule } from "../../src/adapters/storage/sms-schema.js";
-import { createInformationRepository } from "../../src/adapters/storage/information-repository.js";
-import { createInformationRoutes } from "../../src/http/routes/information.js";
-import { createInformationService } from "../../src/features/information/service.js";
+import { openSqliteDatabase } from "../../src/storage/sqlite-database.js";
+import { ensureSqliteModules } from "../../src/storage/sqlite-modules.js";
+import { smsModule } from "../../src/modules/information/storage/sms-schema.js";
+import { createInformationRepository } from "../../src/modules/information/storage/information-repository.js";
+import { createInformationRoutes } from "../../src/modules/information/http/information.js";
+import { createInformationService } from "../../src/modules/information/domain/service.js";
 import type { HttpDependencies } from "../../src/bootstrap/types.js";
 
 const createTempRepository = async (t: TestContext) => {

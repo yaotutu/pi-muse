@@ -3,10 +3,10 @@ import { test } from "node:test";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { createSessionPresence, type SessionPresence } from "../../src/features/workspace/session-presence.js";
-import { loadSessionRecency } from "../../src/adapters/storage/session-recency.js";
-import { createWorkspaceEvents } from "../../src/features/workspace/workspace-events.js";
-import { createWorkspaceEventRoutes } from "../../src/http/routes/events.js";
+import { createSessionPresence, type SessionPresence } from "../../src/conversation/domain/session-presence.js";
+import { loadSessionRecency } from "../../src/conversation/sessions/storage/session-recency.js";
+import { createWorkspaceEvents } from "../../src/workspace/domain/workspace-events.js";
+import { createWorkspaceEventRoutes } from "../../src/workspace/http/events.js";
 
 test("presence: 多来源按等待、错误、工作聚合，取消一个来源不影响其他工作", () => {
   const values: SessionPresence[] = [];

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { runInNewContext } from "node:vm";
-import { browserViewerPage } from "../../src/http/browser-viewer-page.js";
+import { browserViewerPage } from "../../src/modules/browser/http/browser-viewer-page.js";
 
 const extractScript = () => {
   const match = browserViewerPage.match(/<script>([\s\S]*)<\/script>/);

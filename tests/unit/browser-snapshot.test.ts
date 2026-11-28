@@ -6,7 +6,7 @@ import {
   TREE_MAX_CHARS,
   TREE_MAX_LINES,
   serializeAriaSnapshot,
-} from "../../src/features/browser/snapshot.js";
+} from "../../src/modules/browser/domain/snapshot.js";
 
 test("serializes roles, names, refs, states and main-document interactive boxes", () => {
   const result = serializeAriaSnapshot([{

@@ -3,14 +3,14 @@ import { mkdtemp, readFile, readdir, rm, stat, writeFile } from "node:fs/promise
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test, { type TestContext } from "node:test";
-import { jobsModule } from "../../src/adapters/storage/jobs-schema.js";
-import { ensureSqliteModules } from "../../src/adapters/storage/sqlite-modules.js";
-import { openSqliteDatabase } from "../../src/adapters/storage/sqlite-database.js";
-import { createMemoryRepository } from "../../src/adapters/storage/memory-repository.js";
-import { createIdentityRepository } from "../../src/adapters/storage/identity-repository.js";
-import { createJobRepository } from "../../src/adapters/storage/job-repository.js";
-import { InvalidDocumentError } from "../../src/adapters/storage/document-schemas.js";
-import { defaultIdentity } from "../../src/features/identity/types.js";
+import { jobsModule } from "../../src/modules/jobs/storage/jobs-schema.js";
+import { ensureSqliteModules } from "../../src/storage/sqlite-modules.js";
+import { openSqliteDatabase } from "../../src/storage/sqlite-database.js";
+import { createMemoryRepository } from "../../src/modules/memory/storage/memory-repository.js";
+import { createIdentityRepository } from "../../src/modules/identity/storage/identity-repository.js";
+import { createJobRepository } from "../../src/modules/jobs/storage/job-repository.js";
+import { InvalidDocumentError } from "../../src/storage/document-schemas.js";
+import { defaultIdentity } from "../../src/modules/identity/domain/types.js";
 
 const memorySetup = async (t: TestContext) => {
   const directory = await mkdtemp(join(tmpdir(), "personal-bot-storage-readers-memory-"));

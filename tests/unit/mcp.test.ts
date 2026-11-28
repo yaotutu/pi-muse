@@ -5,11 +5,11 @@ import { mkdtemp, readFile, rm, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
-import { createDataLayout, ensureLayout } from "../../src/adapters/storage/data-layout.js";
-import { createMcpAssistantOverridesRepository, createMcpRepository } from "../../src/adapters/storage/mcp-repository.js";
-import { createPiMcpConnector } from "../../src/adapters/mcp/pi-mcp-connector.js";
-import { createMcpService } from "../../src/features/mcp/service.js";
-import { McpError } from "../../src/features/mcp/types.js";
+import { createDataLayout, ensureLayout } from "../../src/storage/data-layout.js";
+import { createMcpAssistantOverridesRepository, createMcpRepository } from "../../src/agent/mcp/storage/mcp-repository.js";
+import { createPiMcpConnector } from "../../src/agent/mcp/pi-mcp-connector.js";
+import { createMcpService } from "../../src/agent/mcp/domain/service.js";
+import { McpError } from "../../src/agent/mcp/domain/types.js";
 
 const writeStdioFixture = async (dir: string) => {
   const script = join(dir, "stdio-mcp-server.mjs");

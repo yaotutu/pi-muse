@@ -3,10 +3,10 @@ import { test } from "node:test";
 import { mkdir, mkdtemp, readdir, rm, symlink, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
-import { createModelTraceReader } from "../../src/adapters/model-trace/reader.js";
-import { createModelTraceStore, type ModelTraceRecord } from "../../src/adapters/model-trace/store.js";
-import { modelTraceKindSchema, modelTraceRecordSchema } from "../../src/adapters/model-trace/schema.js";
-import type { ModelTraceKind } from "../../src/adapters/model-trace/context.js";
+import { createModelTraceReader } from "../../src/agent/traces/reader.js";
+import { createModelTraceStore, type ModelTraceRecord } from "../../src/agent/traces/store.js";
+import { modelTraceKindSchema, modelTraceRecordSchema } from "../../src/agent/traces/schema.js";
+import type { ModelTraceKind } from "../../src/agent/traces/context.js";
 
 type AssertNever<T extends never> = T;
 type _TraceKindsCovered = AssertNever<Exclude<ModelTraceKind, (typeof modelTraceKindSchema.options)[number]>>;

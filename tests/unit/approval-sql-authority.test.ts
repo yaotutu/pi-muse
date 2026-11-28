@@ -2,8 +2,8 @@ import assert from "node:assert/strict";
 import { readFile, rm, stat } from "node:fs/promises";
 import { join } from "node:path";
 import { test, type TestContext } from "node:test";
-import { createActionService } from "../../src/features/actions/action-service.js";
-import { commitApprovedFile } from "../../src/adapters/pi/tools/file-approval.js";
+import { createActionService } from "../../src/approvals/domain/action-service.js";
+import { commitApprovedFile } from "../../src/approvals/agent/file-approval.js";
 import { openActionStore } from "./actions-sqlite-fixture.js";
 
 const isErrorResult = (res: unknown): boolean => Boolean((res as { isError?: boolean })?.isError);

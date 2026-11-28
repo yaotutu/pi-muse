@@ -3,10 +3,10 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test, { type TestContext } from "node:test";
-import { openSqliteDatabase } from "../../src/adapters/storage/sqlite-database.js";
-import { ensureSqliteModules, SQLITE_MODULE_LEDGER_TABLE } from "../../src/adapters/storage/sqlite-modules.js";
-import { createInformationRepository } from "../../src/adapters/storage/information-repository.js";
-import { SMS_SCHEMA_VERSION, smsModule } from "../../src/adapters/storage/sms-schema.js";
+import { openSqliteDatabase } from "../../src/storage/sqlite-database.js";
+import { ensureSqliteModules, SQLITE_MODULE_LEDGER_TABLE } from "../../src/storage/sqlite-modules.js";
+import { createInformationRepository } from "../../src/modules/information/storage/information-repository.js";
+import { SMS_SCHEMA_VERSION, smsModule } from "../../src/modules/information/storage/sms-schema.js";
 
 const openTestSms = async (t: TestContext, directory?: string) => {
   const ownsDir = directory === undefined;

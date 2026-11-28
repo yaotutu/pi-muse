@@ -1,23 +1,23 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { join } from "node:path";
-import { createJobRepository } from "../../src/adapters/storage/job-repository.js";
-import { createMemoryRepository } from "../../src/adapters/storage/memory-repository.js";
-import { defaultIdentity } from "../../src/features/identity/types.js";
-import { createMemoryService } from "../../src/features/memory/memory-service.js";
-import { createJobService } from "../../src/features/jobs/job-service.js";
-import { createActionService } from "../../src/features/actions/action-service.js";
-import { createTools } from "../../src/adapters/pi/tools/index.js";
+import { createJobRepository } from "../../src/modules/jobs/storage/job-repository.js";
+import { createMemoryRepository } from "../../src/modules/memory/storage/memory-repository.js";
+import { defaultIdentity } from "../../src/modules/identity/domain/types.js";
+import { createMemoryService } from "../../src/modules/memory/domain/memory-service.js";
+import { createJobService } from "../../src/modules/jobs/domain/job-service.js";
+import { createActionService } from "../../src/approvals/domain/action-service.js";
+import { createTools } from "../../src/agent/tools/index.js";
 import { openActionStore, type ActionStore } from "./actions-sqlite-fixture.js";
-import { jobsModule } from "../../src/adapters/storage/jobs-schema.js";
-import { ensureSqliteModules } from "../../src/adapters/storage/sqlite-modules.js";
-import type { MonitorService } from "../../src/features/monitors/monitor-service.js";
+import { jobsModule } from "../../src/modules/jobs/storage/jobs-schema.js";
+import { ensureSqliteModules } from "../../src/storage/sqlite-modules.js";
+import type { MonitorService } from "../../src/modules/monitors/domain/monitor-service.js";
 
 /**
  * 子代理（subagent）边界单测：createTools 在 isSubagent=true 下裁剪掉会扩张副作用面、
  * 再起子任务、或读取会话专属指令的能力；写文件审批与读工具保持不变。
  *
- * 工具注册表的合法全集由 src/adapters/pi/tools/index.ts 单一权威声明；
+ * 工具注册表的合法全集由 src/agent/tools/index.ts 单一权威声明；
  * 本测试只断言裁剪与不可逆集合，不依赖 schedule/monitor 服务的具体行为。
  */
 

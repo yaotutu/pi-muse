@@ -3,21 +3,21 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test, { type TestContext } from "node:test";
-import { createMessageFeedbackRepository } from "../../src/adapters/storage/message-feedback-repository.js";
+import { createMessageFeedbackRepository } from "../../src/conversation/messages/storage/message-feedback-repository.js";
 import {
   MESSAGE_FEEDBACK_EVENTS_TABLE,
   MESSAGE_FEEDBACK_STATES_TABLE,
   messageFeedbackModule,
-} from "../../src/adapters/storage/message-feedback-schema.js";
-import { openSqliteDatabase, type ManagedSqliteDatabase } from "../../src/adapters/storage/sqlite-database.js";
-import { ensureSqliteModules, SQLITE_MODULE_LEDGER_TABLE } from "../../src/adapters/storage/sqlite-modules.js";
+} from "../../src/conversation/messages/storage/message-feedback-schema.js";
+import { openSqliteDatabase, type ManagedSqliteDatabase } from "../../src/storage/sqlite-database.js";
+import { ensureSqliteModules, SQLITE_MODULE_LEDGER_TABLE } from "../../src/storage/sqlite-modules.js";
 import {
   createMessageFeedbackSession,
   MessageFeedbackDomainError,
   projectFeedback,
   projectFeedbackMap,
-} from "../../src/features/messages/service.js";
-import type { MessageExecutionFact, MessageFeedbackDocument, ProjectedMessage } from "../../src/features/messages/types.js";
+} from "../../src/conversation/messages/service.js";
+import type { MessageExecutionFact, MessageFeedbackDocument, ProjectedMessage } from "../../src/conversation/messages/types.js";
 
 const openFixture = async (t: TestContext, prefix: string, registerModule = true) => {
   const directory = await mkdtemp(join(tmpdir(), `${prefix}-`));

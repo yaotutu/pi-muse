@@ -5,32 +5,32 @@ import { test } from "node:test";
 import {
   createSubmitInformationBriefingTool,
   createSubmitInformationResultTool,
-} from "../../src/adapters/pi/information-runner.js";
-import { createInformationRepository } from "../../src/adapters/storage/information-repository.js";
+} from "../../src/modules/information/agent/information-runner.js";
+import { createInformationRepository } from "../../src/modules/information/storage/information-repository.js";
 import {
-  canonicalJson,
   ensureSmsModule,
   parsePublicationsJson,
   readSmsSettingsSync,
   smsModule,
   writeSmsSettingsSync,
-} from "../../src/adapters/storage/sms-schema.js";
-import type { ManagedSqliteDatabase } from "../../src/adapters/storage/sqlite-database.js";
-import { ensureSqliteModules } from "../../src/adapters/storage/sqlite-modules.js";
-import type { HabitItem, HabitOperation } from "../../src/features/habits/types.js";
-import { createInformationService } from "../../src/features/information/service.js";
+} from "../../src/modules/information/storage/sms-schema.js";
+import type { ManagedSqliteDatabase } from "../../src/storage/sqlite-database.js";
+import { canonicalJson } from "../../src/shared/canonical-json.js";
+import { ensureSqliteModules } from "../../src/storage/sqlite-modules.js";
+import type { HabitItem, HabitOperation } from "../../src/modules/habits/domain/types.js";
+import { createInformationService } from "../../src/modules/information/domain/service.js";
 import type {
   InformationBriefingInput,
   InformationItem,
   InformationPublicationReceipt,
   InformationRun,
   InformationSettings,
-} from "../../src/features/information/types.js";
+} from "../../src/modules/information/domain/types.js";
 import {
   ARCHIVE_BRIEFING_MAX_LENGTH,
   parseInformationBriefingResult,
   parseInformationResult,
-} from "../../src/features/information/result.js";
+} from "../../src/modules/information/domain/result.js";
 
 const deferred = <T = void>() => {
   let resolve!: (value: T) => void;

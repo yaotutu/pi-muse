@@ -3,11 +3,11 @@ import { test } from "node:test";
 import { chmod, mkdir, mkdtemp, readFile, readdir, realpath, rm, stat, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
-import { createDataLayout } from "../../src/adapters/storage/data-layout.js";
-import { createSkillRepository } from "../../src/adapters/storage/skill-repository.js";
-import { createSkillsService, UnknownSkillError } from "../../src/features/skills/service.js";
-import { readAssistantInstructions, writeAssistantInstructions } from "../../src/adapters/storage/assistant-instructions.js";
-import { instructionsTool } from "../../src/adapters/pi/tools/instructions.js";
+import { createDataLayout } from "../../src/storage/data-layout.js";
+import { createSkillRepository } from "../../src/agent/skills/storage/skill-repository.js";
+import { createSkillsService, UnknownSkillError } from "../../src/agent/skills/domain/service.js";
+import { readAssistantInstructions, writeAssistantInstructions } from "../../src/agent/instructions/storage/assistant-instructions.js";
+import { instructionsTool } from "../../src/agent/instructions/instructions.js";
 
 const document = (name: string, body = "# Body\n") => `---\nname: ${name}\ndescription: A skill used for testing.\n---\n${body}`;
 const putSkill = async (root: string, name: string, content = document(name)) => {

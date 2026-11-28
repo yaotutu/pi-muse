@@ -8,8 +8,8 @@
 
 Pi Muse 的非主聊天 AI 能力采用**「唯一底层执行内核 + 唯一上层静态注册中心」**两层结构：
 
-- **底层内核**：[src/adapters/pi/subagent-runner.ts](../src/adapters/pi/subagent-runner.ts)（`runSubagent` 与结构化封装 `runStructuredSubagent`）
-- **上层注册中心**：[src/features/subagents/registry.ts](../src/features/subagents/registry.ts) + [src/adapters/pi/subagents/catalog.ts](../src/adapters/pi/subagents/catalog.ts)
+- **底层内核**：[src/agent/subagents/runner.ts](../src/agent/subagents/runner.ts)（`runSubagent` 与结构化封装 `runStructuredSubagent`）
+- **上层注册中心**：[src/agent/subagents/domain/registry.ts](../src/agent/subagents/domain/registry.ts) + [src/agent/subagents/catalog.ts](../src/agent/subagents/catalog.ts)
 
 ### 设计红线
 
@@ -20,8 +20,8 @@ Pi Muse 的非主聊天 AI 能力采用**「唯一底层执行内核 + 唯一上
    - 每个 Subagent 独立声明提示词、工具和技能。聊天型 Subagent 可独立启用 MCP 服务，默认关闭，后台任务按注册配置执行。
    - 内核层硬禁 `bash` 与递归 `subagent`，任何 Subagent 均不得突破此底线。
 3. **提示词语言统一规范**
-   - 仓库内 `prompts/` 下所有系统提示词必须使用**英文**编写，并明确要求面向用户输出简体中文（除非用户规则指定其他语言）。
-   - 不在主聊天提示词 [prompts/assistant/subagents.md](../prompts/assistant/subagents.md) 中硬编码点名具体 Subagent；每个开放聊天路由的 Subagent 必须通过自身的 `description` 与 `routingHint` 字段自我声明职责与路由避坑提示。
+   - 仓库内所有系统提示词必须使用**英文**编写，并明确要求面向用户输出简体中文（除非用户规则指定其他语言）。
+   - 不在主聊天提示词 [主聊天路由提示词](../src/agent/prompts/templates/subagents.md) 中硬编码点名具体 Subagent；每个开放聊天路由的 Subagent 必须通过自身的 `description` 与 `routingHint` 字段自我声明职责与路由避坑提示。
 4. **写操作边界**
    - 后台无头模式（`background`）只允许使用带严格 JSON Schema 校验的结构化提交工具，不得授予自由写文件工具。
    - 聊天路由模式（`chat`）如需修改该 Subagent 关联的工作区规则文件（`workspace/subagents/<id>/AGENTS.md`），必须通过运行时上下文透传的 `writeWorkspaceFile` 执行**工作区版本校验与原子写入**，且写路径写死为本 Subagent 专属文件，不可越权改写 `SOUL.md`、`USER.md` 或 `assistant/AGENTS.md`。
@@ -35,7 +35,7 @@ Pi Muse 的非主聊天 AI 能力采用**「唯一底层执行内核 + 唯一上
 
 ## 2. Subagent 定义结构（`SubagentRegistration`）
 
-定义在 [src/features/subagents/types.ts](../src/features/subagents/types.ts)：
+定义在 [src/agent/subagents/domain/types.ts](../src/agent/subagents/domain/types.ts)：
 
 | 字段 | 职责与要求 |
 | --- | --- |
@@ -56,15 +56,15 @@ Pi Muse 的非主聊天 AI 能力采用**「唯一底层执行内核 + 唯一上
 ## 3. 新增一个 Subagent 的标准 6 步清单
 
 1. **编写系统提示词（全英文）**
-   - 聊天路由态提示词放 `prompts/subagents/<id>-chat.md`（或 `prompts/subagents/<id>.md`）；
-   - 后台结构化提示词放 `prompts/<id>/*.md`；
-   - 同步登记到 [prompts/README.md](../prompts/README.md)。
+   - 在所属能力的 `agent/prompts/` 维护聊天或后台提示词。
+   - 在角色定义中引用实际路径，并更新 [提示词索引](prompts.md)。
 2. **准备专属工具与数据边界**
    - 聊天态工具：只暴露本 Subagent 需要的最小只读查询与受控写工具（写工作区规则必须复用 `ctx.writeWorkspaceFile`）。
    - 后台态工具：通过 `runStructuredSubagent` 绑定唯一带严格 schema 校验的提交工具。
-   - 如需持久化用户规则文件，在 [data-layout.ts](../src/adapters/storage/data-layout.ts) 与 [managed-text.ts](../src/adapters/workspace/managed-text.ts) 声明 `workspace/subagents/<id>/AGENTS.md`；如需接入行为习惯归纳，在 `create-service.ts` 注册到 `habits`。
-3. **在 `catalog.ts` 注册 `SubagentRegistration`**
-   - 在 [src/adapters/pi/subagents/catalog.ts](../src/adapters/pi/subagents/catalog.ts) 中完整填写 `id`、`name`、`description`、`routingHint`、`triggers`、`executionPolicy`、`prompts`、`tools`、`skills`、`mcp`、`userInstructions` 与 `runChatTask`。
+   - 如需持久化用户规则文件，在 [data-layout.ts](../src/storage/data-layout.ts) 与 [managed-text.ts](../src/workspace/storage/managed-text.ts) 声明 `workspace/subagents/<id>/AGENTS.md`；如需接入行为习惯归纳，在 `create-service.ts` 注册到 `habits`。
+3. **定义并注册 `SubagentRegistration`**
+   - 在所属能力的 `agent/subagent.ts` 填写角色定义，按实际需要声明工具、技能、MCP、用户指令与执行入口。
+   - 在所属模块的 `index.ts` 声明 `capability.subagent`。宿主从[能力登记表](../src/modules/catalog.ts)取得角色工厂。
    - 注册后即**自动**进入：
      - 主聊天系统提示词与 `subagent` 工具路由（启用且支持 `"chat"` 时）；
      - 前端只读检视接口 `GET /api/subagents` 与 `GET /api/subagents/:id`。

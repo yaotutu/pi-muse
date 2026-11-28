@@ -3,16 +3,16 @@ import { test } from "node:test";
 import { mkdtemp, readFile, readdir, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { createDataLayout, sessionHistoryDir } from "../../src/adapters/storage/data-layout.js";
-import { createSessionHistory } from "../../src/adapters/pi/session-history.js";
-import { createMessageFeedbackRepository } from "../../src/adapters/storage/message-feedback-repository.js";
-import { messageFeedbackModule } from "../../src/adapters/storage/message-feedback-schema.js";
-import { openSqliteDatabase } from "../../src/adapters/storage/sqlite-database.js";
-import { ensureSqliteModules } from "../../src/adapters/storage/sqlite-modules.js";
-import { createMessageFeedbackSession } from "../../src/features/messages/service.js";
-import { createConversation } from "../../src/features/conversation/conversation-service.js";
-import { TURN_ENTRY_TYPE } from "../../src/features/conversation/types.js";
-import { createNotificationMessage } from "../../src/adapters/pi/notification-message.js";
+import { createDataLayout, sessionHistoryDir } from "../../src/storage/data-layout.js";
+import { createSessionHistory } from "../../src/conversation/runtime/session-history.js";
+import { createMessageFeedbackRepository } from "../../src/conversation/messages/storage/message-feedback-repository.js";
+import { messageFeedbackModule } from "../../src/conversation/messages/storage/message-feedback-schema.js";
+import { openSqliteDatabase } from "../../src/storage/sqlite-database.js";
+import { ensureSqliteModules } from "../../src/storage/sqlite-modules.js";
+import { createMessageFeedbackSession } from "../../src/conversation/messages/service.js";
+import { createConversation } from "../../src/conversation/domain/conversation-service.js";
+import { TURN_ENTRY_TYPE } from "../../src/conversation/domain/types.js";
+import { createNotificationMessage } from "../../src/conversation/runtime/notification-message.js";
 
 test("notification alone persists a new pi session and survives reopen without model execution", async (t) => {
   const root = await mkdtemp(join(tmpdir(), "personal-bot-notification-"));

@@ -1,12 +1,12 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { TestContext } from "node:test";
-import { createConversation } from "../../src/features/conversation/conversation-service.js";
-import { buildCompactionSettings } from "../../src/adapters/pi/session-factory.js";
-import { createWorkspaceEvents } from "../../src/features/workspace/workspace-events.js";
-import type { ConversationDependencies, ConversationExecution, ConversationHistoryPort } from "../../src/features/conversation/ports.js";
-import type { ConversationEvent, ConversationRecords, ExecutionEvent } from "../../src/features/conversation/types.js";
-import type { SessionStatus } from "../../src/features/workspace/session-status.js";
+import { createConversation } from "../../src/conversation/domain/conversation-service.js";
+import { buildCompactionSettings } from "../../src/agent/runtime/compaction.js";
+import { createWorkspaceEvents } from "../../src/workspace/domain/workspace-events.js";
+import type { ConversationDependencies, ConversationExecution, ConversationHistoryPort } from "../../src/conversation/domain/ports.js";
+import type { ConversationEvent, ConversationRecords, ExecutionEvent } from "../../src/conversation/domain/types.js";
+import type { SessionStatus } from "../../src/conversation/domain/session-status.js";
 import { createMessageFeedbackFixture } from "../support/message-session.js";
 
 /** 这里只替换 port 测生命周期，不模拟 agent loop；真实 pi/HTTP 仍由集成套件保护。 */

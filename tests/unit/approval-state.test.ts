@@ -1,17 +1,17 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { InvalidDocumentError } from "../../src/adapters/storage/document-schemas.js";
-import { parseActions } from "../../src/adapters/storage/actions-schema.js";
-import { openSqliteDatabase } from "../../src/adapters/storage/sqlite-database.js";
+import { InvalidDocumentError } from "../../src/storage/document-schemas.js";
+import { parseActions } from "../../src/approvals/storage/actions-schema.js";
+import { openSqliteDatabase } from "../../src/storage/sqlite-database.js";
 import {
   ApprovalCapacityError,
   MAX_APPROVAL_BYTES,
   MAX_PENDING_APPROVALS,
   MAX_PENDING_APPROVAL_BYTES,
   createActionService,
-} from "../../src/features/actions/action-service.js";
+} from "../../src/approvals/domain/action-service.js";
 import { openActionStore } from "./actions-sqlite-fixture.js";
-import type { ActionRepository, PendingAction } from "../../src/features/actions/types.js";
+import type { ActionRepository, PendingAction } from "../../src/approvals/domain/types.js";
 
 /**
  * 审批状态机单测：只覆盖 action 域自身（版本、终态、幂等、容量、持久通知和

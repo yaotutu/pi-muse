@@ -7,14 +7,16 @@
 | 路径 | 职责 |
 | --- | --- |
 | `src/index.ts`、`src/bootstrap/`、`src/config/` | 启动与退出、依赖装配、配置定义和校验。 |
-| `src/features/` | 业务规则与最小 ports，按业务模块组织。 |
-| `src/adapters/` | pi、存储、浏览器、网络和 AG-UI 等具体实现。 |
-| `src/http/`、`src/http/contracts/` | 路由、鉴权、投影和协议定义。契约生成 Scalar `/docs` 与 `/openapi.json`。 |
-| `src/shared/`、`prompts/`、`assets/` | 跨模块基础类型与工具、随构建发布的系统提示词和运行资源。 |
+| `src/modules/<name>/` | 按能力维护业务规则、存储、API、工具、Skill 与提示词，见[能力模块开发规范](docs/capability-development.md)。 |
+| `src/conversation/` | 聊天、会话、消息与反馈、pi 历史投影、运行状态及 AG-UI。 |
+| `src/agent/` | SDK 装配、工具授权、Skill、MCP、Subagent 和模型追踪。 |
+| `src/workspace/`、`src/approvals/`、`src/releases/` | 工作区文件与连接事件、审批、Android 更新镜像及各自接口。 |
+| `src/http/`、`src/storage/` | HTTP 宿主、鉴权与 OpenAPI 汇总，实例路径、SQLite 连接与迁移机制。 |
+| `src/shared/` | 共用类型与工具。运行资源由所属能力或公共服务维护。 |
 | `tests/{unit,integration,e2e,live,support}/` | 单元、集成、构建产物进程、真实模型测试及共享夹具。 |
 | `web/`、`scripts/` | 服务端联调台与本仓维护脚本。 |
 | `docs/`、`docs/manual/`、`docs-site/` | 工程文档、公共中英文手册正文、VitePress 站点配置。 |
-| `.pi-muse/`、`dist/` | 默认本地实例目录与服务端构建产物。数据位置由 `src/adapters/storage/data-layout.ts` 定义。 |
+| `.pi-muse/`、`dist/` | 默认本地实例目录与服务端构建产物。数据位置由 `src/storage/data-layout.ts` 定义。 |
 
 新目录、脚本与 Markdown 使用 ASCII 小写 kebab-case。源码文件沿用相邻模块约定。保持测试与对应层级匹配。`config.example.json` 是配置样例，实际凭据和实例数据留在本地。
 
@@ -38,9 +40,9 @@
 
 ## 架构与安全边界
 
-- 服务端是单进程、单用户、单一助手和多会话的模块化单体。`src/bootstrap/create-service.ts` 装配共享 repository、模型 runtime 和调度器。`features/` 持有规则与 ports，具体依赖在 `adapters/` 装配，HTTP 复用这些业务接口。新增依赖边界由 `tests/unit/dependencies.test.ts` 验证。
-- pi `createAgentSession` 执行模型轮次，`SessionManager` 与 JSONL 持有聊天正文、附件和工具历史。`features/sessions/` 管理公开 `sessionId`，`features/conversation/` 协调运行，`piSessionId` 标识当前绑定历史并随重置变化。助手配置、技能、记忆与文件全局共享，定时任务和监控按会话归属。
-- 专职 Subagent 在 `src/adapters/pi/subagents/catalog.ts` 注册，由 `src/adapters/pi/subagent-runner.ts` 以独立内存会话执行。启停由 `features/subagents/` 管理，MCP 声明与连接由 `features/mcp/` 及相应 adapter 管理。运行权限从实际配置和父轮授权收窄。业务状态写入所属 repository，进入 `main` 历史的通知可供主聊天读取。
+- 服务端是单进程、单用户、单一助手和多会话的模块化单体。`src/bootstrap/create-service.ts` 装配共享 repository、模型 runtime 和调度器。各能力通过 `src/modules/catalog.ts` 登记，模块声明由 `src/modules/contract.ts` 校验。各能力的 `domain/` 持有规则与 ports，HTTP、Agent 工具和后台流程调用相同的业务服务。`pnpm check` 校验登记、依赖边界、资源和 HTTP 契约。
+- pi `createAgentSession` 执行模型轮次，`SessionManager` 与 JSONL 持有聊天正文、附件和工具历史。`src/conversation/sessions/` 管理公开 `sessionId`，`src/conversation/domain/` 协调运行，`piSessionId` 标识当前绑定历史并随重置变化。助手配置、技能、记忆与文件全局共享，定时任务和监控按会话归属。
+- 专职 Subagent 在 `src/agent/subagents/catalog.ts` 注册，由 `src/agent/subagents/runner.ts` 以独立内存会话执行。所属模块维护角色定义。启停由 `src/agent/subagents/` 管理，MCP 声明与连接由 `src/agent/mcp/` 管理。运行权限从实际配置和父轮授权收窄。业务状态写入所属 repository，进入 `main` 历史的通知可供主聊天读取。
 - 产品模型无 Shell。模型的 `workspace/` 读写保留路径、符号链接、内容及并发版本检查，直接落盘并记录执行步骤。`skills.save` 和受控动作保留完整不可变预览、逐次审批与版本绑定。手动 HTTP 文件写入使用显式用户确认，保存规则遵循对应契约。
 - 模型 Key 仅留受保护配置和内存。错误进入模型上下文、日志和会话前脱敏。保留 SSRF、私网显式例外和工具权限校验。关闭先停止执行源、拒绝新工作，再取消运行和等待清理。结果未明的写入先回读状态。
 - 聊天 AG-UI 流与 `/api/events` 通知流独立。协议修改同步契约、契约测试及同仓 `web/` 调用方。接入影响记入[接入须知](docs/client-notes.md)，跨端长期行为更新[客户端接入指南](docs/client-integration-guide.md)。
@@ -49,7 +51,7 @@
 
 | 涉及范围 | 入口 |
 | --- | --- |
-| 架构、持久化、提示词与模型执行 | [架构](docs/architecture.md)、[SQLite](docs/sqlite-storage.md)、[pi 复用](docs/pi-reuse.md)、[提示词](prompts/README.md) |
+| 架构、持久化、提示词与模型执行 | [架构](docs/architecture.md)、[能力模块开发规范](docs/capability-development.md)、[SQLite](docs/sqlite-storage.md)、[pi 复用](docs/pi-reuse.md)、[提示词](docs/prompts.md) |
 | 专职 Subagent | [Subagent 开发](docs/subagent-development.md) |
 | HTTP/SSE 与接入 | [API 开发](docs/api-development.md)、[客户端接入指南](docs/client-integration-guide.md) |
 | 工程文档与公共手册 | [文档编写指南](docs/agent-documentation-guide.md) |

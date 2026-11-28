@@ -3,10 +3,10 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
-import { createInformationRepository } from "../../src/adapters/storage/information-repository.js";
-import { smsModule } from "../../src/adapters/storage/sms-schema.js";
-import { openSqliteDatabase } from "../../src/adapters/storage/sqlite-database.js";
-import { ensureSqliteModules } from "../../src/adapters/storage/sqlite-modules.js";
+import { createInformationRepository } from "../../src/modules/information/storage/information-repository.js";
+import { smsModule } from "../../src/modules/information/storage/sms-schema.js";
+import { openSqliteDatabase } from "../../src/storage/sqlite-database.js";
+import { ensureSqliteModules } from "../../src/storage/sqlite-modules.js";
 
 const openTempRepo = async () => {
   const dir = await mkdtemp(join(tmpdir(), "pi-muse-info-repo-"));

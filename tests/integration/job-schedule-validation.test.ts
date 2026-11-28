@@ -12,16 +12,16 @@ import type { AgentSessionEvent } from "@earendil-works/pi-coding-agent";
 import { createService, enableBuiltinSkills } from "../support/test-service.js";
 import { createConfig } from "../../src/config/load-config.js";
 import { createFakeModel } from "../support/fake-model.js";
-import { sseEventSchema, type SseEvent } from "../../src/http/contracts/sse-events.js";
-import type { HistoryMessage } from "../../src/features/conversation/types.js";
-import { scheduleTool } from "../../src/adapters/pi/tools/schedule.js";
-import { projectExecutionEvent } from "../../src/adapters/pi/execution.js";
-import { createJobRepository } from "../../src/adapters/storage/job-repository.js";
-import { openSqliteDatabase } from "../../src/adapters/storage/sqlite-database.js";
-import { ensureSqliteModules } from "../../src/adapters/storage/sqlite-modules.js";
-import { jobsModule } from "../../src/adapters/storage/jobs-schema.js";
-import { createJobService } from "../../src/features/jobs/job-service.js";
-import type { Job } from "../../src/features/jobs/types.js";
+import { sseEventSchema, type SseEvent } from "../../src/conversation/http/sse-events-contract.js";
+import type { HistoryMessage } from "../../src/conversation/domain/types.js";
+import { scheduleTool } from "../../src/modules/jobs/agent/schedule.js";
+import { projectExecutionEvent } from "../../src/conversation/runtime/execution.js";
+import { createJobRepository } from "../../src/modules/jobs/storage/job-repository.js";
+import { openSqliteDatabase } from "../../src/storage/sqlite-database.js";
+import { ensureSqliteModules } from "../../src/storage/sqlite-modules.js";
+import { jobsModule } from "../../src/modules/jobs/storage/jobs-schema.js";
+import { createJobService } from "../../src/modules/jobs/domain/job-service.js";
+import type { Job } from "../../src/modules/jobs/domain/types.js";
 
 const deferred = () => {
   let resolve!: () => void;

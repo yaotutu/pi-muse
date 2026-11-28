@@ -1,16 +1,16 @@
-import { createTools } from "../../src/adapters/pi/tools/index.js";
+import { createTools } from "../../src/agent/tools/index.js";
 import assert from "node:assert/strict";
 import { test, type TestContext } from "node:test";
 import { lstat, mkdir, mkdtemp, readFile, readdir, rm, stat, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
-import { createActionService } from "../../src/features/actions/action-service.js";
-import type { ActionRepository, PendingAction } from "../../src/features/actions/types.js";
-import { createDataLayout } from "../../src/adapters/storage/data-layout.js";
-import { createSkillRepository } from "../../src/adapters/storage/skill-repository.js";
-import { createSkillsService } from "../../src/features/skills/service.js";
-import { createSkillsTool } from "../../src/adapters/pi/tools/skills.js";
-import { presentApproval } from "../../src/http/approval-presenters.js";
+import { createActionService } from "../../src/approvals/domain/action-service.js";
+import type { ActionRepository, PendingAction } from "../../src/approvals/domain/types.js";
+import { createDataLayout } from "../../src/storage/data-layout.js";
+import { createSkillRepository } from "../../src/agent/skills/storage/skill-repository.js";
+import { createSkillsService } from "../../src/agent/skills/domain/service.js";
+import { createSkillsTool } from "../../src/agent/skills/skills.js";
+import { presentApproval } from "../../src/approvals/http/approval-presenters.js";
 
 const validSkill = `---\nname: recipe-helper\ndescription: Collect and apply the user's recipe preferences.\n---\n# Recipe helper\nUse metric units.\n`;
 
@@ -288,8 +288,10 @@ test("writable gate keeps list/read available while save is controlled", async (
 });
 
 const serviceBuiltInWriteFile = async () => {
-  const { getBuiltinSkillsDir } = await import("../../src/adapters/storage/builtin-skills.js");
-  return join(getBuiltinSkillsDir(), "write", "SKILL.md");
+  const { builtinSkillDirectories } = await import("../../src/agent/skills/builtin-skills.js");
+  const directory = builtinSkillDirectories.find((path) => path.endsWith("/write"));
+  assert.ok(directory);
+  return join(directory, "SKILL.md");
 };
 
 test("inherited child skills save retains parent session/run and per-operation human approval", async(t)=>{

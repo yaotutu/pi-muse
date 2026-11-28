@@ -2,9 +2,9 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { EventType, type BaseEvent } from "@ag-ui/core";
 import { createConfig } from "../../src/config/load-config.js";
-import { createToolPresentation } from "../../src/adapters/ag-ui/tool-presentation.js";
-import { createEventProjector } from "../../src/adapters/ag-ui/events.js";
-import type { ConversationHistory, ConversationEvent } from "../../src/features/conversation/types.js";
+import { createToolPresentation } from "../../src/conversation/ag-ui/tool-presentation.js";
+import { createEventProjector } from "../../src/conversation/ag-ui/events.js";
+import type { ConversationHistory, ConversationEvent } from "../../src/conversation/domain/types.js";
 
 const policy = (defaultMode: "hidden" | "summary" = "hidden", overrides: Record<string, "hidden" | "summary"> = {}) =>
   createToolPresentation({ default: defaultMode, overrides });

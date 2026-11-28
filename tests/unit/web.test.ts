@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import { test } from "node:test";
-import { createWebService, UNTRUSTED_CONTENT_BANNER } from "../../src/features/web/web-service.js";
+import { createWebService, UNTRUSTED_CONTENT_BANNER } from "../../src/modules/web/domain/web-service.js";
 import {
   createHttpWebTransport,
   createSearchSourceRegistry,
@@ -17,9 +17,9 @@ import {
   shouldBypassExternalReader,
   type HttpRequestFn,
   type SearchSource,
-} from "../../src/adapters/web/http-transport.js";
+} from "../../src/modules/web/provider/http-transport.js";
 import { resolvePublicHost } from "../../src/shared/public-host.js";
-import type { FetchedWebPage, WebSearchResult, WebTransport } from "../../src/features/web/types.js";
+import type { FetchedWebPage, WebSearchResult, WebTransport } from "../../src/modules/web/domain/types.js";
 
 const service = (transport: Partial<WebTransport>) =>
   createWebService(

@@ -3,19 +3,19 @@ import { test, type TestContext } from "node:test";
 import { mkdir, mkdtemp, readFile, rm, rmdir, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
-import { isSessionId } from "../../src/features/conversation/session-id.js";
+import { isSessionId } from "../../src/conversation/domain/session-id.js";
 import {
   createDataLayout,
   ensureLayout,
-} from "../../src/adapters/storage/data-layout.js";
-import { createFileTools } from "../../src/adapters/pi/tools/files.js";
-import { createWritableFileTools } from "../../src/adapters/pi/tools/files-writable.js";
+} from "../../src/storage/data-layout.js";
+import { createFileTools } from "../../src/workspace/agent/files.js";
+import { createWritableFileTools } from "../../src/workspace/agent/files-writable.js";
 import {
   resolveWorkspacePath,
   safeWorkspacePath,
   UnsafeFilePathError,
-} from "../../src/adapters/pi/tools/workspace-path.js";
-import { createWorkspaceCommitQueue } from "../../src/adapters/workspace/file-commit-queue.js";
+} from "../../src/workspace/agent/workspace-path.js";
+import { createWorkspaceCommitQueue } from "../../src/workspace/storage/file-commit-queue.js";
 
 /** 所有文件工具遵循相同的 pi execute 签名；以 `as never` 跳过 SDK 的 schema 强约束并断言 content/details。 */
 type Tools = ReturnType<typeof createFileTools>;

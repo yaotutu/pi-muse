@@ -1,28 +1,31 @@
-import { createAndroidUpdateRoutes } from "./routes/android-updates.js";
-import { createCompanionRoutes } from "./routes/companions.js";
-import { CompanionError } from "../features/companions/types.js";
-import { UnknownSkillError } from "../features/skills/service.js";
-import { SessionError } from "../features/sessions/types.js";
-import { createAssistantRoutes } from "./routes/assistant.js";
-import { createSessionRoutes } from "./routes/sessions.js";
-import { ConversationError } from "../features/conversation/errors.js";
+import { capabilityList } from "../modules/catalog.js";
+import { createAndroidUpdateRoutes } from "../releases/http/android-updates.js";
+import { CompanionError } from "../modules/companions/domain/types.js";
+import { UnknownSkillError } from "../agent/skills/domain/service.js";
+import { SessionError } from "../conversation/sessions/types.js";
+import { createAssistantInstructionRoutes } from "../agent/instructions/http/assistant.js";
+import { createAssistantSkillRoutes } from "../agent/skills/http/assistant.js";
+import { createAssistantMcpRoutes } from "../agent/mcp/http/assistant.js";
+import { createSessionRoutes } from "../conversation/http/sessions.js";
+import { ConversationError } from "../conversation/domain/errors.js";
 import { Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import { cors } from "hono/cors";
 import type { HttpDependencies } from "../bootstrap/types.js";
-import { createWorkspaceRoutes } from "./workspace-routes.js";
-import { sessionRequestSchema } from "./contracts/rest.js";
+import { createApprovalsRoutes } from "../approvals/http/approvals.js";
+import { createConversationRoutes } from "../conversation/http/conversation.js";
+import { createSessionStatusRoutes } from "../conversation/http/session-status.js";
+import { createProfileRoutes } from "../workspace/http/profile.js";
+import { createWorkspaceFileRoutes } from "../workspace/http/workspace-files.js";
+import { sessionRequestSchema } from "./auth/schemas.js";
 import { buildOpenApiDocument } from "./openapi.js";
-import { createAgUiRoutes } from "../adapters/ag-ui/routes.js";
-import { createMessageRoutes } from "./routes/messages.js";
-import { createHabitsRoutes } from "./routes/habits.js";
-import { createInformationRoutes } from "./routes/information.js";
-import { createSubagentRoutes } from "./routes/subagents.js";
-import { createMcpRoutes } from "./routes/mcp.js";
-import { McpError } from "../features/mcp/types.js";
-import { createWorkspaceEventRoutes } from "./routes/events.js";
-import { createTracesRoutes } from "./routes/traces.js";
-import { createBrowserRoutes } from "./routes/browser.js";
+import { createAgUiRoutes } from "../conversation/ag-ui/routes.js";
+import { createMessageRoutes } from "../conversation/http/messages.js";
+import { createSubagentRoutes } from "../agent/subagents/http/subagents.js";
+import { createMcpRoutes } from "../agent/mcp/http/mcp.js";
+import { McpError } from "../agent/mcp/domain/types.js";
+import { createWorkspaceEventRoutes } from "../workspace/http/events.js";
+import { createTracesRoutes } from "../agent/traces/http/traces.js";
 import { serviceVersion } from "../bootstrap/service-version.js";
 
 const readCookie = (header: string | undefined, name: string): string | undefined => {
@@ -145,17 +148,22 @@ export async function createHttpApp(dependencies: HttpDependencies) {
   });
   // 先鉴权，再挂载业务/运行协议，最后处理未知 API；顺序是现有安全边界。
   app.route("/", createWorkspaceEventRoutes(dependencies.workspaceEvents));
-  app.route("/", createBrowserRoutes(dependencies.browser));
+  for (const { http } of capabilityList) {
+    for (const route of http?.routes(dependencies) ?? []) app.route(route.prefix, route.app);
+  }
   app.route("/api/sessions", createMessageRoutes(dependencies));
-  app.route("/api/habits", createHabitsRoutes(dependencies));
-  app.route("/api/information", createInformationRoutes(dependencies));
   app.route("/api/sessions", createSessionRoutes(dependencies));
-  app.route("/api/assistant", createAssistantRoutes(dependencies));
-  app.route("/api/companions", createCompanionRoutes(dependencies.companions));
+  app.route("/api/assistant", createAssistantInstructionRoutes(dependencies.layout));
+  app.route("/api/assistant", createAssistantSkillRoutes(dependencies.skills));
+  app.route("/api/assistant", createAssistantMcpRoutes(dependencies.mcp));
   app.route("/api/subagents", createSubagentRoutes(dependencies));
   app.route("/api/mcp", createMcpRoutes(dependencies));
   app.route("/", createTracesRoutes(dependencies));
-  app.route("/", createWorkspaceRoutes(dependencies));
+  app.route("/", createSessionStatusRoutes(dependencies));
+  app.route("/", createApprovalsRoutes(dependencies));
+  app.route("/", createConversationRoutes(dependencies));
+  app.route("/", createProfileRoutes(dependencies));
+  app.route("/", createWorkspaceFileRoutes(dependencies));
   app.route("/", runtimeRoutes);
   app.all("/api/*", (c) =>
     c.json(

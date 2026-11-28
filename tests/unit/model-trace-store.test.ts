@@ -7,7 +7,7 @@ import {
   createModelTraceStore,
   redactTraceText,
   type ModelTraceRecord,
-} from "../../src/adapters/model-trace/store.js";
+} from "../../src/agent/traces/store.js";
 
 const record = (index: number, overrides: Partial<ModelTraceRecord["meta"]> = {}): ModelTraceRecord => ({
   meta: {

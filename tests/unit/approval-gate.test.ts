@@ -3,13 +3,13 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
-import { createActionService } from "../../src/features/actions/action-service.js";
-import { awaitApproval, encodeProposalPayload, type ApprovalObservation } from "../../src/features/actions/approval-gate.js";
-import { createActionRepository } from "../../src/adapters/storage/action-repository.js";
-import { actionsModule } from "../../src/adapters/storage/actions-schema.js";
-import { openSqliteDatabase } from "../../src/adapters/storage/sqlite-database.js";
-import { ensureSqliteModules } from "../../src/adapters/storage/sqlite-modules.js";
-import { presentApproval } from "../../src/http/approval-presenters.js";
+import { createActionService } from "../../src/approvals/domain/action-service.js";
+import { awaitApproval, encodeProposalPayload, type ApprovalObservation } from "../../src/approvals/domain/approval-gate.js";
+import { createActionRepository } from "../../src/approvals/storage/action-repository.js";
+import { actionsModule } from "../../src/approvals/storage/actions-schema.js";
+import { openSqliteDatabase } from "../../src/storage/sqlite-database.js";
+import { ensureSqliteModules } from "../../src/storage/sqlite-modules.js";
+import { presentApproval } from "../../src/approvals/http/approval-presenters.js";
 
 test("awaitApproval supports generic proposal workflows (approve, deny, abort cancel) and emits step events", async (t) => {
   const dir = await mkdtemp(join(tmpdir(), "pi-muse-approval-gate-"));

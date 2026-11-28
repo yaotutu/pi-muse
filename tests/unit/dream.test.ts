@@ -6,33 +6,33 @@ import { test, type TestContext } from "node:test";
 import {
   createDataLayout,
   sessionHistoryDir,
-} from "../../src/adapters/storage/data-layout.js";
-import { InvalidDocumentError } from "../../src/adapters/storage/document-schemas.js";
-import { createDreamRepository } from "../../src/adapters/storage/dream-repository.js";
-import { loadPrompt } from "../../src/adapters/prompts/loader.js";
-import { dreamModule } from "../../src/adapters/storage/dream-schema.js";
-import { createMemoryRepository } from "../../src/adapters/storage/memory-repository.js";
-import { createIdentityRepository } from "../../src/adapters/storage/identity-repository.js";
-import { readProfileFile, writeProfileFile } from "../../src/adapters/storage/profile-files.js";
-import { openSqliteDatabase } from "../../src/adapters/storage/sqlite-database.js";
-import { ensureSqliteModules } from "../../src/adapters/storage/sqlite-modules.js";
+} from "../../src/storage/data-layout.js";
+import { InvalidDocumentError } from "../../src/storage/document-schemas.js";
+import { createDreamRepository } from "../../src/modules/dream/storage/dream-repository.js";
+import { loadPrompt } from "../../src/agent/prompts/loader.js";
+import { dreamModule } from "../../src/modules/dream/storage/dream-schema.js";
+import { createMemoryRepository } from "../../src/modules/memory/storage/memory-repository.js";
+import { createIdentityRepository } from "../../src/modules/identity/storage/identity-repository.js";
+import { readProfileFile, writeProfileFile } from "../../src/workspace/storage/profile-files.js";
+import { openSqliteDatabase } from "../../src/storage/sqlite-database.js";
+import { ensureSqliteModules } from "../../src/storage/sqlite-modules.js";
 import {
   readAssistantInstructions,
   writeAssistantInstructions,
-} from "../../src/adapters/storage/assistant-instructions.js";
+} from "../../src/agent/instructions/storage/assistant-instructions.js";
 import {
   buildDreamInput,
-} from "../../src/features/dream/prompt.js";
+} from "../../src/modules/dream/domain/prompt.js";
 import {
   appendInstructions,
   parseProposal,
   planProposal,
-} from "../../src/features/dream/proposal.js";
-import { createDreamScheduler } from "../../src/features/dream/scheduler.js";
-import { createDreamService } from "../../src/features/dream/service.js";
-import { BATCH_CHARS, sliceWindow, splitBatches } from "../../src/features/dream/window.js";
-import { createIdentityService } from "../../src/features/identity/identity-service.js";
-import { createMemoryService } from "../../src/features/memory/memory-service.js";
+} from "../../src/modules/dream/domain/proposal.js";
+import { createDreamScheduler } from "../../src/modules/dream/domain/scheduler.js";
+import { createDreamService } from "../../src/modules/dream/domain/service.js";
+import { BATCH_CHARS, sliceWindow, splitBatches } from "../../src/modules/dream/domain/window.js";
+import { createIdentityService } from "../../src/modules/identity/domain/identity-service.js";
+import { createMemoryService } from "../../src/modules/memory/domain/memory-service.js";
 
 const setup = async (t: TestContext) => {
   const dir = await mkdtemp(join(tmpdir(), "personal-bot-dream-unit-"));
@@ -46,7 +46,7 @@ const setup = async (t: TestContext) => {
       writeProfileFile(which === "soul" ? layout.soulFile : layout.userFile, content, expected),
   });
   const memory = createMemoryService(memoryRepo, identity);
-  // 机器状态在 main.sqlite 的 dream_* 表；系统提示词统一由仓库 prompts/dream/ 托管。
+  // 机器状态在 main.sqlite 的 dream_* 表；系统提示词统一由仓库 src/modules/dream/agent/prompts/ 托管。
   const database = await openSqliteDatabase(join(dir, "main.sqlite"));
   t.after(() => database.close());
   await database.serialize(() => ensureSqliteModules(database, [dreamModule]));
@@ -140,12 +140,12 @@ test("proposal planner requires review before modifying shared instructions", ()
   assert.ok(withBoth.includes(differentMulti));
 });
 
-test("global Dream system prompts and hard rules load from prompts/dream/", () => {
-  const consolidate = loadPrompt("dream/consolidate.md");
+test("global Dream system prompts and hard rules load from src/modules/dream/agent/prompts/", () => {
+  const consolidate = loadPrompt("modules/dream/agent/prompts/consolidate.md");
   assert.match(consolidate, /USER, SOUL, MEMORY, and INSTRUCTIONS are global targets/);
   assert.match(consolidate, /durable guideline explicitly intended for all conversations/);
   assert.match(consolidate, /not this conversation's business\s+preferences/);
-  const rules = loadPrompt("dream/hard-rules.md");
+  const rules = loadPrompt("modules/dream/agent/prompts/hard-rules.md");
   assert.match(rules, /Never save credentials/);
   assert.match(rules, /must use target=pending/);
   assert.match(rules, /Do not copy a local preference or a one-off request to a shared target/);

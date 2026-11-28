@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { once } from "node:events";
 import { serve } from "@hono/node-server";
-import type { SseEvent } from "../../src/http/contracts/sse-events.js";
+import type { SseEvent } from "../../src/conversation/http/sse-events-contract.js";
 
 type Scenario = "prompt" | "dream";
 type Options = { configPath: string; scenario: Scenario };

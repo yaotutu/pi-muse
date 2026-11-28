@@ -10,20 +10,15 @@
 
 ## 契约唯一来源
 
-契约统一维护在 `src/http/contracts/`。下表列出主要入口和部分专题文件。
+端点、请求、响应和事件由对应能力或公共服务的 `http/` 目录维护。路由使用本地 schema，`src/http/contracts/endpoints.ts` 汇总端点供文档生成。联调台与测试直接导入所有者定义。新增接口遵循[能力模块开发规范](capability-development.md)。
 
 | 来源 | 职责 |
 | --- | --- |
-| `src/http/contracts/endpoints.ts` | 所有对外 HTTP 端点唯一清单：method/path/tag/summary/hint/request/response schema；SSE 绑定本端点事件契约 |
-| `src/http/contracts/rest.ts` | 请求 schema，字段约束与含义 |
-| `src/http/contracts/responses.ts` | 响应 schema、状态与空值语义 |
-| `src/http/contracts/approvals.ts` | 审批决定、执行回执、完整预览与终态历史分页 schema |
-| `src/http/contracts/workspace-files.ts` | 手动工作区文件管理的 selector、五个文件操作、大小限制与响应 schema |
-| `src/http/contracts/session-status.ts` | 单次运行最新状态查询与 SSE 运行状态投影 schema |
-| `src/http/contracts/browser.ts` | 真实浏览器 REST、调试页、一次性 WS ticket 与 WS 消息/二进制帧契约 |
-| `src/http/contracts/sse-events.ts` | AG-UI 聊天事件、数据与顺序 |
-| `src/http/contracts/workspace-events.ts` | 工作区通知事件与客户端同步规则，不与聊天混用 |
-| `src/http/openapi.ts` | 从契约生成 OpenAPI 3.1，不维护独立字段定义 |
+| `src/http/contracts/endpoints.ts` | 汇总所有对外端点，保留方法、路径、鉴权、请求、响应与事件绑定 |
+| `src/http/contracts/endpoint-spec.ts` | 端点与 SSE 契约的共用类型 |
+| `src/conversation/http/sse-events-contract.ts` | AG-UI 聊天事件、数据与顺序 |
+| `src/workspace/http/workspace-events-contract.ts` | 工作区通知事件与客户端同步规则 |
+| `src/http/openapi.ts` | 从契约生成 OpenAPI 3.1 |
 
 - schema 使用 zod v4。字段含义、可选/空值语义、默认值、范围与状态含义写入 schema 和 `.describe()`，DTO / Web 类型从 schema 推导，不另抄手写类型。
 - **行为语义同样是契约**：鉴权、调用前置条件、错误/冲突处理、副作用、幂等、取消、重连以及客户端必须执行的同步步骤，都必须进入生成文档的描述字段，不只定义 JSON 形状。
@@ -55,11 +50,11 @@ SSE 端点声明 `text/event-stream`，通过每端点 `x-sse-events` 提供机�
 
 `/api/workspace/files` 只面向用户在客户端完成完整预览与明确确认后的手动管理；`confirmed:true` 是客户端确认事实的必填声明，不生成 preview token、文件版本协议或第二套审批记录。模型通过 pi 工具层的 `write` / `edit` 在工作区边界内直接落盘，保留版本检查。`skills.save` 等受控操作继续使用独立的逐次审批。
 
-接口契约与错误语义以 `src/http/contracts/workspace-files.ts` 生成的 `/docs` 为准；实现不得在 Markdown 中另建字段清单。修改时必须同步覆盖 selector、会话存在性、路径/链接边界、UTF-8 与大小上限、手动写入与模型审批共用提交队列的回归。
+接口契约与错误语义以 `src/workspace/http/workspace-files-contract.ts` 生成的 `/docs` 为准；实现不得在 Markdown 中另建字段清单。修改时必须同步覆盖 selector、会话存在性、路径/链接边界、UTF-8 与大小上限、手动写入与模型审批共用提交队列的回归。
 
 ## 工具报文与自有 Web 一致性
 
-- 修改前先看自有 `web/` 的实际 renderer 与 `src/http/contracts/`，不能凭历史 OpenMuse/CopilotKit 行为决定新报文。
+- 修改前先看自有 `web/` 的实际 renderer 与业务所有者的 HTTP 契约，不能凭历史 OpenMuse/CopilotKit 行为决定新报文。
 - 工具名、参数名、结果 JSON、调用 ID 关联及事件顺序都是协议契约；已有专用 renderer 时按其 schema 返回，不随意改名、换结构或以自然语言伪装成功 JSON。
 - 新增/改名工具必须在自有 Web DEV 页面实际验收，不只看 AG-UI 事件。是否新增客户端展示以现有 renderer 和契约为准，无法正确展示时扩展实际适配层，不做空壳兼容。
 - Web service 返回结构化结果，pi 工具层才序列化 JSON；工具执行与展示投影各司其职，展示策略不扩大执行权限或替代审批。

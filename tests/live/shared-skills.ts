@@ -12,7 +12,7 @@ async function execute(options: LiveOptions) {
   const { createService } = await import("../../src/bootstrap/create-service.js");
   const { createLiveModel } = await import("../support/live-model.js");
   const { createTestClient } = await import("../support/http-client.js");
-  const { skillsResponse, skillDetailResponse } = await import("../../src/http/contracts/responses.js");
+  const { skillsResponse, skillDetailResponse } = await import("../../src/agent/skills/http/schemas.js");
   // 只读受保护配置的模型字段，不采用真实实例路径、会话、规则或其他设置。
   const input = JSON.parse(await readFile(options.configPath, "utf8"));
   const model = createConfig({ server: { host: "127.0.0.1" }, model: input.model });

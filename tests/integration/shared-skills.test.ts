@@ -8,7 +8,7 @@ import { test, type TestContext } from "node:test";
 import { serve } from "@hono/node-server";
 import { createService } from "../../src/bootstrap/create-service.js";
 import { createConfig } from "../../src/config/load-config.js";
-import { skillsResponse, skillDetailResponse } from "../../src/http/contracts/responses.js";
+import { skillsResponse, skillDetailResponse } from "../../src/agent/skills/http/schemas.js";
 import { createFakeModel } from "../support/fake-model.js";
 
 const document = (name: string, description: string, body = "Use this guidance only when requested.") =>

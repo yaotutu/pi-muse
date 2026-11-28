@@ -1,12 +1,12 @@
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { createMessageFeedbackRepository } from "../../src/adapters/storage/message-feedback-repository.js";
-import { messageFeedbackModule } from "../../src/adapters/storage/message-feedback-schema.js";
-import { openSqliteDatabase } from "../../src/adapters/storage/sqlite-database.js";
-import { ensureSqliteModules } from "../../src/adapters/storage/sqlite-modules.js";
-import { createMessageFeedbackSession, type MessageFeedbackSession } from "../../src/features/messages/service.js";
-import type { MessageExecutionFact } from "../../src/features/messages/types.js";
+import { createMessageFeedbackRepository } from "../../src/conversation/messages/storage/message-feedback-repository.js";
+import { messageFeedbackModule } from "../../src/conversation/messages/storage/message-feedback-schema.js";
+import { openSqliteDatabase } from "../../src/storage/sqlite-database.js";
+import { ensureSqliteModules } from "../../src/storage/sqlite-modules.js";
+import { createMessageFeedbackSession, type MessageFeedbackSession } from "../../src/conversation/messages/service.js";
+import type { MessageExecutionFact } from "../../src/conversation/messages/types.js";
 
 /** 单元测试使用真实消息服务与 SQLite repository，只替换 PI facts 来源。 */
 export const createMessageFeedbackFixture = async (input: {

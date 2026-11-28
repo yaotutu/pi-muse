@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { createToolPresentation } from "../../src/adapters/ag-ui/tool-presentation.js";
-import { createBrowserService, normalizeBrowserViewport } from "../../src/features/browser/browser-service.js";
+import { createToolPresentation } from "../../src/conversation/ag-ui/tool-presentation.js";
+import { createBrowserService, normalizeBrowserViewport } from "../../src/modules/browser/domain/browser-service.js";
 import {
   BrowserError,
   type BrowserDownload,
@@ -13,8 +13,8 @@ import {
   type BrowserUpload,
   type BrowserViewport,
   type BrowserHandoff,
-} from "../../src/features/browser/types.js";
-import { createWorkspaceEvents } from "../../src/features/workspace/workspace-events.js";
+} from "../../src/modules/browser/domain/types.js";
+import { createWorkspaceEvents } from "../../src/workspace/domain/workspace-events.js";
 
 const makeTab = (id = "tab-1", active = true): BrowserTab => ({
   id,

@@ -32,18 +32,18 @@
 ## 主要源码落点
 
 - `src/bootstrap/create-service.ts`：唯一 `ModelRuntime`、provider 与内存凭据的初始化；不同会话共享 runtime，不共享执行锁和上下文。
-- `src/adapters/pi/session-factory.ts`：主/专题持久化会话装配、模型选择、技能/工具裁剪、压缩设置及聊天 `subagent` 角色权限组合。
-- `src/adapters/pi/subagent-runner.ts`：唯一通用内存子代理内核（`runSubagent` / `runStructuredSubagent`），统一负责默认零权限隔离、禁止工具拦截、超时/取消、错误脱敏与追踪；供聊天 `subagent`、短信与 Dream 共用。
-- `src/adapters/pi/information-runner.ts`、`dream-runner.ts`：分别只保留各自领域的提示词组装与结构化提交工具，通过 `subagent-runner.ts` 执行。
-- `src/adapters/pi/resource-loader.ts`：向 SDK 提供明确的 system prompt、已启用技能和扩展，不发现个人 CLI 的 context files、prompt templates 或 themes。
-- `src/adapters/pi/session-history.ts`、`history-projection.ts`：权威 JSONL 读取、custom entry/context edit、revision 与展示历史投影。
-- `src/adapters/pi/execution.ts`：SDK 事件投影、取消/idle port，以及进入模型上下文和 JSONL 前的错误脱敏。
-- `src/adapters/pi/tools/files.ts`、`path-guard.ts`、`workspace-path.ts`：只读工具复用、启用技能资源精确读取例外与路径收口；`src/adapters/pi/tools/files-writable.ts`、`file-approval.ts`、`skills.ts`：分别负责工作区直接写入、受控文件审批与技能维护。
-- `src/adapters/pi/tools/index.ts`：显式工具注册及技能映射；`src/adapters/storage/skill-repository.ts`：全局技能覆盖与诊断。
+- `src/agent/runtime/session-factory.ts`：主/专题持久化会话装配、模型选择、技能/工具裁剪、压缩设置及聊天 `subagent` 角色权限组合。
+- `src/agent/subagents/runner.ts`：唯一通用内存子代理内核（`runSubagent` / `runStructuredSubagent`），统一负责默认零权限隔离、禁止工具拦截、超时/取消、错误脱敏与追踪；供聊天 `subagent`、短信与 Dream 共用。
+- `src/modules/information/agent/information-runner.ts`、`src/modules/dream/agent/dream-runner.ts`：分别只保留各自领域的提示词组装与结构化提交工具，通过 `subagent-runner.ts` 执行。
+- `src/agent/runtime/resource-loader.ts`：向 SDK 提供明确的 system prompt、已启用技能和扩展，不发现个人 CLI 的 context files、prompt templates 或 themes。
+- `src/conversation/runtime/session-history.ts`、`history-projection.ts`：权威 JSONL 读取、custom entry/context edit、revision 与展示历史投影。
+- `src/conversation/runtime/execution.ts`：SDK 事件投影、取消/idle port，以及进入模型上下文和 JSONL 前的错误脱敏。
+- `src/workspace/agent/files.ts`、`path-guard.ts`、`workspace-path.ts`：只读工具复用、启用技能资源精确读取例外与路径收口；`src/workspace/agent/files-writable.ts`、`file-approval.ts`、`skills.ts`：分别负责工作区直接写入、受控文件审批与技能维护。
+- `src/agent/tools/index.ts` 汇总共用工具和已登记能力的工具，生成技能映射并校验工具名。`src/agent/skills/storage/skill-repository.ts` 维护全局技能覆盖与诊断。
 
 ## 资源、技能与扩展
 
-- 技能统一由 repository 调用 SDK `loadSkillsFromDir` 发现和解析，再由服务读取全局选择装配；运行层不独立扫描另一份优先级。来源依次为实例 `DATA_DIR/assets/skills/`、内置 `assets/skills/`（构建后 `dist/assets/skills/`）、运行用户 `~/.agents/skills/`；同名实例优先。默认值只来自随服务端发布的 `assets/skills-defaults.json` 内置清单，通用与自建来源一律默认关闭；手动选择只使用来源身份。标准技能无需私有 config.json，读取不初始化配置。普通会话使用共享的助手 `AGENTS.md` 显式注入，不交给 SDK 默认目录发现。
+- 技能统一由 repository 调用 SDK `loadSkillsFromDir` 发现和解析，再由服务读取全局选择装配；运行层不独立扫描另一份优先级。来源依次为实例 `DATA_DIR/assets/skills/`、内置技能目录声明的各所有者路径、运行用户 `~/.agents/skills/`；同名实例优先。默认值只来自随服务端发布的 `src/agent/skills/defaults.json` 内置清单，通用与自建来源一律默认关闭；手动选择只使用来源身份。标准技能无需私有 config.json，读取不初始化配置。普通会话使用共享的助手 `AGENTS.md` 显式注入，不交给 SDK 默认目录发现。
 - `skills` 只维护产品技能文本：实例保存仍由 pi 解析规则验收；允许的 references/assets 文本作为启用技能的 read-only 例外装配。资源必须依附合法实例 `SKILL.md`，不能创建/修改 `extension.ts`、脚本、config 或嵌套技能根。
 - 仅已启用自有技能目录中的可信 `extension.ts` 通过显式路径装配；通用来源一律不执行扩展。保留名或重复工具不会靠加载覆盖已注册工具。全局可选能力、技能开关与子角色约束共同收窄工具，不因发现资源就扩大权限。
 - 技能正文属于模型可读资源，extension 则是可信服务端代码；路径 guard 不是执行 extension 的操作系统沙箱。不能把“复用了 SDK 加载器”表述为恶意代码隔离保证。
@@ -53,12 +53,12 @@
 
 官方包附带 `examples/extensions/subagent`，它是示例扩展，不是自动启用的内置后台任务系统。本项目保留编排语义，但将其启动 CLI 的 runner 改为统一通用内核 `runSubagent`（受限 `createAgentSession` 封装），并将入参统一收拢为顶层必填 `mode` + `tasks`（移除混传入口，声明 `constrainedSampling` strict prefer）；子会话使用 `SessionManager.inMemory`，`parallel` 并发模式拒绝独占真实浏览器的 `browser` Subagent，结果回到父工具结果，不引入第二套执行或持久队列。
 
-源码来源、MIT 许可和本地差异见 [适配目录说明](../src/adapters/pi/subagent/README.md)。运行权限、并发限制、审批与旧 worker 数据处理统一以 [架构规范](architecture.md#统一-subagent-架构与管理)为准，HTTP 与工具展示以当前生成契约和自有 Web 为准，不复制历史 OpenMuse 报文作为兼容目标。
+源码来源、MIT 许可和本地差异见 [适配目录说明](../src/agent/subagents/delegation/README.md)。运行权限、并发限制、审批与旧 worker 数据处理统一以 [架构规范](architecture.md#统一-subagent-架构与管理)为准，HTTP 与工具展示以当前生成契约和自有 Web 为准，不复制历史 OpenMuse 报文作为兼容目标。
 
 ## 不因 SDK 或依赖存在而引入的能力
 
 - memory/identity、jobs 调度、goals、monitors、actions 审批、HTTP 鉴权和 AG-UI 投影是本项目产品职责；SDK 提供执行与资源机制，不自动提供这些业务语义。不得因此将它们迁入第二套 agent loop 或状态系统。
-- `@earendil-works/pi-mcp` 已由独立服务 `src/features/mcp/` 与 `src/adapters/mcp/pi-mcp-connector.ts` 显式接入（支持标准 `mcpServers` 格式的 stdio 与 Streamable HTTP，凭据严格脱敏，输出按不可信外部数据标记，主聊天会话可直连调用而不再另弹二次审批，普通子代理不盲目继承）；`pi-codemode`、按需 `tool_search` 与 CLI OAuth 流程等能力在显式接入前保持关闭。
+- `@earendil-works/pi-mcp` 已由独立服务 `src/agent/mcp/` 与 `src/agent/mcp/pi-mcp-connector.ts` 显式接入（支持标准 `mcpServers` 格式的 stdio 与 Streamable HTTP，凭据严格脱敏，输出按不可信外部数据标记，主聊天会话可直连调用而不再另弹二次审批，普通子代理不盲目继承）；`pi-codemode`、按需 `tool_search` 与 CLI OAuth 流程等能力在显式接入前保持关闭。
 - 不引入 pi-durable、持久队列或自动恢复来改变“崩了重跑”的已确认原则。不因为 SDK 有重试能力而打开自动重试，不把压缩视为 Dream 或自动记忆提取。
 - HTTP 层仍是项目自有 Hono/契约/AG-UI 适配，不因有 pi-server 或社区 pi-web 而增加另一层宿主或兼容接口。历史包评价只说明当时的选型，不宣称完成了当前生态的全面审计。
 

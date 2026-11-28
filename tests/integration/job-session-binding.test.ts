@@ -9,7 +9,7 @@ import { serve } from "@hono/node-server";
 import { createService } from "../support/test-service.js";
 import { createConfig } from "../../src/config/load-config.js";
 import { createFakeModel } from "../support/fake-model.js";
-import { createScheduler } from "../../src/features/jobs/scheduler.js";
+import { createScheduler } from "../../src/modules/jobs/domain/scheduler.js";
 
 const deferred = () => {
   let resolve!: () => void;

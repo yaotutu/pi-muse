@@ -3,13 +3,13 @@ import { test } from "node:test";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import { createDataLayout } from "../../src/adapters/storage/data-layout.js";
+import { createDataLayout } from "../../src/storage/data-layout.js";
 import { createService, enableBuiltinSkills } from "../support/test-service.js";
 import { createHttpApp } from "../../src/http/app.js";
-import { createScheduler } from "../../src/features/jobs/scheduler.js";
-import type { Conversation } from "../../src/features/conversation/conversation-service.js";
-import type { Job } from "../../src/features/jobs/types.js";
-import type { JobService } from "../../src/features/jobs/job-service.js";
+import { createScheduler } from "../../src/modules/jobs/domain/scheduler.js";
+import type { Conversation } from "../../src/conversation/domain/conversation-service.js";
+import type { Job } from "../../src/modules/jobs/domain/types.js";
+import type { JobService } from "../../src/modules/jobs/domain/job-service.js";
 import { createConfig } from "../../src/config/load-config.js";
 import { createFakeModel } from "../support/fake-model.js";
 

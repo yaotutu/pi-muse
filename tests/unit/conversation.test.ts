@@ -2,20 +2,20 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { SessionManager } from "@earendil-works/pi-coding-agent";
 import type { AssistantMessage } from "@earendil-works/pi-ai";
-import type { ConversationInput } from "../../src/features/conversation/types.js";
+import type { ConversationInput } from "../../src/conversation/domain/types.js";
 import {
   collectConversationRecords,
   projectConversationHistory,
   textOf,
-} from "../../src/adapters/pi/history-projection.js";
+} from "../../src/conversation/runtime/history-projection.js";
 import {
   RESULT_ENTRY_TYPE,
   TURN_ENTRY_TYPE,
   type ConversationRecords,
   type ConversationTurn,
-} from "../../src/features/conversation/types.js";
-import { validateConversationInput } from "../../src/features/conversation/validate-input.js";
-import { ConversationError } from "../../src/features/conversation/errors.js";
+} from "../../src/conversation/domain/types.js";
+import { validateConversationInput } from "../../src/conversation/domain/validate-input.js";
+import { ConversationError } from "../../src/conversation/domain/errors.js";
 
 const turn: ConversationTurn = {
   userId: "user-id", text: "hello", runId: "run-id", assistantId: "assistant-run-id",
@@ -28,9 +28,9 @@ const assistant = (content: AssistantMessage["content"]): AssistantMessage => ({
 const input = (content = turn.text, runId = "new-run"): ConversationInput => ({
   sessionId: "main", runId, expectedRevision: "leaf", message: { id: turn.userId, content },
 });
-const user: import("../../src/features/conversation/types.js").HistoryMessage = { id: turn.userId, role: "user", content: turn.text };
+const user: import("../../src/conversation/domain/types.js").HistoryMessage = { id: turn.userId, role: "user", content: turn.text };
 const emptyRecords = (): ConversationRecords => ({ turns: [], results: new Map() });
-const expectError = (code: string, runInput: ConversationInput, history: import("../../src/features/conversation/types.js").HistoryMessage[] = [], records = emptyRecords()) =>
+const expectError = (code: string, runInput: ConversationInput, history: import("../../src/conversation/domain/types.js").HistoryMessage[] = [], records = emptyRecords()) =>
   assert.throws(() => validateConversationInput(runInput, history, records, "leaf"),
     (error) => error instanceof ConversationError && error.code === code);
 

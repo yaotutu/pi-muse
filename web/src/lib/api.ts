@@ -1,38 +1,31 @@
 // 服务端契约类型（仅 import type，不进入打包产物）：字段变化即编译报错。
-import type {
-  IdentitySnapshotDto,
-  ChatMessageDto,
-  ConversationSnapshotDto,
-  DreamOverviewDto,
-  GoalDto,
-  InstructionsDto,
-  MemoriesResponseDto,
-  MemoryDto,
-  MonitorDto,
-  JobDto,
-  JobsResponseDto,
-  GoalsResponseDto,
-  SessionDto,
-} from "../../../src/http/contracts/responses.js";
-import type { TraceDetailDto, TraceSummaryDto, TracesQueryDto, TracesResponseDto } from "../../../src/http/contracts/traces.js";
+import type { IdentitySnapshotDto } from "../../../src/modules/identity/http/schemas.js";
+import type { ChatMessageDto, ConversationSnapshotDto, SessionDto } from "../../../src/conversation/http/schemas.js";
+import type { DreamOverviewDto } from "../../../src/modules/dream/http/schemas.js";
+import type { GoalDto, GoalsResponseDto } from "../../../src/modules/goals/http/schemas.js";
+import type { InstructionsDto } from "../../../src/agent/instructions/http/schemas.js";
+import type { MemoriesResponseDto, MemoryDto } from "../../../src/modules/memory/http/schemas.js";
+import type { MonitorItemDto } from "../../../src/modules/monitors/http/schemas.js";
+import type { JobDto, JobsResponseDto } from "../../../src/modules/jobs/http/schemas.js";
+import type { TraceDetailDto, TraceSummaryDto, TracesQueryDto, TracesResponseDto } from "../../../src/agent/traces/http/traces-contract.js";
 export type { TraceDetailDto, TraceSummaryDto, TracesQueryDto, TracesResponseDto };
-import type { RunRequestDto } from "../../../src/http/contracts/rest.js";
+import type { RunRequestDto } from "../../../src/conversation/http/schemas.js";
 import {
   messageFeedbackListResponse,
   messageFeedbackResponse,
   type MessageFeedbackDto,
   type MessageFeedbackListDto,
-} from "../../../src/http/contracts/messages.js";
-import { sseEventSchema, type SseEvent } from "../../../src/http/contracts/sse-events.js";
-import type { SessionStatusDto } from "../../../src/http/contracts/session-status.js";
-import { pendingApprovalsResponse, type ApprovalViewDto } from "../../../src/http/contracts/approvals.js";
+} from "../../../src/conversation/http/messages-contract.js";
+import { sseEventSchema, type SseEvent } from "../../../src/conversation/http/sse-events-contract.js";
+import type { SessionStatusDto } from "../../../src/conversation/http/session-status-contract.js";
+import { pendingApprovalsResponse, type ApprovalViewDto } from "../../../src/approvals/http/approvals-contract.js";
 import {
   type BrowserHandoffDto,
   type BrowserStatusDto,
   type BrowserViewportDto,
   type BrowserViewportUpdateDto,
   type BrowserViewerTicketDto,
-} from "../../../src/http/contracts/browser.js";
+} from "../../../src/modules/browser/http/browser-contract.js";
 import {
   workspaceEvents,
   type BrowserUpdatedEventDto,
@@ -42,7 +35,7 @@ import {
   type ConversationUpdatedEventDto,
   type SubagentUpdatedEventDto,
   type ReadyEventDto,
-} from "../../../src/http/contracts/workspace-events.js";
+} from "../../../src/workspace/http/workspace-events-contract.js";
 export type { SseEvent };
 export type {
   SessionStatusDto,
@@ -58,7 +51,7 @@ export type {
 export type {
   JobDto,
   MemoryDto,
-  MonitorDto,
+  MonitorItemDto,
   GoalDto,
   SessionDto,
   DreamOverviewDto,
@@ -603,7 +596,7 @@ export const listMonitors = async (query?: {
   sessionId?: string;
   sort?: "createdAt" | "lastCheckedAt" | "status";
   order?: "asc" | "desc";
-}): Promise<MonitorDto[]> => {
+}): Promise<MonitorItemDto[]> => {
   const params = new URLSearchParams();
   if (query?.sessionId) params.set("sessionId", query.sessionId);
   if (query?.sort) params.set("sort", query.sort);
@@ -612,7 +605,7 @@ export const listMonitors = async (query?: {
   const response = await request(`/api/monitors${qs ? `?${qs}` : ""}`);
   if (!response.ok) throw new ApiError(response.status, "获取监控列表失败");
   const data = await response.json();
-  return (data as { monitors: MonitorDto[] }).monitors;
+  return (data as { monitors: MonitorItemDto[] }).monitors;
 };
 
 export const createMonitor = async (input: {
@@ -622,7 +615,7 @@ export const createMonitor = async (input: {
   title?: string;
   intervalMinutes?: number;
   originSessionId?: string;
-}): Promise<MonitorDto> => {
+}): Promise<MonitorItemDto> => {
   const response = await request("/api/monitors", {
     method: "POST",
     body: JSON.stringify(input),
@@ -634,7 +627,7 @@ export const createMonitor = async (input: {
 export const controlMonitor = async (
   id: string,
   action: "pause" | "resume" | "stop",
-): Promise<MonitorDto> => {
+): Promise<MonitorItemDto> => {
   const response = await request(`/api/monitors/${id}/control`, {
     method: "POST",
     body: JSON.stringify({ action }),

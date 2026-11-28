@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import type { PendingAction } from "../../src/features/actions/types.js";
-import { createWorkspaceEvents, type WorkspaceEvents, type WorkspaceUpdate } from "../../src/features/workspace/workspace-events.js";
-import { createWorkspaceEventRoutes } from "../../src/http/routes/events.js";
+import type { PendingAction } from "../../src/approvals/domain/types.js";
+import { createWorkspaceEvents, type WorkspaceEvents, type WorkspaceUpdate } from "../../src/workspace/domain/workspace-events.js";
+import { createWorkspaceEventRoutes } from "../../src/workspace/http/events.js";
 
 /**
  * 工作区实时事件单测：createWorkspaceEvents 的投影/版本/隔离，以及 GET /api/events

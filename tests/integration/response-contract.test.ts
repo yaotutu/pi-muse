@@ -5,13 +5,19 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createService } from "../support/test-service.js";
 import { createConfig } from "../../src/config/load-config.js";
-import { identitySnapshot, deleteGoalResponse, deleteMemoryResponse, goalsResponse, jobDetail, jobItem, memoriesResponse } from "../../src/http/contracts/responses.js";
-import { approvalSummary, approvalView } from "../../src/http/contracts/approvals.js";
-import { presentJob, presentJobDetail } from "../../src/http/job-presenters.js";
-import { createGoalSchema, createMemorySchema, createMonitorSchema, goalsQuerySchema, jobControlSchema, jobsQuerySchema, memoriesQuerySchema, monitorControlSchema, monitorsQuerySchema, updateGoalSchema, updateJobSchema, updateMemorySchema, updateMonitorSchema } from "../../src/http/contracts/rest.js";
+import { identitySnapshot } from "../../src/modules/identity/http/schemas.js";
+import { deleteGoalResponse, goalsResponse } from "../../src/modules/goals/http/schemas.js";
+import { deleteMemoryResponse, memoriesResponse } from "../../src/modules/memory/http/schemas.js";
+import { jobDetail, jobItem } from "../../src/modules/jobs/http/schemas.js";
+import { approvalSummary, approvalView } from "../../src/approvals/http/approvals-contract.js";
+import { presentJob, presentJobDetail } from "../../src/modules/jobs/http/job-presenters.js";
+import { createGoalSchema, goalsQuerySchema, updateGoalSchema } from "../../src/modules/goals/http/schemas.js";
+import { createMemorySchema, memoriesQuerySchema, updateMemorySchema } from "../../src/modules/memory/http/schemas.js";
+import { createMonitorSchema, monitorControlSchema, monitorsQuerySchema, updateMonitorSchema } from "../../src/modules/monitors/http/schemas.js";
+import { jobControlSchema, jobsQuerySchema, updateJobSchema } from "../../src/modules/jobs/http/schemas.js";
 import { endpoints } from "../../src/http/contracts/endpoints.js";
-import type { IdentitySnapshotDto } from "../../src/http/contracts/responses.js";
-import type { Job } from "../../src/features/jobs/types.js";
+import type { IdentitySnapshotDto } from "../../src/modules/identity/http/schemas.js";
+import type { Job } from "../../src/modules/jobs/domain/types.js";
 
 const job: Job = {
   id: "scheduled", prompt: "Reminder", daily: false, enabled: true,

@@ -26,10 +26,10 @@ import { setTimeout as sleep } from "node:timers/promises";
 import { randomUUID } from "node:crypto";
 import { createService } from "../support/test-service.js";
 import { createConfig } from "../../src/config/load-config.js";
-import { openSqliteDatabase } from "../../src/adapters/storage/sqlite-database.js";
-import { ensureSqliteModules } from "../../src/adapters/storage/sqlite-modules.js";
-import { mainSqliteModules } from "../../src/adapters/storage/sqlite-registry.js";
-import { createActionRepository } from "../../src/adapters/storage/action-repository.js";
+import { openSqliteDatabase } from "../../src/storage/sqlite-database.js";
+import { ensureSqliteModules } from "../../src/storage/sqlite-modules.js";
+import { mainSqliteModules } from "../../src/storage/sqlite-registry.js";
+import { createActionRepository } from "../../src/approvals/storage/action-repository.js";
 import { endpoints } from "../../src/http/contracts/endpoints.js";
 import { buildOpenApiDocument } from "../../src/http/openapi.js";
 import {
@@ -41,8 +41,8 @@ import {
   pendingApprovalsResponse,
   type ApprovalSummaryDto,
   type ApprovalViewDto,
-} from "../../src/http/contracts/approvals.js";
-import type { PendingAction } from "../../src/features/actions/types.js";
+} from "../../src/approvals/http/approvals-contract.js";
+import type { PendingAction } from "../../src/approvals/domain/types.js";
 
 type Service = Awaited<ReturnType<typeof createService>>;
 type Opened = { service: Service; headers: Record<string, string> };

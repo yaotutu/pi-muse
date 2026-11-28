@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { test, type TestContext } from "node:test";
 import { createService } from "../support/test-service.js";
 import { createConfig } from "../../src/config/load-config.js";
-import { databaseTool } from "../../src/adapters/pi/tools/database.js";
+import { databaseTool } from "../../src/agent/tools/database/database.js";
 
 const start = async (t: TestContext) => {
   const dataDir = await mkdtemp(join(tmpdir(), "pi-muse-database-integration-"));

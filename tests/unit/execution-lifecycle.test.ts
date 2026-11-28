@@ -1,13 +1,13 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { TestContext } from "node:test";
-import { createConversation } from "../../src/features/conversation/conversation-service.js";
-import type { ConversationHistoryPort, ConversationExecution } from "../../src/features/conversation/ports.js";
-import type { ConversationNotification, ExecutionEvent } from "../../src/features/conversation/types.js";
-import { createSessionHub } from "../../src/features/conversation/conversation-hub.js";
-import { createMonitorService } from "../../src/features/monitors/monitor-service.js";
-import { createMonitorScheduler } from "../../src/features/monitors/monitor-scheduler.js";
-import type { MonitorRepository } from "../../src/features/monitors/types.js";
+import { createConversation } from "../../src/conversation/domain/conversation-service.js";
+import type { ConversationHistoryPort, ConversationExecution } from "../../src/conversation/domain/ports.js";
+import type { ConversationNotification, ExecutionEvent } from "../../src/conversation/domain/types.js";
+import { createSessionHub } from "../../src/conversation/domain/conversation-hub.js";
+import { createMonitorService } from "../../src/modules/monitors/domain/monitor-service.js";
+import { createMonitorScheduler } from "../../src/modules/monitors/domain/monitor-scheduler.js";
+import type { MonitorRepository } from "../../src/modules/monitors/domain/types.js";
 import { createMessageFeedbackFixture } from "../support/message-session.js";
 
 const deferred = <T = void>() => {

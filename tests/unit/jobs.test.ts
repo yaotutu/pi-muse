@@ -3,13 +3,13 @@ import assert from "node:assert/strict";
 import { mkdtemp, rm, stat } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { createJobRepository } from "../../src/adapters/storage/job-repository.js";
-import { jobsModule } from "../../src/adapters/storage/jobs-schema.js";
-import { ensureSqliteModules } from "../../src/adapters/storage/sqlite-modules.js";
-import { openSqliteDatabase } from "../../src/adapters/storage/sqlite-database.js";
-import { createJobService } from "../../src/features/jobs/job-service.js";
-import { nextRunAfter } from "../../src/features/jobs/schedule-calculator.js";
-import type { Job } from "../../src/features/jobs/types.js";
+import { createJobRepository } from "../../src/modules/jobs/storage/job-repository.js";
+import { jobsModule } from "../../src/modules/jobs/storage/jobs-schema.js";
+import { ensureSqliteModules } from "../../src/storage/sqlite-modules.js";
+import { openSqliteDatabase } from "../../src/storage/sqlite-database.js";
+import { createJobService } from "../../src/modules/jobs/domain/job-service.js";
+import { nextRunAfter } from "../../src/modules/jobs/domain/schedule-calculator.js";
+import type { Job } from "../../src/modules/jobs/domain/types.js";
 
 /** 定时任务事实现在在 main.sqlite；每个用例独立库，模块账本先登记再使用。 */
 const tempDatabase = async (t: { after: (cleanup: () => Promise<void>) => void }) => {

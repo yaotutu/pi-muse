@@ -15,12 +15,12 @@
 
 import assert from "node:assert/strict";
 import test, { type TestContext } from "node:test";
-import { createActionRepository } from "../../src/adapters/storage/action-repository.js";
+import { createActionRepository } from "../../src/approvals/storage/action-repository.js";
 import { openActionStore } from "./actions-sqlite-fixture.js";
-import { openSqliteDatabase, type ManagedSqliteDatabase } from "../../src/adapters/storage/sqlite-database.js";
-import { ensureSqliteModules } from "../../src/adapters/storage/sqlite-modules.js";
-import { actionsModule } from "../../src/adapters/storage/actions-schema.js";
-import type { PendingAction } from "../../src/features/actions/types.js";
+import { openSqliteDatabase, type ManagedSqliteDatabase } from "../../src/storage/sqlite-database.js";
+import { ensureSqliteModules } from "../../src/storage/sqlite-modules.js";
+import { actionsModule } from "../../src/approvals/storage/actions-schema.js";
+import type { PendingAction } from "../../src/approvals/domain/types.js";
 
 const at = "2026-10-19T00:00:00.000Z";
 const expires = "2026-10-19T00:05:00.000Z";
@@ -329,8 +329,8 @@ test("onCommitted 在提交后调用，通知失败不回滚已提交的数据",
 });
 
 test("actions module migrates v1 actions table cleanly to v2 and persists proposal/action kinds", async (t) => {
-  const { openSqliteDatabase } = await import("../../src/adapters/storage/sqlite-database.js");
-  const { MAIN_SQLITE_APPLICATION_ID, SQLITE_MODULE_LEDGER_TABLE } = await import("../../src/adapters/storage/sqlite-modules.js");
+  const { openSqliteDatabase } = await import("../../src/storage/sqlite-database.js");
+  const { MAIN_SQLITE_APPLICATION_ID, SQLITE_MODULE_LEDGER_TABLE } = await import("../../src/storage/sqlite-modules.js");
   const { mkdtemp, rm } = await import("node:fs/promises");
   const { tmpdir } = await import("node:os");
   const { join } = await import("node:path");

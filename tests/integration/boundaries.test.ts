@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test, { type TestContext } from "node:test";
 import { createService } from "../support/test-service.js";
-import { createAuth } from "../../src/adapters/auth/token-service.js";
+import { createAuth } from "../../src/http/auth/token-service.js";
 import { serviceVersion } from "../../src/bootstrap/service-version.js";
 import { createConfig, type ConfigFileInput } from "../../src/config/load-config.js";
 

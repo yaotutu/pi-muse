@@ -5,7 +5,8 @@ import { join } from "node:path";
 import { test, type TestContext } from "node:test";
 import { createService } from "../support/test-service.js";
 import { createConfig } from "../../src/config/load-config.js";
-import { deleteGoalResponse, goalView, goalsResponse } from "../../src/http/contracts/responses.js";
+import { createTools } from "../../src/agent/tools/index.js";
+import { deleteGoalResponse, goalView, goalsResponse } from "../../src/modules/goals/http/schemas.js";
 
 const createFixture = async (t: TestContext) => {
   const dataDir = await mkdtemp(join(tmpdir(), "personal-bot-goals-int-"));
@@ -39,6 +40,28 @@ const createFixture = async (t: TestContext) => {
   };
   return { service, request, dataDir };
 };
+
+test("registered goal tool and HTTP routes use the same goal service", async (t) => {
+  const { service, request } = await createFixture(t);
+  const tools = createTools({
+    root: service.layout.workspaceDir,
+    memory: service.memory,
+    jobs: service.jobs,
+    goals: service.goals,
+  });
+  const tool = tools.find(({ name }) => name === "goal");
+  assert.ok(tool);
+  const created = await request("/api/goals", { method: "POST", body: JSON.stringify({ title: "Test shared goal" }) });
+  assert.equal(created.status, 200);
+  const goal = goalView.parse(await created.json());
+  const result = await tool.execute("goal-status", {
+    action: "status", goalId: goal.id, title: goal.title, status: "completed",
+  }, undefined, undefined, {} as never);
+  assert.ok(!result.isError);
+  const read = await request(`/api/goals/${goal.id}`);
+  assert.equal(read.status, 200);
+  assert.equal(goalView.parse(await read.json()).status, "completed");
+});
 
 test("goals REST API: CRUD lifecycle, query parameters, sorting, status transitions, milestones and snapshot decoupling", async (t) => {
   const { request } = await createFixture(t);

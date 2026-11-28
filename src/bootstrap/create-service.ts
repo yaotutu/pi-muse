@@ -1,89 +1,64 @@
-import { createAndroidReleaseMirror } from "../adapters/releases/android-release-mirror.js";
-import { createCompanionService } from "../features/companions/service.js";
-import { createCompanionStore } from "../adapters/storage/companions-store.js";
-import { createSessionRepository, createSessionStorage, initializeMainSession } from "../adapters/storage/session-repository.js";
-import { createSessionService } from "../features/sessions/service.js";
+import { capabilities, type CapabilityBackgrounds, type CapabilityServices } from "../modules/catalog.js";
+import { createPlaywrightBrowserDriver, createBrowserDownloadStore } from "../modules/browser/index.js";
+import { createCompanionStore } from "../modules/companions/index.js";
+import { createDreamProposer } from "../modules/dream/index.js";
+import { createHabitConsolidationRunner } from "../modules/habits/index.js";
+import { createIdentityRepository } from "../modules/identity/index.js";
+import { createInformationBriefingRunner, createInformationRunner } from "../modules/information/index.js";
+import { createMemoryRepository } from "../modules/memory/index.js";
+import { createMonitorRepository } from "../modules/monitors/index.js";
+import { createOpenMeteoTransport } from "../modules/weather/index.js";
+import { createHttpWebTransport } from "../modules/web/index.js";
+import { createAndroidReleaseMirror } from "../releases/android-release-mirror.js";
+import { createSessionRepository, createSessionStorage, initializeMainSession } from "../conversation/sessions/storage/session-repository.js";
+import { createSessionService } from "../conversation/sessions/service.js";
 import { join } from "node:path";
 import { readdir, stat } from "node:fs/promises";
-import { createAuth } from "../adapters/auth/token-service.js";
+import { createAuth } from "../http/auth/token-service.js";
 import type { Config } from "../config/load-config.js";
-import { createConversation } from "../features/conversation/conversation-service.js";
-import { createSessionHub } from "../features/conversation/conversation-hub.js";
-import { createJobService } from "../features/jobs/job-service.js";
-import { createGoalService } from "../features/goals/goal-service.js";
-import { createActionService } from "../features/actions/action-service.js";
-import { createMonitorService } from "../features/monitors/monitor-service.js";
-import { createMonitorScheduler } from "../features/monitors/monitor-scheduler.js";
-import { createSkillsService } from "../features/skills/service.js";
-import { createMemoryService } from "../features/memory/memory-service.js";
-import { createIdentityService } from "../features/identity/identity-service.js";
-import { readProfileFile, writeProfileFile } from "../adapters/storage/profile-files.js";
-import { inspectProfileFile, readResolvedProfileFile } from "../adapters/storage/workspace-document-includes.js";
-import { createJobRepository } from "../adapters/storage/job-repository.js";
-import { createGoalRepository } from "../adapters/storage/goal-repository.js";
-import { createActionRepository } from "../adapters/storage/action-repository.js";
-import { createMonitorRepository } from "../adapters/storage/monitor-repository.js";
-import { createMemoryRepository } from "../adapters/storage/memory-repository.js";
-import { createIdentityRepository } from "../adapters/storage/identity-repository.js";
-import { createSkillRepository } from "../adapters/storage/skill-repository.js";
-import { createMessageFeedbackSession } from "../features/messages/service.js";
-import { createMessageFeedbackRepository } from "../adapters/storage/message-feedback-repository.js";
-import { createHabitsRepository } from "../adapters/storage/habits-repository.js";
-import { createHabitsService } from "../features/habits/service.js";
-import { createHabitsScheduler } from "../features/habits/scheduler.js";
-import { createHabitConsolidationRunner } from "../adapters/pi/habit-runner.js";
-import { createInformationRepository } from "../adapters/storage/information-repository.js";
-import { createInformationService } from "../features/information/service.js";
-import { createInformationScheduler } from "../features/information/scheduler.js";
-import {
-  createInformationBriefingRunner,
-  createInformationRunner,
-} from "../adapters/pi/information-runner.js";
+import { createConversation } from "../conversation/domain/conversation-service.js";
+import { createSessionHub } from "../conversation/domain/conversation-hub.js";
+import { createActionService } from "../approvals/domain/action-service.js";
+import { createSkillsService } from "../agent/skills/domain/service.js";
+import { readProfileFile, writeProfileFile } from "../workspace/storage/profile-files.js";
+import { inspectProfileFile, readResolvedProfileFile } from "../workspace/storage/workspace-document-includes.js";
+import { createActionRepository } from "../approvals/storage/action-repository.js";
+import { createSkillRepository } from "../agent/skills/storage/skill-repository.js";
+import { createMessageFeedbackSession } from "../conversation/messages/service.js";
+import { createMessageFeedbackRepository } from "../conversation/messages/storage/message-feedback-repository.js";
 import {
   createSubagentRegistry,
   type SubagentRegistry,
-} from "../features/subagents/registry.js";
-import { createBuiltinSubagents } from "../adapters/pi/subagents/catalog.js";
-import { createSubagentSettingsRepository } from "../adapters/storage/subagent-settings-repository.js";
-import { openSqliteDatabase } from "../adapters/storage/sqlite-database.js";
-import { ensureSqliteModules } from "../adapters/storage/sqlite-modules.js";
-import { mainSqliteModules } from "../adapters/storage/sqlite-registry.js";
-import { createDatabaseToolStore } from "../adapters/storage/database-tool-store.js";
-import { createDatabaseService } from "../features/database/database-service.js";
+} from "../agent/subagents/domain/registry.js";
+import { createBuiltinSubagents } from "../agent/subagents/catalog.js";
+import { createSubagentSettingsRepository } from "../agent/subagents/storage/subagent-settings-repository.js";
+import { openSqliteDatabase } from "../storage/sqlite-database.js";
+import { ensureSqliteModules } from "../storage/sqlite-modules.js";
+import { mainSqliteModules } from "../storage/sqlite-registry.js";
+import { createDatabaseToolStore } from "../agent/tools/database/storage/database-tool-store.js";
+import { createDatabaseService } from "../agent/tools/database/domain/database-service.js";
 import { createHttpApp } from "../http/app.js";
-import { createDataLayout, ensureLayout, initializeWorkspaceDocuments, sessionHistoryDir } from "../adapters/storage/data-layout.js";
-import { createScheduler } from "../features/jobs/scheduler.js";
-import { createWebService } from "../features/web/web-service.js";
-import { createHttpWebTransport } from "../adapters/web/http-transport.js";
-import { createOpenMeteoTransport } from "../adapters/weather/open-meteo.js";
-import { createWeatherService } from "../features/weather/weather-service.js";
-import { createBrowserService } from "../features/browser/browser-service.js";
-import { createPlaywrightBrowserDriver } from "../adapters/browser/playwright-driver.js";
-import { createBrowserDownloadStore } from "../adapters/browser/download-store.js";
-import { createSessionHistory } from "../adapters/pi/session-history.js";
+import { createDataLayout, ensureLayout, initializeWorkspaceDocuments, sessionHistoryDir } from "../storage/data-layout.js";
+import { createSessionHistory } from "../conversation/runtime/session-history.js";
 import { ModelRuntime } from "@earendil-works/pi-coding-agent";
-import { openPi } from "../adapters/pi/session-factory.js";
-import { createPiExecution } from "../adapters/pi/execution.js";
+import { openPi } from "../agent/runtime/session-factory.js";
+import { createPiExecution } from "../conversation/runtime/execution.js";
 import type { ServiceContainer } from "./types.js";
-import { createToolPresentation } from "../adapters/ag-ui/tool-presentation.js";
-import { createWorkspaceEvents } from "../features/workspace/workspace-events.js";
-import { loadSessionRecency } from "../adapters/storage/session-recency.js";
-import { createWorkspaceFileService } from "../features/workspace/files-service.js";
-import { workspaceFileCommits } from "../adapters/workspace/file-commit-queue.js";
-import { createWorkspaceFileStore } from "../adapters/workspace/files-store.js";
-import { createMcpAssistantOverridesRepository, createMcpRepository, createSubagentMcpOverridesRepository } from "../adapters/storage/mcp-repository.js";
-import { createPiMcpConnector } from "../adapters/mcp/pi-mcp-connector.js";
-import { createMcpService } from "../features/mcp/service.js";
+import { createToolPresentation } from "../conversation/ag-ui/tool-presentation.js";
+import { createWorkspaceEvents } from "../workspace/domain/workspace-events.js";
+import { loadSessionRecency } from "../conversation/sessions/storage/session-recency.js";
+import { createWorkspaceFileService } from "../workspace/domain/files-service.js";
+import { workspaceFileCommits } from "../workspace/storage/file-commit-queue.js";
+import { createWorkspaceFileStore } from "../workspace/storage/files-store.js";
+import { createMcpAssistantOverridesRepository, createMcpRepository, createSubagentMcpOverridesRepository } from "../agent/mcp/storage/mcp-repository.js";
+import { createPiMcpConnector } from "../agent/mcp/pi-mcp-connector.js";
+import { createMcpService } from "../agent/mcp/domain/service.js";
 import { serviceVersion } from "./service-version.js";
-import { createDreamRepository } from "../adapters/storage/dream-repository.js";
-import { readAssistantInstructions, writeAssistantInstructions } from "../adapters/storage/assistant-instructions.js";
-import { createDreamService } from "../features/dream/service.js";
-import { createDreamScheduler } from "../features/dream/scheduler.js";
-import { createDreamProposer } from "../adapters/pi/dream-runner.js";
-import { readDreamTranscript } from "../adapters/pi/session-history.js";
-import { createModelTraceReader } from "../adapters/model-trace/reader.js";
-import { createModelTraceProxy } from "../adapters/model-trace/proxy.js";
-import { withModelTraceExecution } from "../adapters/model-trace/context.js";
+import { readAssistantInstructions, writeAssistantInstructions } from "../agent/instructions/storage/assistant-instructions.js";
+import { readDreamTranscript } from "../conversation/runtime/session-history.js";
+import { createModelTraceReader } from "../agent/traces/reader.js";
+import { createModelTraceProxy } from "../agent/traces/proxy.js";
+import { withModelTraceExecution } from "../agent/traces/context.js";
 
 /** 未显式覆盖默认窗口时，启动期尝试向 OpenAI 兼容网关的 /models 查询真实 contextWindow。 */
 const probeUpstreamContextWindow = async (config: Config): Promise<number> => {
@@ -151,35 +126,35 @@ export const createService = async (rawConfig: Config, options: { sharedSkillsDi
   // 记忆与身份是两个独立文件
   const memoryRepository = createMemoryRepository(layout.memoryMarkdownFile);
   const identityRepository = createIdentityRepository(layout.identityFile);
-  const identity = createIdentityService(identityRepository, {
+  const identity = capabilities.identity.createService(identityRepository, {
     // SOUL/USER 文件实现放 storage adapter；空内容写空文件（等于清空人设）。
     read: (which) => readProfileFile(which === "soul" ? layout.soulFile : layout.userFile, layout.workspaceDir),
     write: (which, content) =>
       writeProfileFile(which === "soul" ? layout.soulFile : layout.userFile, content, undefined, layout.workspaceDir),
   });
-  const memory = createMemoryService(memoryRepository, identity);
-  const jobs = createJobService(createJobRepository(mainDatabase));
+  const memory = capabilities.memory.createService(memoryRepository, identity);
+  const jobs = capabilities.jobs.createService(capabilities.jobs.sqlite.createRepository(mainDatabase));
   await jobs.reconcileOnStart();
   const presentation = createToolPresentation(config.presentation);
   // Web 工具是只读能力；未启用时不创建 transport，也不向 pi 声明工具。
   const weather = config.weather.enabled
-    ? createWeatherService(createOpenMeteoTransport(config.web), {
+    ? capabilities.weather.createService(createOpenMeteoTransport(config.web), {
         defaultCity: config.weather.defaultCity,
       })
     : undefined;
   const web = config.web.enabled
-    ? createWebService(createHttpWebTransport(config.web), {
+    ? capabilities.web.createService(createHttpWebTransport(config.web), {
         searchResults: config.web.searchResults,
         maxSearchResults: 10,
         maxContentChars: config.web.maxContentChars,
       })
     : undefined;
   // 浏览器懒启动：仅配置开启且第一次标签/帧流/Agent 工具需要时才拉起真实 GUI Chrome。
-  let browser: ReturnType<typeof createBrowserService> | undefined;
+  let browser: ReturnType<typeof capabilities.browser.createService> | undefined;
   if (config.browser.enabled) {
     const browserDownloads = createBrowserDownloadStore(layout.browserDownloadsDir);
     await browserDownloads.reconcileOnStart();
-    browser = createBrowserService(
+    browser = capabilities.browser.createService(
       createPlaywrightBrowserDriver({
         profileDir: layout.browserProfileDir,
         executablePath: config.browser.executablePath,
@@ -193,18 +168,18 @@ export const createService = async (rawConfig: Config, options: { sharedSkillsDi
       },
     );
   }
-  const goals = createGoalService(createGoalRepository(mainDatabase));
+  const goals = capabilities.goals.createService(capabilities.goals.sqlite.createRepository(mainDatabase));
   const actions = createActionService(createActionRepository(mainDatabase), { onChange: (action) => workspaceEvents.approvalChanged(action) });
-  const monitors = createMonitorService(createMonitorRepository(layout.monitorsFile));
+  const monitors = capabilities.monitors.createService(createMonitorRepository(layout.monitorsFile));
   const skills = createSkillsService(createSkillRepository(layout, options.sharedSkillsDir));
   const messageFeedbackRepository = createMessageFeedbackRepository(mainDatabase);
-  const habitsRepository = createHabitsRepository(mainDatabase);
-  const dreamRepository = createDreamRepository(mainDatabase);
-  const informationRepository = createInformationRepository(mainDatabase);
+  const habitsRepository = capabilities.habits.sqlite.createRepository(mainDatabase);
+  const dreamRepository = capabilities.dream.sqlite.createRepository(mainDatabase);
+  const informationRepository = capabilities.information.sqlite.createRepository(mainDatabase);
   const sessionRepository = createSessionRepository(layout.sessionIndexFile);
   const sessionStorage = createSessionStorage(layout);
   await initializeMainSession(sessionRepository, sessionStorage);
-  let information: Awaited<ReturnType<typeof createInformationService>> | undefined;
+  let information: Awaited<ReturnType<typeof capabilities.information.createService>> | undefined;
   let subagents: SubagentRegistry | undefined;
   const mcp = createMcpService({
     repository: createMcpRepository(layout),
@@ -363,7 +338,7 @@ export const createService = async (rawConfig: Config, options: { sharedSkillsDi
   });
   const smsInstructions = domainInstructions(layout.smsInstructionsFile);
   // 通用用户习惯定期归纳服务：接管 sms 的未消化反馈热缓冲与长期习惯沉淀。
-  const habits = createHabitsService({
+  const habits = capabilities.habits.createService({
     repository: habitsRepository,
     domains: [
       {
@@ -377,7 +352,7 @@ export const createService = async (rawConfig: Config, options: { sharedSkillsDi
     onChanged: (subagentId) => workspaceEvents.subagentChanged(subagentId, "habits"),
     observeWork: workspaceEvents.presence.observe,
   });
-  const habitsScheduler = createHabitsScheduler(habits, {
+  const habitsScheduler = capabilities.habits.background(habits, {
     isEnabled: () => subagents?.isEnabled("habits") ?? true,
   });
   const informationDeps = {
@@ -389,7 +364,7 @@ export const createService = async (rawConfig: Config, options: { sharedSkillsDi
     runModel: createInformationRunner({ config, layout, modelRuntime }),
   };
   // 短信 Subagent 指令存入工作区，行为习惯与热缓冲统一由 habits 模块托管。
-  information = createInformationService({
+  information = capabilities.information.createService({
     ...informationDeps,
     subagentId: "sms",
     instructions: smsInstructions,
@@ -405,7 +380,7 @@ export const createService = async (rawConfig: Config, options: { sharedSkillsDi
     databasesClosing = true;
     return Promise.allSettled([mainDatabase.close()]);
   };
-  const informationScheduler = createInformationScheduler(information, {
+  const informationScheduler = capabilities.information.background(information, {
     isEnabled: () => subagents?.isEnabled("sms") ?? true,
   });
   subagents = createSubagentRegistry({
@@ -458,8 +433,8 @@ export const createService = async (rawConfig: Config, options: { sharedSkillsDi
   }
   const scheduleBlocked = (sessionId: string, id: string): boolean =>
     conversationHub.isDeleting(sessionId) || sessions.isScheduleBlocked(id);
-  const scheduler = createScheduler(config, jobs, mainConversation, (sessionId) => conversationHub.findSession(sessionId), scheduleBlocked);
-  const monitorScheduler = createMonitorScheduler(
+  const scheduler = capabilities.jobs.background(config, jobs, mainConversation, (sessionId) => conversationHub.findSession(sessionId), scheduleBlocked);
+  const monitorScheduler = capabilities.monitors.background(
     { monitorScanIntervalMs: config.monitorScanIntervalMs, web }, monitors,
     mainConversation, (sessionId) => conversationHub.findSession(sessionId), scheduleBlocked,
   );
@@ -482,7 +457,7 @@ export const createService = async (rawConfig: Config, options: { sharedSkillsDi
       return () => { requests.delete(pending); release(); };
     },
   };
-  const dream = createDreamService({
+  const dream = capabilities.dream.createService({
     observeWork: workspaceEvents.presence.observe,
     waitingChanged: (sessionId, waiting) => workspaceEvents.presence.set(sessionId, "dream-pending", waiting ? { state: "waiting", label: "记忆整理有待确认建议，请查看 Dream" } : null),
     repository: dreamRepository,
@@ -509,10 +484,17 @@ export const createService = async (rawConfig: Config, options: { sharedSkillsDi
     },
     propose: createDreamProposer({ config, layout, modelRuntime }),
   });
-  const dreamScheduler = createDreamScheduler(dream, {
+  const dreamScheduler = capabilities.dream.background(dream, {
     isEnabled: () => subagents?.isEnabled("dream") ?? true,
   });
-  const companions = createCompanionService(createCompanionStore(layout));
+  const backgrounds = Object.values({
+    jobs: scheduler,
+    monitors: monitorScheduler,
+    dream: dreamScheduler,
+    habits: habitsScheduler,
+    information: informationScheduler,
+  } satisfies CapabilityBackgrounds);
+  const companions = capabilities.companions.createService(createCompanionStore(layout));
   const workspaceFiles = createWorkspaceFileService(createWorkspaceFileStore(layout, workspaceCommits));
   const sessions = createSessionService({ repository: sessionRepository, storage: sessionStorage, hub: conversationHub,
     jobs, monitors, actions, feedback: messageFeedbackRepository, pauseMain: () => information!.pause(),
@@ -522,7 +504,10 @@ export const createService = async (rawConfig: Config, options: { sharedSkillsDi
   // 读取器不依赖记录开关：关闭新记录后，既有诊断仍可读取；缺目录为空集。
   const traces = createModelTraceReader(layout.tracesDir);
   const androidUpdates = createAndroidReleaseMirror(layout.androidUpdatesDir);
-  const dependencies = { androidUpdates, companions, traces, config, layout, auth, memory, identity, jobs, goals, actions, monitors, monitorScheduler, conversationHub, scheduler, presentation, lifecycle, skills, workspaceEvents, workspaceFiles, workspaceCommits, dream, dreamScheduler, habits, habitsScheduler, information, informationScheduler, subagents, mcp, database, sessions, browser, messageFeedbackRepository };
+  const services = {
+    browser, companions, dream, goals, habits, identity, information, jobs, memory, monitors, weather, web,
+  } satisfies CapabilityServices;
+  const dependencies = { ...services, androidUpdates, traces, config, layout, auth, actions, monitorScheduler, conversationHub, scheduler, presentation, lifecycle, skills, workspaceEvents, workspaceFiles, workspaceCommits, dreamScheduler, habitsScheduler, informationScheduler, subagents, mcp, database, sessions, messageFeedbackRepository };
   const close = () => {
     if (closing) return closing;
     // 同步关门，所有执行源停止派发；并发取消会话，最后等待结果/HTTP 写入收尾。
@@ -531,7 +516,7 @@ export const createService = async (rawConfig: Config, options: { sharedSkillsDi
     clearInterval(approvalTimer);
     // 全局通知没有执行取消语义；先结束长连接，避免 HTTP server 等待它们而无法退出。
     workspaceEvents.close();
-    const stopped = [androidUpdates.close(), scheduler.close(), monitorScheduler.close(), dreamScheduler.close(), habitsScheduler.close(), informationScheduler.close(), information?.close() ?? Promise.resolve(), conversationHub.closeAll(), mcp.close()];
+    const stopped = [androidUpdates.close(), ...backgrounds.map((background) => background.close()), information?.close() ?? Promise.resolve(), conversationHub.closeAll(), mcp.close()];
     closing = (async () => {
       const results = await Promise.allSettled(stopped);
       await Promise.all([...requests]);
@@ -552,11 +537,7 @@ export const createService = async (rawConfig: Config, options: { sharedSkillsDi
     await dream.describeAll();
     await mcp.start();
     const app = await createHttpApp(dependencies);
-    scheduler.start();
-    monitorScheduler.start();
-    dreamScheduler.start();
-    habitsScheduler.start();
-    informationScheduler.start();
+    for (const background of backgrounds) background.start();
     return { ...dependencies, app, close };
   } catch (error) {
     await close();

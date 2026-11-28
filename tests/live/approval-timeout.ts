@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { once } from "node:events";
 import { serve } from "@hono/node-server";
 import { parseLiveOptions } from "./options.js";
-import { approvalView, pendingApprovalsResponse } from "../../src/http/contracts/approvals.js";
+import { approvalView, pendingApprovalsResponse } from "../../src/approvals/http/approvals-contract.js";
 
 type ScenarioOutcome = {
   name: string;

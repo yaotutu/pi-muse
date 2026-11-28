@@ -6,9 +6,10 @@ import { join } from "node:path";
 import { once } from "node:events";
 import { serve } from "@hono/node-server";
 import { parseLiveOptions } from "./options.js";
-import { jobsResponse, monitorsResponse } from "../../src/http/contracts/responses.js";
-import { scheduleTool } from "../../src/adapters/pi/tools/schedule.js";
-import { monitorTool } from "../../src/adapters/pi/tools/monitor.js";
+import { jobsResponse } from "../../src/modules/jobs/http/schemas.js";
+import { monitorsResponse } from "../../src/modules/monitors/http/schemas.js";
+import { scheduleTool } from "../../src/modules/jobs/agent/schedule.js";
+import { monitorTool } from "../../src/modules/monitors/agent/monitor.js";
 
 const execute = async (options: { configPath: string }) => {
   const { createService } = await import("../support/test-service.js");

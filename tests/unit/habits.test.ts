@@ -3,19 +3,19 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
-import { createHabitsRepository } from "../../src/adapters/storage/habits-repository.js";
-import { habitsModule } from "../../src/adapters/storage/habits-schema.js";
-import { openSqliteDatabase } from "../../src/adapters/storage/sqlite-database.js";
-import { ensureSqliteModules } from "../../src/adapters/storage/sqlite-modules.js";
+import { createHabitsRepository } from "../../src/modules/habits/storage/habits-repository.js";
+import { habitsModule } from "../../src/modules/habits/storage/habits-schema.js";
+import { openSqliteDatabase } from "../../src/storage/sqlite-database.js";
+import { ensureSqliteModules } from "../../src/storage/sqlite-modules.js";
 import {
   dedupeLatestSignals,
   formatHabitsForPrompt,
   parseHabitConsolidationResult,
   parseHabitOperationsArray,
-} from "../../src/features/habits/operations.js";
-import { createHabitsScheduler } from "../../src/features/habits/scheduler.js";
-import { createHabitsService } from "../../src/features/habits/service.js";
-import type { HabitConsolidateModelInput, HabitSignalPayload } from "../../src/features/habits/types.js";
+} from "../../src/modules/habits/domain/operations.js";
+import { createHabitsScheduler } from "../../src/modules/habits/domain/scheduler.js";
+import { createHabitsService } from "../../src/modules/habits/domain/service.js";
+import type { HabitConsolidateModelInput, HabitSignalPayload } from "../../src/modules/habits/domain/types.js";
 import { waitForTest } from "../support/http-client.js";
 
 const signalPayload = (

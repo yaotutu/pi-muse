@@ -3,8 +3,8 @@ import { test, type TestContext } from "node:test";
 import { mkdtemp, mkdir, readFile, readdir, rename, rm, symlink, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
-import { createActionService, type ActionService } from "../../src/features/actions/action-service.js";
-import type { ActionRepository, PendingAction } from "../../src/features/actions/types.js";
+import { createActionService, type ActionService } from "../../src/approvals/domain/action-service.js";
+import type { ActionRepository, PendingAction } from "../../src/approvals/domain/types.js";
 import {
   awaitFileApproval,
   commitApprovedFile,
@@ -13,10 +13,10 @@ import {
   readFileSnapshot,
   type ApprovalActions,
   type ApprovalContext,
-} from "../../src/adapters/pi/tools/file-approval.js";
-import { createWritableFileTools } from "../../src/adapters/pi/tools/files-writable.js";
-import { resolveWorkspacePath, safeWorkspacePath } from "../../src/adapters/pi/tools/workspace-path.js";
-import { createWorkspaceCommitQueue } from "../../src/adapters/workspace/file-commit-queue.js";
+} from "../../src/approvals/agent/file-approval.js";
+import { createWritableFileTools } from "../../src/workspace/agent/files-writable.js";
+import { resolveWorkspacePath, safeWorkspacePath } from "../../src/workspace/agent/workspace-path.js";
+import { createWorkspaceCommitQueue } from "../../src/workspace/storage/file-commit-queue.js";
 
 type Tools = ReturnType<typeof createWritableFileTools>;
 type Params = { path: string; content: string } | { path: string; oldText: string; newText: string };

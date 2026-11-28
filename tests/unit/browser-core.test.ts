@@ -4,9 +4,9 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { BrowserContext, Page } from "playwright-core";
-import { createPlaywrightBrowserDriver } from "../../src/adapters/browser/playwright-driver.js";
-import { createBrowserService } from "../../src/features/browser/browser-service.js";
-import { BrowserError } from "../../src/features/browser/types.js";
+import { createPlaywrightBrowserDriver } from "../../src/modules/browser/driver/playwright-driver.js";
+import { createBrowserService } from "../../src/modules/browser/domain/browser-service.js";
+import { BrowserError } from "../../src/modules/browser/domain/types.js";
 import type {
   BrowserActStep,
   BrowserDownloadStore,
@@ -15,7 +15,7 @@ import type {
   BrowserSnapshot,
   BrowserStreamClient,
   BrowserTab,
-} from "../../src/features/browser/types.js";
+} from "../../src/modules/browser/domain/types.js";
 
 const downloadStore: BrowserDownloadStore = {
   reconcileOnStart: async () => undefined,
@@ -105,7 +105,7 @@ const createDriverHarness = (initialTabs: BrowserTab[] = [tab("one", true)]) => 
   const actCalls: { tabId: string; step: BrowserActStep }[] = [];
   let closeCalls = 0;
 
-  let currentViewport: import("../../src/features/browser/types.js").BrowserViewport = {
+  let currentViewport: import("../../src/modules/browser/domain/types.js").BrowserViewport = {
     preset: "desktop",
     width: 1280,
     height: 800,

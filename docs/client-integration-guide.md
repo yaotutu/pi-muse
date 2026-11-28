@@ -59,7 +59,7 @@ Pi Muse 服务端面向 Flutter Android、Web、嵌入式设备、智能音箱�
 
 ### 3.4 服务端与接入端 Agent 的异步协作方式
 
-- **平时正常演进 + 顺手留痕（仅管服务端）**：服务端 Agent 虽能只读查看全部代码，但**只负责服务端本身**——专注写服务端代码、补回归测试，并同步维护 `src/http/contracts/`，使 `/docs` 与 `/openapi.json` 自解释。跨仓库任务按工作区约定的写集执行。**只有当改动存在需要外部接入端留心的事项时**（破坏性变更、新可接入能力、行为边界调整或受限端易踩坑点），才顺手在 [服务端接入须知与变更记录](client-notes.md) 记下一条结构化须知；若涉及全端长期接入范式变化，则同步更新本指南。
+- **平时正常演进 + 顺手留痕（仅管服务端）**：服务端 Agent 虽能只读查看全部代码，但**只负责服务端本身**——专注写服务端代码、补回归测试，并同步维护业务所有者的 HTTP 契约及其汇总入口，使 `/docs` 与 `/openapi.json` 自解释。跨仓库任务按工作区约定的写集执行。**只有当改动存在需要外部接入端留心的事项时**（破坏性变更、新可接入能力、行为边界调整或受限端易踩坑点），才顺手在 [服务端接入须知与变更记录](client-notes.md) 记下一条结构化须知；若涉及全端长期接入范式变化，则同步更新本指南。
 - **各端按需自读与独立落地**：无论后续开发手机 App、Web、ESP32 固件、音箱接入还是 Webhook 脚本的 Agent，只需在开工或升级前对照本指南、[client-notes.md](client-notes.md) 与运行实例的 `/docs`、`/openapi.json`，自行决定接入范围与实现方式。
 - **双向异步收件箱（工作区根目录 `client-requests.md`）**：
   - **接入端 → 服务端（`REQ-*`）**：若某类接入端因自身形态需要新的接口、字段、精简投影或修正契约问题，向工作区根目录中立收件箱 `client-requests.md` 追加 `REQ-YYYYMMDD-NN`（独立仓库或远端接入端可按同模板输出 `REQ-*` 文本交由用户转贴），写清场景与痛点而不直接修改 `pi-muse-server/`。诉求状态按 `open` → `need-clarification` / `accepted` / `done` / `declined` 流转；服务端 Agent 基于架构与安全边界（绝不放宽无 bash、文件版本审批、禁止 URL 传 Token 等底线）评审后在原条目回写结论、落地 `/docs` 入口或安全替代方案，具普适性的外部影响同步记入[client-notes.md](client-notes.md)。**不要**通过高频轮询、解析助手自然语言回复或端侧私自绕过安全边界的方式处理缺失契约。
@@ -210,7 +210,7 @@ Pi Muse 是**单进程、单用户、单一助手身份、多会话上下文、�
 
 ### 6.4 专职 Subagent、通知与短信
 
-- 专职 Subagent 使用仓库 `prompts/` 中的系统提示词和各自的执行配置。短信用户规则保存在 `workspace/subagents/sms/AGENTS.md`，长期习惯由习惯归纳模块管理。主助手通过 `subagent` 工具路由已启用的聊天型 Subagent。
+- 专职 Subagent 使用所属模块中的系统提示词和各自的执行配置。短信用户规则保存在 `workspace/subagents/sms/AGENTS.md`，长期习惯由习惯归纳模块管理。主助手通过 `subagent` 工具路由已启用的聊天型 Subagent。
 - 后台重要通知写入 `main` 历史，带有 `metadata.source === "notification"`、`metadata.notificationId` 和 `metadata.subagentId`。通知对主模型可见，客户端可按元数据呈现来源。
 - **信息/短信与 Subagent 统一接入（`/api/subagents/*`、`/api/information/*`，适合 `webhook` / 投喂端 / `rich-ui`）**：
   - 全部专职 Subagent 统一通过 `GET /api/subagents`、`GET /api/subagents/:id`、`PATCH /api/subagents/:id`（`{ enabled }` 同时控制主聊天路由与后台调度）和 `GET/PUT /api/subagents/:id/mcp`（按 Subagent 独立勾选 MCP）检视与管理。

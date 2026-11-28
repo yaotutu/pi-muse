@@ -4,8 +4,8 @@ import {
   currentModelTraceContext,
   runWithModelTrace,
   withModelTraceExecution,
-} from "../../src/adapters/model-trace/context.js";
-import type { ConversationExecution } from "../../src/features/conversation/ports.js";
+} from "../../src/agent/traces/context.js";
+import type { ConversationExecution } from "../../src/conversation/domain/ports.js";
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 

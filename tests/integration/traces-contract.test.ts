@@ -6,8 +6,8 @@ import { join } from "node:path";
 import { createService } from "../support/test-service.js";
 import { createConfig } from "../../src/config/load-config.js";
 import { endpoints } from "../../src/http/contracts/endpoints.js";
-import { traceDetailResponse, tracesResponse } from "../../src/http/contracts/traces.js";
-import type { ModelTraceRecord } from "../../src/adapters/model-trace/store.js";
+import { traceDetailResponse, tracesResponse } from "../../src/agent/traces/http/traces-contract.js";
+import type { ModelTraceRecord } from "../../src/agent/traces/store.js";
 
 const record = (startedAt: string, sessionId = "alpha", kind: ModelTraceRecord["meta"]["kind"] = "chat"): ModelTraceRecord => ({
   meta: { startedAt, endedAt: "2026-10-02T13:00:00.000Z", durationMs: 200, sessionId, kind,

@@ -3,15 +3,15 @@ import test, { type TestContext } from "node:test";
 import { mkdtemp, rm } from "node:fs/promises";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
-import { createJobRepository } from "../../src/adapters/storage/job-repository.js";
-import { jobsModule } from "../../src/adapters/storage/jobs-schema.js";
-import { ensureSqliteModules } from "../../src/adapters/storage/sqlite-modules.js";
-import { openSqliteDatabase } from "../../src/adapters/storage/sqlite-database.js";
-import { createJobService } from "../../src/features/jobs/job-service.js";
-import { presentJob, presentJobDetail } from "../../src/http/job-presenters.js";
-import { jobDetail } from "../../src/http/contracts/responses.js";
-import { parseJobs } from "../../src/adapters/storage/jobs-schema.js";
-import type { Job } from "../../src/features/jobs/types.js";
+import { createJobRepository } from "../../src/modules/jobs/storage/job-repository.js";
+import { jobsModule } from "../../src/modules/jobs/storage/jobs-schema.js";
+import { ensureSqliteModules } from "../../src/storage/sqlite-modules.js";
+import { openSqliteDatabase } from "../../src/storage/sqlite-database.js";
+import { createJobService } from "../../src/modules/jobs/domain/job-service.js";
+import { presentJob, presentJobDetail } from "../../src/modules/jobs/http/job-presenters.js";
+import { jobDetail } from "../../src/modules/jobs/http/schemas.js";
+import { parseJobs } from "../../src/modules/jobs/storage/jobs-schema.js";
+import type { Job } from "../../src/modules/jobs/domain/types.js";
 
 /** 定时任务事实落在 main.sqlite；模块账本先登记，坏数据不得静默通过。 */
 const fixture = async (t: TestContext, jobs: Job[] = []) => {
