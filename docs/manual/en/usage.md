@@ -4,11 +4,15 @@ This page keeps only capability entry points. Detailed procedures live in their 
 
 ## Conversations and Sessions {#conversations-and-agents}
 
-The client's bottom bar has two primary entries: 聊天 (Chat) and 设置 (Settings), plus not-yet-enabled 待办 (To-do) and 新闻 (News) placeholders. Chat opens the current session, and the side drawer creates or switches sessions. The server retains topic-session foundations with isolated chat histories and active runs, while assistant instructions and skill switches are shared globally. All sessions share one flat workspace. Chat supports streaming replies, stopping, and stop-and-send; see [Conversations](conversations-and-agents.md) and [Instructions and prompts](instructions.md). Current source capabilities do not mean the installed APK has been updated; check its Release.
+The client's bottom bar has three primary entries: 聊天 (Chat), 日程 (Agenda), and 设置 (Settings), plus a not-yet-enabled 新闻 (News) placeholder. Chat opens the current session, and the side drawer creates or switches sessions. The server retains topic-session foundations with isolated chat histories and active runs, while assistant instructions and skill switches are shared globally. All sessions share one flat workspace. Chat supports streaming replies, stopping, and stop-and-send; see [Conversations](conversations-and-agents.md) and [Instructions and prompts](instructions.md). Current source capabilities do not mean the installed APK has been updated; check its Release.
 
 ## Attachments, Files, and Approvals {#files-and-approvals}
 
 Message attachments enter model context with chat history; workspace files are persistent server files that the client can browse and preview. The model's ordinary `write` / `edit` calls on workspace files land directly on disk and are no longer gated by per-operation approval; controlled writes (for example `skills.save`) keep the complete before/after diff and require a separate human confirmation each time, valid for 24 hours by default. For their entry points, limits, and dangerous operations, see [Attachments, files, and approvals](files-and-approvals.md).
+
+## Agenda and Reminders {#agenda}
+
+「日程」 (Agenda) is a primary client entry. One item carries a schedule, a deadline, and reminders at the same time; the three are independent and each may be empty. Items live on the server, and chat can record or change them for you. See [Agenda, to-dos, and reminders](agenda.md) for the entry points, reminder rules, and limits.
 
 ## Tasks, Goals, and Memory {#tasks-goals-and-memory}
 

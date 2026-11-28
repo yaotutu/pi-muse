@@ -1,3 +1,4 @@
+import type { AgendaReceipt } from "../../shared/agenda-receipt.js";
 import { isMeaningfulExecutionRun, type SessionStatus, type StatusRun, type RunOutcome } from "./session-status.js";
 import { ConversationError, rejectConversation } from "./errors.js";
 import { validateConversationInput } from "./validate-input.js";
@@ -333,6 +334,26 @@ export function createConversation(
     let toolReturned = false;
     const checkpoint = historyPort.checkpoint();
     let turnRecorded = false;
+    const agendaReceipts: AgendaReceipt[] = [];
+    const recordAgendaReceipt = (receipt: AgendaReceipt) => {
+      // 创建后在本轮追加提醒时，只展示最终保存结果，沿用首条回执的 ID。
+      const created = agendaReceipts.find((entry) => entry.itemId === receipt.itemId && entry.kind === "item_created");
+      if (created && receipt.kind === "reminder_added") {
+        Object.assign(created, { ...receipt, id: created.id, kind: "reminder_created" });
+      } else agendaReceipts.push(receipt);
+    };
+    const flushAgendaReceipts = () => {
+      for (const receipt of agendaReceipts.splice(0)) {
+        try {
+          historyPort.appendNotification({ id: receipt.id, text: "事项已保存", subagentId: "agenda", agendaReceipt: receipt });
+          publishHistoryChange();
+        } catch {
+          // 事项已经保存。聊天历史写入失败时，仍把回执送给正在观看的客户端。
+          console.warn("[pi-muse] Unable to persist agenda receipt in conversation history");
+        }
+        emitEvent({ type: "agenda_receipt", receipt });
+      }
+    };
     const endText = () => emitEvent({ type: "text_end", assistantId: turn.assistantId });
     const notifyHistoryRecorded = () => {
       if (running.historyNotified || historyPort.checkpoint() === checkpoint) return;
@@ -367,7 +388,11 @@ export function createConversation(
           // 初始化或刚开始就停止时，不应先隐藏待重试的旧消息。先打开宿主，
           // 再提交 context edit，并同步宿主内存中的模型上下文。
           running.status = beginStatus(currentSessionId, running.runId, "chat", turn.text);
-          running.session = await openSession({ runId: running.runId, status: running.status, userText: turn.text });
+          running.session = await openSession({
+            runId: running.runId, status: running.status, userText: turn.text,
+            // 等 SDK 完成或退出本轮之后再把回执加入聊天历史。
+            recordAgendaReceipt,
+          });
           if (running.reason)
             throw new ConversationError(running.reason, "Response cancelled");
           // 只在宿主初始化成功且尚未取消时隐藏待重试轮，保持早停时旧历史可见。
@@ -415,6 +440,7 @@ export function createConversation(
             runId: input.runId,
             status,
           } satisfies ConversationResult);
+          flushAgendaReceipts();
           await finishStatus(running, currentSessionId, "succeeded");
         }
         emitEvent({
@@ -452,6 +478,7 @@ export function createConversation(
         const message = toolReturned
           ? `${failureMessage} Any changes already made by tools were not rolled back. Check the current state before repeating the request.`
           : failureMessage;
+        flushAgendaReceipts();
         emitEvent({ type: "run_error", code, message });
       } finally {
         clearTimeout(timeout);

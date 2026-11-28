@@ -10,6 +10,10 @@ This guide explains the entries for scheduled jobs, web monitors, and execution 
 
 The chat `schedule` and `monitor` tools list and control records only in the current session and do not accept a cross-session target. The 「定时任务」 tab of the session details panel shows the current session's jobs and monitors and can refresh the list, but it is read-only; pause, resume, cancel, retry, and delete stay on the server REST interfaces (`/api/jobs`, `/api/monitors`), so inspecting or managing each record does not require a model run. There is no bottom Tasks aggregate page or topic-session picker.
 
+::: tip Difference from agenda items
+A scheduled job performs a task for you once it fires; an agenda item only records a schedule, a deadline, and reminders, and it never acts for you when the time comes. See [Agenda, to-dos, and reminders](agenda.md).
+:::
+
 ## Prerequisites {#prerequisites}
 
 - The phone is connected to the real server as described in [Quick Start](getting-started.md#connect-mobile-client) and uses the Android client matching current source.

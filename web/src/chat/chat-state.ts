@@ -23,6 +23,7 @@ export type MessageView = {
   toolCalls: ToolCallView[];
   /** 运行中的 assistant 消息（流式聚合）。 */
   streaming?: boolean;
+  agendaReceipt?: NonNullable<ApiMessage["agendaReceipt"]>;
   feedbackAvailable?: boolean;
   feedback?: MessageFeedbackDto;
 };
@@ -48,6 +49,7 @@ export const projectHistory = (messages: ApiMessage[]): MessageView[] => {
         id: message.id,
         role: "assistant",
         text: typeof message.content === "string" ? message.content : "",
+        ...(message.agendaReceipt ? { agendaReceipt: message.agendaReceipt } : {}),
         toolCalls: (message.toolCalls ?? []).map((call) => ({
           id: call.id,
           name: call.function.name,
@@ -155,6 +157,13 @@ export class StreamAggregator {
               break;
             }
           }
+        }
+        break;
+      }
+      case "CUSTOM": {
+        const receipt = event.value;
+        if (!this.messages.some((message) => message.id === receipt.id)) {
+          this.messages.push({ id: receipt.id, role: "assistant", text: "", toolCalls: [], agendaReceipt: receipt });
         }
         break;
       }

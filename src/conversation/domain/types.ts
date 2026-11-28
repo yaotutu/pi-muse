@@ -1,3 +1,4 @@
+import type { AgendaReceipt } from "../../shared/agenda-receipt.js";
 import type {
   ConversationAttachment,
   ConversationAttachmentInput,
@@ -17,7 +18,7 @@ export type ConversationNotificationReceipt = {
   messageId: string;
 };
 
-export type ConversationNotification = { id: string; text: string; subagentId?: string };
+export type ConversationNotification = { id: string; text: string; subagentId?: string; agendaReceipt?: AgendaReceipt };
 
 export type ConversationTurn = {
   userId: string;
@@ -50,6 +51,7 @@ export type HistoryMessage =
       id: string;
       role: "assistant";
       content: string;
+      agendaReceipt?: AgendaReceipt;
       toolCalls?: {
         id: string;
         type: "function";
@@ -104,5 +106,6 @@ export type ConversationEvent =
   | { type: "run_started"; sessionId?: string; runId: string; assistantId: string }
   | { type: "run_finished"; sessionId?: string; runId: string }
   | { type: "run_error"; code: string; message: string }
+  | { type: "agenda_receipt"; receipt: AgendaReceipt }
   | { type: "history_snapshot"; messages: ConversationHistory }
   | { type: "text_end"; assistantId: string };

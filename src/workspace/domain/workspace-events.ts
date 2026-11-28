@@ -10,6 +10,7 @@ export type WorkspaceUpdate =
   | { event: "session_status_updated"; status: SessionStatus }
   | { event: "approval_pending" | "approval_updated"; approval: PendingAction }
   | { event: "session_directory_updated" }
+  | { event: "agenda_updated" }
   | { event: "conversation_updated"; conversation: { sessionId: string; piSessionId: string } }
   | { event: "subagent_updated"; subagentId: string; scope: SubagentUpdateScope }
   | { event: "browser_updated"; scope: BrowserUpdateScope; handoff?: BrowserHandoff | null };
@@ -85,6 +86,9 @@ export const createWorkspaceEvents = (recency?: { initial: Record<string, string
     conversationHistoryChanged: (conversation: { sessionId: string; piSessionId: string }) => {
       if (closed) return;
       publish({ event: "conversation_updated", conversation });
+    },
+    agendaChanged: () => {
+      if (!closed) publish({ event: "agenda_updated" });
     },
     /** 专职 Subagent 数据（条目、运行、习惯、偏好或设置）变更时的轻量失效信号。 */
     subagentChanged: (subagentId: string, scope: SubagentUpdateScope) => {

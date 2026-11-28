@@ -12,7 +12,7 @@ import {
   subagentsListResponseSchema,
 } from "../../src/agent/subagents/http/subagents-contract.js";
 
-test("GET /api/subagents and GET /api/subagents/:id expose all 4 specialized subagents and full capabilities", async () => {
+test("GET /api/subagents and GET /api/subagents/:id expose all 5 specialized subagents and full capabilities", async () => {
   const dataDir = await mkdtemp(join(tmpdir(), "pi-muse-subagents-api-"));
   const accessKey = "subagents-test-key";
   const service = await createService(createConfig({
@@ -35,11 +35,11 @@ test("GET /api/subagents and GET /api/subagents/:id expose all 4 specialized sub
     const listBody = subagentsListResponseSchema.parse(await listRes.json());
     assert.deepEqual(
       listBody.subagents.map((item) => item.id),
-      ["sms", "browser", "habits", "dream"],
+      ["sms", "browser", "habits", "dream", "agenda"],
     );
 
-    // 验证所有 4 个 Subagent 详情都严格满足契约并暴露提示词、工具、技能与 MCP 槽位
-    for (const id of ["sms", "browser", "habits", "dream"]) {
+    // 验证所有 5 个 Subagent 详情都严格满足契约并暴露提示词、工具、技能与 MCP 槽位
+    for (const id of ["sms", "browser", "habits", "dream", "agenda"]) {
       const detailRes = await service.app.request(`/api/subagents/${id}`, { headers });
       assert.equal(detailRes.status, 200);
       const detail = subagentDetailResponseSchema.parse(await detailRes.json());
@@ -50,9 +50,9 @@ test("GET /api/subagents and GET /api/subagents/:id expose all 4 specialized sub
       assert.ok(Array.isArray(detail.capabilities.skills));
       assert.deepEqual(detail.capabilities.mcp, []);
       assert.equal(detail.editability.enabled, id === "browser" ? "readonly" : "editable");
-      assert.equal(detail.enabled, id === "habits" || id === "dream");
-      assert.equal(detail.editability.mcp, id === "habits" || id === "dream" ? "readonly" : "editable");
-      if (id === "sms" || id === "browser") {
+      assert.equal(detail.enabled, id === "habits" || id === "dream" || id === "agenda");
+      assert.equal(detail.editability.mcp, id === "habits" || id === "dream" || id === "agenda" ? "readonly" : "editable");
+      if (id === "sms" || id === "browser" || id === "agenda") {
         assert.ok(typeof detail.routingHint === "string" && detail.routingHint.length > 0, `${id} should own routingHint`);
       } else {
         assert.equal(detail.routingHint, null);

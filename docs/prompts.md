@@ -17,6 +17,7 @@
 | [subagents.md](../src/agent/prompts/templates/subagents.md) | 主对话助手 | 开放聊天路由的专职 Subagent 清单与路由规约 |
 | [工具提示词装配](../src/agent/prompts/system-prompt.ts) | 主对话各能力工具 | 按当轮实际可用工具拼装 |
 | [information/agent/prompts/subagent.md](../src/modules/information/agent/prompts/subagent.md) | 短信专职 Subagent（聊天态） | 负责主聊天路由过来的短信查询与 `subagents/sms/AGENTS.md` 合并更新 |
+| [agenda/agent/prompts/subagent.md](../src/modules/agenda/agent/prompts/subagent.md) | 日程专职 Subagent（聊天态） | 自然语言事项路由后的查询、修改与时间语义 |
 | [browser/agent/prompts/subagent.md](../src/modules/browser/agent/prompts/subagent.md) | 浏览器专职 Subagent（聊天态） | 在独立内存上下文中操作共享真实 GUI Chrome，遇登录/验证码发起人工接管 |
 | [habits/agent/prompts/consolidate.md](../src/modules/habits/agent/prompts/consolidate.md) | 通用习惯归纳 Worker | 基于消费游标从各领域未消化反馈热缓冲中定期提炼 `add/edit/delete` 行为习惯，不覆盖显式指令、不记录一次性验证码/链接 |
 | [information/agent/prompts/realtime.md](../src/modules/information/agent/prompts/realtime.md) | 短信实时单周期 Worker | **默认静默（Default-Silent）基线 + 四级优先级**（用户指令 > 近期未消化反馈 > 已归纳长期习惯 > 默认静默），默认输出简体中文通知与理由 |

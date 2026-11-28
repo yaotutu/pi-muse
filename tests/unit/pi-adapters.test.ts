@@ -272,10 +272,10 @@ test("system prompt describes searchable memory and schedules without expanding 
   assert.match(prompt, /## Long-term memory\n1 saved item\(s\) are stored but not loaded into this prompt/);
   assert.doesNotMatch(prompt, /likes tea/);
   assert.match(text, /Never store credentials, API keys, or secrets/);
-  assert.match(text, /schedule to create, list, or cancel one-time or daily tasks on explicit user requests/);
-  assert.match(text, /they run later in this conversation/);
-  assert.match(text, /Reminders appear only here and may require a refresh or later sync/);
-  assert.match(text, /do not promise email notifications or real-time push/);
+  assert.match(text, /schedule to create, list, or cancel scheduled assistant jobs on explicit user requests/);
+  assert.match(text, /These jobs run later in this conversation/);
+  assert.match(text, /Job results appear in this conversation and may require a refresh or later sync/);
+  assert.match(text, /delegate personal appointments, to-dos and one-off personal reminders to it/);
   assert.match(text, /single instance workspace as their root/);
   assert.match(text, /read\/grep\/find\/ls tools use the workspace root/);
   assert.match(text, /Absolute paths, parent traversal and symlinks cannot bypass/);
@@ -289,7 +289,7 @@ test("system prompt describes searchable memory and schedules without expanding 
   assert.doesNotMatch(text, /you have no file write access/);
   assert.match(text, /currentTime reads the local clock/);
   assert.doesNotMatch(prompt, /information background/i);
-  assert.match(text, /No shell, email, or calendar tools are available/);
+  assert.match(text, /No shell or email tools are available/);
   assert.match(text, /Never claim to have performed an action you cannot do/);
 });
 

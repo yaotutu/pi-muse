@@ -4,7 +4,7 @@ Use server-side SQLite through the conversational `database` tool. It operates o
 
 ## Choose a database {#databases}
 
-- `main`: the default business database, stored as `main.sqlite`. It holds scheduled tasks, goals, approval records, the SMS pipeline and Dream state; the agent can also create and use its own tables there.
+- `main`: the default business database, stored as `main.sqlite`. It holds scheduled tasks, goals, approval records, the SMS pipeline, agenda items and Dream state; the agent can also create and use its own tables there.
 
 One service manages it with a single transaction boundary. Pi-managed chat history, memory text, identity settings and client-side local storage are outside this database update.
 

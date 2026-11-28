@@ -1,3 +1,4 @@
+import type { AgendaReceipt } from "../../../shared/agenda-receipt.js";
 import type { WorkspaceIncludeDiagnostic } from "../../../shared/workspace-includes.js";
 import type { HabitItem } from "../../../modules/habits/domain/types.js";
 import type { McpSubagentSelectionResponse } from "../../mcp/domain/types.js";
@@ -132,6 +133,7 @@ export type SubagentChatRunContext = {
   parentToolCallId?: string;
   signal?: AbortSignal;
   onProgress?: (text: string) => void;
+  recordAgendaReceipt?: (receipt: AgendaReceipt) => void;
   /** 由 session-factory 绑定的版本校验人工审批写入器，仅在聊天路由态下提供。 */
   writeWorkspaceFile?: (
     path: string,
@@ -161,6 +163,8 @@ export type SubagentRegistration = {
   tools: readonly SubagentToolSpec[];
   skills: readonly SubagentSkillSpec[];
   mcp: readonly SubagentMcpSpec[];
+  /** 固定工具集的角色不接受 MCP 绑定。 */
+  mcpBinding?: false;
   userInstructions?: {
     path: string;
     read: () => Promise<Omit<SubagentInstructionsSnapshot, "path">>;

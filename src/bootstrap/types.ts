@@ -7,6 +7,7 @@ import type { MemoryService } from "../modules/memory/domain/memory-service.js";
 import type { IdentityService } from "../modules/identity/domain/identity-service.js";
 import type { DataLayout } from "../storage/data-layout.js";
 import type { Scheduler } from "../modules/jobs/domain/scheduler.js";
+import type { AgendaService } from "../modules/agenda/domain/service.js";
 import type { GoalService } from "../modules/goals/domain/goal-service.js";
 import type { ActionService } from "../approvals/domain/action-service.js";
 import type { MonitorService } from "../modules/monitors/domain/monitor-service.js";
@@ -43,6 +44,7 @@ export type ServiceContainer = {
   conversationHub: SessionHub;
   scheduler: Scheduler;
   goals: GoalService;
+  agenda: AgendaService;
   actions: ActionService;
   monitors: MonitorService;
   monitorScheduler: MonitorScheduler;
@@ -68,5 +70,5 @@ export type ServiceContainer = {
 
 export type HttpDependencies = Pick<
   ServiceContainer,
-  "androidUpdates" | "companions" | "lifecycle" | "config" | "layout" | "auth" | "memory" | "identity" | "jobs" | "goals" | "actions" | "monitors" | "conversationHub" | "presentation" | "scheduler" | "skills" | "workspaceEvents" | "workspaceFiles" | "traces" | "dream" | "habits" | "information" | "subagents" | "mcp" | "sessions" | "browser" | "messageFeedbackRepository"
+  "androidUpdates" | "companions" | "lifecycle" | "config" | "layout" | "auth" | "memory" | "identity" | "jobs" | "goals" | "agenda" | "actions" | "monitors" | "conversationHub" | "presentation" | "scheduler" | "skills" | "workspaceEvents" | "workspaceFiles" | "traces" | "dream" | "habits" | "information" | "subagents" | "mcp" | "sessions" | "browser" | "messageFeedbackRepository"
 >;

@@ -24,6 +24,7 @@ Pi Muse is a personal, single-user assistant, not a team platform or a chat-plat
 
 - **One assistant, multiple conversations.** The Flutter app opens the main chat. Use the sidebar to create and switch topic sessions. Stream replies, send attachments, inspect execution records, and leave message feedback. Sessions have separate histories and share assistant settings, skills, and workspace files.
 - **Schedules, webpage monitors, and goals.** Create one-time or daily jobs and public-page monitors through chat. View a session’s schedules in its details. Use chat to track longer-term goals and milestones.
+- **Agenda, to-dos, and reminders.** One list of items carries calendar schedules, deadlines, and reminders. The Flutter app has a dedicated 「日程」 page, and chat can record or update items for you. A due reminder marks itself triggered on the server; nothing is pushed to the phone.
 - **Memory, instructions, and specialized Subagents.** The server manages assistant and user profiles, shared instructions, skills, and long-term memory. Flutter Settings includes Subagent and MCP management. Optional Dream maintenance consolidates memories and proposes follow-up items for review.
 
 ### Review workspace changes and approvals
@@ -92,7 +93,7 @@ Pi Muse is a single-process modular server built with TypeScript, Hono, and the 
 
 HTTP handles management and requests. Chat uses an **AG-UI SSE execution stream**; the separate **`/api/events` notification stream** carries shared status and invalidation events. Current HTTP/SSE contracts live in `src/http/contracts/` and generate the running instance's `/docs` and `/openapi.json`—use these to build other clients rather than guessing from screenshots.
 
-- [User manual](docs/manual/en/index.md) — installation and daily use ([Instructions & prompts](docs/manual/en/instructions.md))
+- [User manual](docs/manual/en/index.md) — installation and daily use ([Instructions & prompts](docs/manual/en/instructions.md), [Agenda, to-dos, and reminders](docs/manual/en/agenda.md))
 - [Development](docs/development.md) · [Architecture](docs/architecture.md) · [Capability modules](docs/capability-development.md) · [API development](docs/api-development.md) · [Client integration](docs/client-integration-guide.md) · [Client notes](docs/client-notes.md)
 - [Flutter Android repository](https://github.com/yaotutu/pi-muse-flutter) · [Server development rules](AGENTS.md)
 

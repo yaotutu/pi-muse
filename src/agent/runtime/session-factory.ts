@@ -47,6 +47,7 @@ import { createStatusObserver } from "../../conversation/runtime/status-observer
  * monitors/web/weather/subagents）缺省时对应工具不声明，不留第二套装配路径。
  */
 export type PiDeps = {
+  recordAgendaReceipt?: (receipt: import("../../shared/agenda-receipt.js").AgendaReceipt) => void;
   config: Config;
   layout: DataLayout;
   /** 组合层预构建的 runtime（provider/key 已注册）；每轮重建只浪费 I/O。 */
@@ -273,6 +274,7 @@ export async function openPi(deps: PiDeps) {
             parentToolCallId,
             signal,
             onProgress: (text) => update({ agent: agent.id, task, output: text }),
+            recordAgendaReceipt: deps.recordAgendaReceipt,
             writeWorkspaceFile: writable
               ? async (path, content, toolCallId, writeSignal, toolContext) => {
                   const res = await writable.execute(

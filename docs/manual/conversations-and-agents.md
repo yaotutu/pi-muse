@@ -80,11 +80,11 @@ Pi Muse 只有一个助手，可以同时保留多条对话。客户端冷启动
 
 ## 子代理 {#subagent}
 
-服务端统一注册了 4 个静态自包含的专职 Subagent（`sms`、`browser`、`habits`、`dream`），均为纯函数语义（无跨次聊天上下文，仅单次执行周期内拥有独立内存会话记录），统一通过 `GET /api/subagents`、`GET /api/subagents/:id`、`PATCH /api/subagents/:id`（同时控制对话路由与后台调度的统一启用开关）和 `GET/PUT /api/subagents/:id/mcp`（按 Subagent 按需勾选 MCP）检视与管理。
+服务端统一注册了 5 个静态自包含的专职 Subagent（`sms`、`browser`、`agenda`、`habits`、`dream`），均为纯函数语义（无跨次聊天上下文，仅单次执行周期内拥有独立内存会话记录），统一通过 `GET /api/subagents`、`GET /api/subagents/:id`、`PATCH /api/subagents/:id`（同时控制对话路由与后台调度的统一启用开关）和 `GET/PUT /api/subagents/:id/mcp`（按 Subagent 按需勾选 MCP）检视与管理。
 
-客户端在「设置 → Subagent」中列出全部专职 Subagent，可直接在列表或详情页切换启用开关，检视内置系统提示词与工具清单，编辑领域指令（`AGENTS.md`），并为它按需勾选可用的 MCP 服务。短信助手默认关闭，开启「同步新短信」或上传短信时自动开启。
+客户端在「设置 → Subagent」中列出全部专职 Subagent，可直接在列表或详情页切换启用开关，检视内置系统提示词与工具清单，编辑领域指令（`AGENTS.md`），并为它按需勾选可用的 MCP 服务。短信助手默认关闭，开启「同步新短信」或上传短信时自动开启。日程助手的工具集固定，不支持勾选 MCP 服务。
 
-主助手默认通过 `subagent` 工具以 single/parallel/chain 模式向开放聊天路由的专职子代理（`sms`、`browser`）派发任务；独占真实浏览器的 `browser` 子代理在 `parallel` 并行模式下会被拒绝以防止窗口冲突。子代理不创建会话或目录，不能递归委派或获得 `bash`；修改工作区规则是普通工作区写入，直接落盘但保留路径边界与并发版本检查，受控写入（例如 `skills.save`）才走逐次人工审批，父停止会取消子执行。
+主助手默认通过 `subagent` 工具以 single/parallel/chain 模式向开放聊天路由的专职子代理（`sms`、`browser`、`agenda`）派发任务；独占真实浏览器的 `browser` 子代理和不允许并发运行的 `agenda` 子代理在 `parallel` 并行模式下会被拒绝。子代理不创建会话或目录，不能递归委派或获得 `bash`；修改工作区规则是普通工作区写入，直接落盘但保留路径边界与并发版本检查，受控写入（例如 `skills.save`）才走逐次人工审批，父停止会取消子执行。
 
 ## 重置与删除会话 {#reset-and-delete-sessions}
 

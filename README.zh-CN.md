@@ -24,6 +24,7 @@ Pi Muse 面向个人自用，是单用户、单一助手，不是团队平台或
 
 - **单一助手，多会话。** Flutter 客户端默认打开主聊天，可在侧栏创建和切换专题会话。查看流式回复、发送附件、浏览执行记录并反馈消息。各会话分别保存历史，共享助手设置、技能与工作区。
 - **定时任务、网页监控和目标。** 通过聊天创建一次性或每日任务和公网页面监控，在会话详情的「定时任务」中查看本会话的记录。长期目标可通过聊天跟进里程碑。
+- **日程、待办与提醒。** 同一批事项同时承载安排时间、截止时间和提醒。Flutter 客户端有独立的「日程」页，聊天里也能让助手代为记录和修改。提醒到点只在服务端标记为已触发，不会向手机推送通知。
 - **记忆、指令和专职 Subagent。** 服务端维护助手与用户资料、共享指令、技能与长期记忆。Flutter 设置提供 Subagent 与 MCP 管理。可选的 Dream 整理记忆并提出待审阅建议。
 
 ### 查看工作区修改与审批
@@ -92,7 +93,7 @@ Pi Muse 是基于 TypeScript、Hono 和 pi SDK 的单进程模块化服务。pi 
 
 HTTP 负责管理与请求。聊天使用 **AG-UI SSE 执行流**，独立的 **`/api/events` 通知流**负责共享状态与失效通知。当前 HTTP/SSE 契约位于 `src/http/contracts/`，生成运行实例的 `/docs` 和 `/openapi.json`；接入其他客户端时以这些为准，不从截图猜协议。
 
-- [用户手册](docs/manual/index.md) — 安装与日常使用（[指令与提示词](docs/manual/instructions.md)）
+- [用户手册](docs/manual/index.md) — 安装与日常使用（[指令与提示词](docs/manual/instructions.md)、[日程、待办与提醒](docs/manual/agenda.md)）
 - [开发](docs/development.md) · [架构](docs/architecture.md) · [能力模块](docs/capability-development.md) · [API 开发](docs/api-development.md) · [客户端接入指南](docs/client-integration-guide.md) · [接入须知记录](docs/client-notes.md)
 - [Flutter Android 仓库](https://github.com/yaotutu/pi-muse-flutter) · [服务端开发规则](AGENTS.md)
 

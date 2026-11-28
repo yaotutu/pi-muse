@@ -17,7 +17,7 @@ Pi Muse 的非主聊天 AI 能力采用**「唯一底层执行内核 + 唯一上
    - 任何 Subagent 对外都是无状态纯函数 `input -> output`，不持有跨次对话历史，不读取主聊天历史。
    - 单次执行周期内拥有独立的内存会话（`SessionManager.inMemory`），可多轮思考与调用工具，执行结束即释放。
 2. **静态自包含（默认零继承主聊天能力）**
-   - 每个 Subagent 独立声明提示词、工具和技能。聊天型 Subagent 可独立启用 MCP 服务，默认关闭，后台任务按注册配置执行。
+   - 每个 Subagent 独立声明提示词、工具和技能。支持 MCP 的聊天型 Subagent 可独立选用服务，默认关闭。固定工具集的角色用 `mcpBinding: false` 禁止绑定，由执行入口显式装配全部所属工具。后台任务按注册配置执行。
    - 内核层硬禁 `bash` 与递归 `subagent`，任何 Subagent 均不得突破此底线。
 3. **提示词语言统一规范**
    - 仓库内所有系统提示词必须使用**英文**编写，并明确要求面向用户输出简体中文（除非用户规则指定其他语言）。
@@ -48,6 +48,7 @@ Pi Muse 的非主聊天 AI 能力采用**「唯一底层执行内核 + 唯一上
 | `executionPolicy` | `{ stateless: true, parallelAllowed: boolean }` |
 | `prompts()` | 返回该 Subagent 绑定的全部内置提示词片段（含 `key`、`label`、`trigger`、`sourcePath`、`content`），供 `GET /api/subagents/:id` 完整展示 |
 | `tools` / `skills` / `mcp` | 声明内置工具、技能和 MCP 能力描述。聊天型 Subagent 实际可用的 MCP 服务按实例配置解析 |
+| `mcpBinding?` | 声明 `false` 的角色不接受 MCP 配置，检视接口返回只读空列表 |
 | `userInstructions?` | 可选，关联 `workspace/subagents/<id>/AGENTS.md` 与习惯快照 |
 | `runChatTask?` | `triggers` 含 `"chat"` 时必填，内部调用 `runSubagent` 完成单次内存执行 |
 
@@ -69,10 +70,10 @@ Pi Muse 的非主聊天 AI 能力采用**「唯一底层执行内核 + 唯一上
      - 主聊天系统提示词与 `subagent` 工具路由（启用且支持 `"chat"` 时）；
      - 前端只读检视接口 `GET /api/subagents` 与 `GET /api/subagents/:id`。
 4. **事件与命名统一**
-   - 数据变更推送 `/api/events` 时统一调用 `workspaceEvents.subagentChanged("<id>", scope)`（发出 `subagent_updated` 事件）。
+   - 角色配置或角色自身数据变更通过 `workspaceEvents.subagentChanged("<id>", scope)` 发布。独立业务数据根据 HTTP 契约发布其领域失效事件，例如 Agenda 事项的 `agenda_updated`。
    - 不再引入 `domain`、`domainId`、`domain_updated` 等旧命名。
 5. **补齐自动化测试与真实验收**
-   - 单测/集成：更新 [tests/integration/subagents.test.ts](../tests/integration/subagents.test.ts) 验证新 Subagent 在 `/api/subagents` 与 `/api/subagents/:id` 的契约输出，补齐路由、审批与错误边界测试。
+   - 单测/集成：更新 [tests/integration/subagents.test.ts](../tests/integration/subagents.test.ts) 验证新 Subagent 在 `/api/subagents` 与 `/api/subagents/:id` 的契约输出，补齐路由、审批与错误边界测试。对于固定工具集，断言发往模型的工具声明与完整名单一致，且主会话不常驻该角色专属工具。
    - 门禁与真实验收：执行 `pnpm check`，并在本地真实后端与外部真实模型上验证主聊天路由及结构化执行闭环，核对 `/openapi.json` 与 `/docs`。
 6. **同步文档与客户端须知**
    - 更新 [docs/architecture.md](architecture.md)、成对中英文用户手册 [docs/manual/subagents.md](manual/subagents.md) / [docs/manual/en/subagents.md](manual/en/subagents.md) 并执行 `pnpm docs:build`。

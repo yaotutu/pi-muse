@@ -291,6 +291,33 @@ export async function createFakeModel() {
       res.end("data: [DONE]\n\n");
       return;
     }
+    if (last.includes("AGENDA-FIXTURE") && !pendingToolResult) {
+      const task = last.replace(/^Task: /, "");
+      if (declaresTool("subagent")) {
+        event(toolCall("subagent", { mode: "single", tasks: [{ agent: "agenda", task }] }));
+      } else if (declaresTool("agenda_create")) {
+        event(toolCall("agenda_create", {
+          title: "电费测试事项",
+          ...(last.includes("split") ? {} : {
+            reminders: [{ kind: "absolute", date: last.includes("invalid") ? "2030-02-30" : "2030-05-03" }],
+          }),
+        }));
+      }
+      event({}, "tool_calls");
+      res.end("data: [DONE]\n\n");
+      return;
+    }
+    if (last.includes("AGENDA-FIXTURE split") && declaresTool("agenda_reminder") && pendingToolResult) {
+      const item = JSON.parse(textOf(pendingToolResult.content)) as { id: string; reminders: unknown[] };
+      if (!item.reminders.length) {
+        event(toolCall("agenda_reminder", { change: {
+          action: "add", itemId: item.id, reminder: { kind: "absolute", date: "2030-05-03" },
+        } }));
+        event({}, "tool_calls");
+        res.end("data: [DONE]\n\n");
+        return;
+      }
+    }
     // 主模型自行委派；子模型没有 subagent 工具，不会递归进入此分支。
     if (declaresTool("subagent") && /子代理/.test(last) && !pendingToolResult) {
       event({ role: "assistant" });

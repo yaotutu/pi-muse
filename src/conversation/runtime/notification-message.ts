@@ -1,3 +1,4 @@
+import type { AgendaReceipt } from "../../shared/agenda-receipt.js";
 import type { AssistantMessage } from "@earendil-works/pi-ai";
 import type { ConversationNotification } from "../domain/types.js";
 import { SUBAGENT_ID_PATTERN } from "../../agent/subagents/domain/types.js";
@@ -10,6 +11,7 @@ import { SUBAGENT_ID_PATTERN } from "../../agent/subagents/domain/types.js";
 type NotificationMessage = AssistantMessage & {
   personalBotNotificationId: string;
   personalBotSubagentId?: string;
+  personalBotAgendaReceipt?: AgendaReceipt;
 };
 
 export const createNotificationMessage = (notification: ConversationNotification): NotificationMessage => ({
@@ -20,6 +22,7 @@ export const createNotificationMessage = (notification: ConversationNotification
   api: "openai-completions",
   personalBotNotificationId: notification.id,
   ...(notification.subagentId ? { personalBotSubagentId: notification.subagentId } : {}),
+  ...(notification.agendaReceipt ? { personalBotAgendaReceipt: notification.agendaReceipt } : {}),
   usage: {
     input: 0, output: 0, cacheRead: 0, cacheWrite: 0, totalTokens: 0,
     cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 },
@@ -27,6 +30,10 @@ export const createNotificationMessage = (notification: ConversationNotification
   stopReason: "stop",
   timestamp: Date.now(),
 });
+
+export const agendaReceiptOf = (message: AssistantMessage): AgendaReceipt | undefined =>
+  notificationIdOf(message) && "personalBotAgendaReceipt" in message
+    ? (message as NotificationMessage).personalBotAgendaReceipt : undefined;
 
 export const notificationIdOf = (message: AssistantMessage): string | undefined => {
   const id = "personalBotNotificationId" in message ? message.personalBotNotificationId : undefined;

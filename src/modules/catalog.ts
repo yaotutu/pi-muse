@@ -1,3 +1,4 @@
+import { capability as agenda } from "./agenda/index.js";
 import { capability as browser } from "./browser/index.js";
 import { capability as companions } from "./companions/index.js";
 import { capability as dream } from "./dream/index.js";
@@ -15,7 +16,7 @@ import type { Capability, CapabilityBackground } from "./contract.js";
 /** 新能力只登记一次。宿主从这里取得 HTTP、模型工具、Skill、角色和迁移入口。 */
 export const capabilities = {
   memory, jobs, monitors, goals, weather, web, information, browser,
-  companions, habits, dream, identity,
+  companions, habits, dream, identity, agenda,
 } as const;
 
 export const capabilityList: readonly Capability[] = Object.values(capabilities);

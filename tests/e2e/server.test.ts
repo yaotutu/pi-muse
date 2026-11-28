@@ -86,7 +86,7 @@ test("e2e: parent dispatches single, concurrent and chained subagents without a 
   assert.ok((await readdir(join(service.dataDir, "sessions"))).every((name) => !name.startsWith("subagent-")));
   await assert.rejects(stat(join(service.dataDir, "tasks.json")), { code: "ENOENT" });
   const listed = (await client.json("/api/subagents")) as { subagents: Array<{ id: string }> };
-  assert.deepEqual(listed.subagents.map((s) => s.id), ["sms", "browser", "habits", "dream"]);
+  assert.deepEqual(listed.subagents.map((s) => s.id), ["sms", "browser", "habits", "dream", "agenda"]);
 });
 
 test("e2e: subagent writes workspace instructions directly without approval", { timeout: 90_000 }, async (t) => {
@@ -259,7 +259,7 @@ test("e2e: workspace named SSE pushes ready state and real run status without me
   await readHistoryInvalidation();
   const spec = await client.json("/openapi.json");
   assert.deepEqual(Object.keys(spec.paths["/api/events"].get.responses["200"]["x-sse-events"]).sort(),
-    ["session_presence_updated", "session_status_updated", "approval_pending", "approval_updated", "conversation_updated", "session_directory_updated", "subagent_updated", "browser_updated", "ready"].sort());
+    ["session_presence_updated", "session_status_updated", "approval_pending", "approval_updated", "conversation_updated", "session_directory_updated", "subagent_updated", "browser_updated", "agenda_updated", "ready"].sort());
   // 结束服务应关闭长连接，客户端读到 EOF。
   await service.stop();
   // 运行终态后还可能有最新的空闲头像帧；必须校验后排空，而非把它误认成额外业务操作。

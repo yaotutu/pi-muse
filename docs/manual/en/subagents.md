@@ -8,6 +8,7 @@ Pi Muse has one main assistant for everyday conversation, backed by a set of **s
 | --- | --- | --- | --- |
 | **SMS Assistant** | `sms` | Chat routing + Background | Screens incoming SMS (default-silent, notifying only for pickup codes, bills, travel, or security alerts), generates archive briefings, and handles SMS queries and `subagents/sms/AGENTS.md` updates from chat |
 | **Browser Assistant** | `browser` | Chat routing | Operates the shared real GUI Chrome in an isolated context for multi-step browsing and extraction, requesting manual handoff at `/browser` on login or CAPTCHA gates |
+| **Agenda Assistant** | `agenda` | Chat routing | Searches, creates, and updates agenda items: schedules, deadlines, and reminders; see [Agenda, to-dos, and reminders](agenda.md) |
 | **Habits Consolidator** | `habits` | Background only | Periodically distills long-term user habits from likes, dislikes, bookmarks, and comments on SMS |
 | **Dream Consolidator** | `dream` | Background only | Periodically reviews incremental main-chat messages and proposes long-term memory and profile updates for review |
 
@@ -29,5 +30,7 @@ The server exposes all registered subagents via `GET /api/subagents`, `GET /api/
 - Identity, trigger modes (`chat` / `background`), unified enabled toggle (`PATCH /api/subagents/:id` governs both chat routing and background schedulers; `sms` defaults to off and auto-enables when SMS sync or SMS upload begins), and self-maintained `routingHint`
 - Full built-in system prompts, bound tools, skills, and opt-in MCP bindings
 - Linked user instruction files (`AGENTS.md`), `include:` diagnostics, and consolidated habits
+
+The Agenda Assistant has a fixed tool set (item search, create, update, reminder management, and the current-time query) and does not support MCP bindings; the other subagents can still opt in.
 
 To edit explicit SMS rules, edit the SMS domain instructions under 「设置 → Subagent」 (Settings → Subagent), read and write `subagents/sms/AGENTS.md` through `/api/information/preferences`, or ask the assistant in chat to propose an update.

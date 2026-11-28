@@ -40,7 +40,7 @@ const buildEditability = (
   userInstructions: agent.userInstructions ? "editable" : "none",
   tools: "readonly",
   skills: "readonly",
-  mcp: hasMcpPort && agent.triggers.includes("chat") ? "editable" : "readonly",
+  mcp: hasMcpPort && agent.mcpBinding !== false && agent.triggers.includes("chat") ? "editable" : "readonly",
 });
 
 /**
@@ -120,7 +120,7 @@ export const createSubagentRegistry = (options: CreateSubagentRegistryOptions) =
   const toSummary = async (agent: SubagentRegistration): Promise<SubagentSummary> => {
     const available = await isAvailable(agent);
     const enabled = await isAgentEnabled(agent);
-    const mcpSelection = mcp && agent.triggers.includes("chat")
+    const mcpSelection = mcp && agent.mcpBinding !== false && agent.triggers.includes("chat")
       ? await mcp.describeSubagentSelection(agent.id)
       : null;
     const boundMcp = mcpSelection
@@ -239,7 +239,7 @@ export const createSubagentRegistry = (options: CreateSubagentRegistryOptions) =
 
   const getMcpSelection = async (id: string): Promise<SubagentMcpSelection> => {
     const agent = requireAgent(id);
-    if (!mcp) {
+    if (!mcp || agent.mcpBinding === false) {
       return { subagentId: agent.id, editable: false, servers: [], enabledServers: [] };
     }
     const selection = await mcp.describeSubagentSelection(agent.id);
@@ -251,7 +251,7 @@ export const createSubagentRegistry = (options: CreateSubagentRegistryOptions) =
 
   const updateMcpSelection = async (id: string, servers: readonly string[]): Promise<SubagentMcpSelection> => {
     const agent = requireAgent(id);
-    if (!mcp || !agent.triggers.includes("chat")) {
+    if (!mcp || agent.mcpBinding === false || !agent.triggers.includes("chat")) {
       throw new SubagentError("INVALID_INPUT", `Subagent ${agent.id} does not support MCP binding`);
     }
     const selection = await mcp.updateSubagentServers(agent.id, servers);

@@ -1,0 +1,110 @@
+import assert from "node:assert/strict";
+import { mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import test from "node:test";
+import { createConfig } from "../../src/config/load-config.js";
+import { conversationResponse } from "../../src/conversation/http/schemas.js";
+import { sseEventSchema } from "../../src/conversation/http/sse-events-contract.js";
+import { agendaItemView, agendaItemsResponse } from "../../src/modules/agenda/http/agenda-contract.js";
+import { createFakeModel } from "../support/fake-model.js";
+import { createService } from "../support/test-service.js";
+
+test("Agenda delegates with only its fixed tools and persists one receipt per saved operation", async (t) => {
+  const dataDir = await mkdtemp(join(tmpdir(), "pi-muse-agenda-chat-"));
+  const model = await createFakeModel();
+  const config = createConfig({
+    server: { host: "127.0.0.1", accessKey: "agenda-fixture" },
+    runtime: { dataDir, runTimeoutMs: 8_000 },
+    model: { baseUrl: model.baseUrl, id: "test-model", apiKey: "test-key" },
+  });
+  let service: Awaited<ReturnType<typeof createService>>;
+  t.after(async () => {
+    try { await service?.close(); } finally {
+      try { await model.close(); } finally { await rm(dataDir, { recursive: true, force: true }); }
+    }
+  });
+  service = await createService(config);
+  const request = (path: string, method = "GET", body?: object) => service.app.request(path, {
+    method,
+    headers: { Authorization: `Bearer ${service.auth.login("agenda-fixture")}`, "Content-Type": "application/json" },
+    body: body === undefined ? undefined : JSON.stringify(body),
+  });
+  const snapshot = async (sessionId = "main") =>
+    conversationResponse.parse(await (await request(`/api/conversation?sessionId=${sessionId}`)).json());
+  const readRun = async (body: object) => {
+    const response = await request("/api/conversation/run", "POST", body);
+    assert.equal(response.status, 200);
+    return (await response.text()).split("\n").filter((line) => line.startsWith("data: "))
+      .map((line) => sseEventSchema.parse(JSON.parse(line.slice(6))));
+  };
+  const runInput = async (id: string, content: string) => ({
+    runId: id, expectedRevision: (await snapshot()).revision, message: { id: `user-${id}`, content },
+  });
+  assert.equal((await service.app.request("/api/agenda/items")).status, 401);
+  const createdSession = await request("/api/sessions", "POST", { title: "Other session" });
+  assert.ok(createdSession.ok);
+  const otherId = (await createdSession.json()).session.id as string;
+  const selection = await request("/api/subagents/agenda/mcp");
+  assert.equal((await selection.json()).editable, false);
+  assert.equal((await request("/api/subagents/agenda/mcp", "PUT", { servers: [] })).status, 400);
+
+  let changes = 0;
+  service.workspaceEvents.subscribe({ notify: (event) => { if (event.event === "agenda_updated") changes++; }, close: () => undefined });
+  const input = await runInput("agenda-create", "AGENDA-FIXTURE");
+  const live = await readRun(input);
+  assert.equal(live.at(-1)?.type, "RUN_FINISHED");
+  const receipts = live.filter((event) => event.type === "CUSTOM");
+  assert.equal(receipts.length, 1);
+  const receipt = receipts[0]!.value;
+  assert.equal(receipt.kind, "reminder_created");
+  assert.equal(changes, 1);
+  const item = agendaItemView.parse(await (await request(`/api/agenda/items/${receipt.itemId}`)).json());
+  assert.equal(item.title, receipt.title);
+  assert.equal(item.reminders[0]?.fireAt, receipt.when);
+  assert.equal(item.schedule, null);
+  assert.equal(item.due, null);
+  assert.equal(item.pinnedAt, null);
+  assert.equal(new Intl.DateTimeFormat("en-GB", { timeZone: receipt.timeZone, timeStyle: "short" }).format(new Date(receipt.when!)), "09:00");
+
+  const toolSets = model.requests.map(({ tools }) => (tools ?? []).map((tool) =>
+    (tool as { function?: { name: string }; name?: string }).function?.name ?? (tool as { name?: string }).name));
+  const delegated = toolSets.filter((names) => names.includes("agenda_create"));
+  assert.ok(delegated.length >= 2);
+  for (const names of delegated) {
+    assert.deepEqual(names, ["currentTime", "agenda_search", "agenda_create", "agenda_update", "agenda_reminder"]);
+  }
+  for (const names of toolSets.filter((names) => names.includes("subagent"))) {
+    assert.ok(!names.some((name) => name?.startsWith("agenda_")));
+  }
+  const history = (await snapshot()).messages.filter((message) => message.agendaReceipt);
+  assert.deepEqual(history.map((message) => message.agendaReceipt), [receipt]);
+  assert.equal(history[0]?.id, receipt.id);
+  assert.ok(!(await snapshot(otherId)).messages.some((message) => message.agendaReceipt));
+  const requestCount = model.requests.length;
+  const replay = await readRun(input);
+  const replayed = replay.find((event) => event.type === "MESSAGES_SNAPSHOT");
+  assert.deepEqual(replayed?.messages.filter((message) => message.agendaReceipt).map((message) => message.agendaReceipt), [receipt]);
+  assert.ok(!replay.some((event) => event.type === "CUSTOM"));
+  assert.equal(model.requests.length, requestCount);
+  assert.equal(changes, 1);
+
+  const rejected = await readRun(await runInput("agenda-invalid", "AGENDA-FIXTURE invalid"));
+  assert.ok(!rejected.some((event) => event.type === "CUSTOM"));
+  assert.equal(changes, 1);
+  const failed = await readRun(await runInput("agenda-failed-reply", "AGENDA-FIXTURE 工具后失败"));
+  const retained = failed.find((event) => event.type === "CUSTOM");
+  assert.ok(retained);
+  assert.equal(failed.at(-1)?.type, "RUN_ERROR");
+  assert.equal(changes, 2);
+  const split = (await readRun(await runInput("agenda-two-tools", "AGENDA-FIXTURE split")))
+    .filter((event) => event.type === "CUSTOM");
+  assert.equal(split.length, 1);
+  assert.equal(split[0]!.value.kind, "reminder_created");
+  assert.ok(split[0]!.value.when);
+  assert.equal(changes, 4);
+  await service.close();
+  service = await createService(config);
+  assert.deepEqual((await snapshot()).messages.flatMap((message) => message.agendaReceipt ? [message.agendaReceipt] : []), [receipt, retained.value, split[0]!.value]);
+  assert.equal(agendaItemsResponse.parse(await (await request("/api/agenda/items")).json()).items.length, 3);
+});

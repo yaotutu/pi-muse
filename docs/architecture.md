@@ -34,7 +34,7 @@
 
 ## 状态所有权
 
-- 实例全局：模型配置、SOUL/USER、长期记忆、目标、助手指令、技能资产及开关、浏览器、短信、MCP、Dream 和唯一工作区。
+- 实例全局：模型配置、SOUL/USER、长期记忆、目标、助手指令、技能资产及开关、浏览器、短信、日程、MCP、Dream 和唯一工作区。
 - 公开会话：元数据、pi JSONL（含运行步骤时间线）、消息反馈，以及任务/监控/审批的来源归属。
 - 单次运行：active run、取消信号、临时工具装配与当轮审批授权。新运行不能继承旧审批。
 - 客户端：服务器地址、Session Token 与本地 UI 草稿；不保存模型 Key，也不是业务事实来源。
@@ -68,18 +68,23 @@ pi `createAgentSession` 是执行循环唯一实现；`SessionManager`/JSONL 是
 - **上下文**：向模型提供当轮可调用工具的简明描述和参数定义，以及可用技能的名称、简介与文件位置。匹配时按需读取 `SKILL.md` 中的详细规则和示例，业务记录则通过工具查询。按需读指南不等于按需注册工具，不默认引入 `tool_search`。服务端工具与业务层必须自行校验输入和执行条件，不依赖模型先读指南。
 - **开关范围**：关闭技能只影响由它提供的助手入口，不删除业务数据、不关闭 HTTP 接口，也不取消已经安排的后台工作。业务停用与取消必须通过各自的显式操作。新技能达到可用条件后才登记资产和发布默认值；未实施能力只放 [backlog](backlog.md)，不进入运行时技能目录。
 
+## 日程、待办与提醒
+
+`src/modules/agenda/` 持有统一事项、提醒状态、SQLite 迁移、HTTP 契约、调度器和专职角色。客户端写入、聊天工具和到期补扫使用同一个服务。事项事务完成后通过连接级 `agenda_updated` 通知回读。聊天回执随运行输出并写入所属聊天历史，点击卡片按事项 ID 读取当前值。
+
 ## 统一 Subagent 架构与管理
 
 全仓统一为**「唯一底层执行内核 + 唯一上层专职 Subagent 注册中心」**，不再并存动态聊天角色文件与独立 `domain_agent` 目录：
 
 - **底层唯一内核（`src/agent/subagents/runner.ts`）**：`runSubagent` 与结构化薄封装 `runStructuredSubagent` 坚持默认零权限（Deny-by-default），每次执行创建独立 `SessionManager.inMemory`，纯函数语义（无跨次聊天上下文，仅在单次执行周期内持有独立内存会话记录），不落盘、不创建会话目录、不发现个人 CLI 资源，硬拦截 `bash` 与递归 `subagent`，统一管理超时、`AbortSignal` 取消、错误脱敏、`modelTrace` 与资源释放。
-- **上层统一注册中心（`src/agent/subagents/domain/` + `src/agent/subagents/catalog.ts`）**：各业务模块定义自己的专职角色和资源，聊天型 Subagent 可配置 MCP，`catalog.ts` 显式汇总后由 `create-service.ts` 注册，当前内置 4 个专职 Subagent：
+- **上层统一注册中心（`src/agent/subagents/domain/` + `src/agent/subagents/catalog.ts`）**：各业务模块定义自己的专职角色和资源，声明支持 MCP 的聊天型 Subagent 可配置 MCP，`catalog.ts` 显式汇总后由 `create-service.ts` 注册，当前内置 5 个专职 Subagent：
   - `sms`（`chat` + `background`）：后台实时/归档/简报筛选 + 主聊天路由查短信与修改 `workspace/subagents/sms/AGENTS.md`（经父运行的工作区权限及版本检查）。
   - `browser`（`chat`，`parallelAllowed: false`）：独占共享真实 GUI Chrome，执行多步网页浏览、交互与信息提取，遇登录或验证码发起人工接管；在 `parallel` 模式下直接拒绝以防抢占同一桌面窗口。
   - `habits`（`background`）：后台定期归纳各领域未消化用户反馈样本为长期行为习惯。
   - `dream`（`background`）：后台定期整理主会话增量消息并提出笔记变更提案。
+  - `agenda`（`chat`）：对持久化事项查询、修改、完成和管理提醒，客户端与调度器直接访问同一业务服务。
 - **主聊天统一路由**：主聊天默认开放 `subagent` 工具（支持 `single` / `parallel` / `chain`、`{previous}` 占位、最多 8 项 / 4 并发），按已启用 `chat` Subagent 清单直接路由专职任务，不再维护旧编程风角色（`scout / planner / reviewer / worker`）或独立 `domain_agent` 工具。父 Stop、超时、会话重置/删除和关闭传播取消并等待子执行收尾，失败不自动重试；客户端断开聊天 SSE 仅解除流订阅，不会取消父运行或子执行。
-- **接入端检视与管理**：`GET /api/subagents` 和 `GET /api/subagents/:id` 提供状态、触发模式、提示词、用户规则及能力。统一启停通过 `PATCH /api/subagents/:id` 管理，聊天型 Subagent 可独立选择 MCP 服务。
+- **接入端检视与管理**：`GET /api/subagents` 和 `GET /api/subagents/:id` 提供状态、触发模式、提示词、用户规则及能力。统一启停通过 `PATCH /api/subagents/:id` 管理，支持 MCP 的聊天型 Subagent 可独立选择 MCP 服务。Agenda 在单次执行中直接装配全部固定工具，MCP 绑定接口拒绝修改该角色。
 
 ## 消息与反馈
 

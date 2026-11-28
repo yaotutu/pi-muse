@@ -151,6 +151,7 @@ Pi Muse 是**单进程、单用户、单一助手身份、多会话上下文、�
      - 对当前展示中的会话：若该会话此刻正在跑聊天 SSE 流，先打“历史待刷新”脏标记，等本轮流收尾后再读 `GET /api/conversation`；否则立即读取。**如果一次 `GET /api/conversation` 请求尚未返回期间又到达新的 `conversation_updated`，必须在这次请求完成后立刻补读一轮**，避免漏掉新消息。
      - 对后台未激活会话：可仅保留脏标记，待切回该会话时再读取权威历史，节省请求。
      - 当返回的 `piSessionId` 与本地视图旧值不同（说明远端发生了 reset），丢弃旧消息缓存与旧反馈状态并替换为新历史。
+   - `agenda_updated`：仅携带 `{ instanceId }`。事项保存、修改或提醒触发后发布，**接入端必须重读 `GET /api/agenda/items`**，不要根据事件自行拼装条目状态；收到 `ready` 首帧后同样应重读一次，以补偿断线期间漏掉的事件。
 
 ### 5.2 单会话聊天流 `POST /api/conversation/run` 消费规范（`embedded-voice` / `rich-ui`）
 
@@ -161,6 +162,7 @@ Pi Muse 是**单进程、单用户、单一助手身份、多会话上下文、�
 2. **事件顺序与流式渲染 / 轻量消费**：
    - 正常序列：`RUN_STARTED` → 多组交替的 `TEXT_MESSAGE_START` / `TEXT_MESSAGE_CONTENT*` / `TEXT_MESSAGE_END` 与 `TOOL_CALL_START` / `TOOL_CALL_ARGS*` / `TOOL_CALL_END` / `TOOL_CALL_RESULT` → 终态二选一（`RUN_FINISHED` 或 `RUN_ERROR`）。同成功 `runId` 幂等重放路径会发出 `MESSAGES_SNAPSHOT`。
    - **富交互端**：`TOOL_CALL_START.toolCallName` 用于工具卡片匹配渲染；受控/隐藏策略下的工具可能不发送增量参数甚至整组工具事件，且 `TOOL_CALL_RESULT.content` 已由服务端脱敏/摘要，直接按契约渲染即可。
+   - **事项回执**：日程子代理保存成功后，本轮会在终态前额外推送一条 `CUSTOM` 事件（`name: "agenda_receipt"`），`value` 是回执快照。同一份回执也会写进 发起操作的会话历史助手消息的 `agendaReceipt` 字段，两处按回执 `id` 去重，只展示一张卡片；卡片上的时间是保存当时的快照，查看或修改事项一律按 `itemId` 回读权威状态。
    - **语音 / 嵌入式端**：流式读取只关注 `TEXT_MESSAGE_CONTENT.delta`（可按句分段送入端侧 TTS 降低首字延迟）、`RUN_FINISHED` 和 `RUN_ERROR` 即可；忽略工具增量细节即可安全工作。
    - **重要**：本流只包含主助手执行输出，子代理（`subagent`）和底层模型思维过程不会把内部原始流嵌套进来。
 3. **停止（Stop）与收尾**：
@@ -217,7 +219,16 @@ Pi Muse 是**单进程、单用户、单一助手身份、多会话上下文、�
   - 短信端点均为全局路径（不带 `:sessionId`）；`sms` Subagent 的启用状态由 `PATCH /api/subagents/sms` 与 `/api/information/settings`（含 `batchWindowSeconds` 0–3600）双向同步；用户指令与 `include:` 诊断、已归纳习惯及未消化计数由对称契约 `/api/information/preferences`（`{ instructions, includes, habits, unconsolidatedFeedbackCount }`）返回，长期习惯、待归纳样本 `pendingSignals` 查看与手动归纳统一走 `/api/habits` 与 `/api/habits/sms`。
   - **日常实时接入**：调用 `POST /api/information/items`（1–100 条，进入 `queue: "realtime"`），以 `(source, externalId)` 为幂等键（同内容幂等回读，不同内容 `409 CONFLICT` 不覆盖原文；若 `sms` 尚未开启则自动开启，不再返回 `409 DISABLED`）；可通过 `POST /api/information/runs`（传 `{}` 或 `{ retryFailed?: boolean }`）立即触发一次单周期判定（可选重试失败条目）并推送通知到 `main`；`GET /api/information/items` 与 `GET /api/information/items/:itemId` 对已评估条目直接返回可选 `decision` 与 `reason`。
   - **历史批量归档**：与实时调度完全隔离——导入调用 `POST /api/information/archive/items`（1–500 条，进入 `queue: "archive"`，同样在 `sms` 未开启时自动开启），完成后显式调用 `POST /api/information/archive/run`（`{ background?, retryFailed? }`）逐批向通用习惯库增量沉淀习惯并在清空后（只剩内容审核确定性拒绝时可视为已清空）发至多 1 条 <= 1200 字简报；多条目批次被上游内容安全审核拒绝会自动二分隔离，仅真正触发审核的条目失败、其余正常处理，此时响应可能 `status: "partial"` 且 `briefingPublished: true`；进度通过 `GET /api/information/status` 的 `archive.{running, pendingCount, processedCount, failedCount}` 轮询。
-### 6.5 其他可选领域与通用规则
+### 6.5 日程事项、提醒与回执（`/api/agenda/items*`，适合 `rich-ui`）
+
+- **一个事项模型**：`/api/agenda/items` 管理的是同一批事项。标题必填且不超过 200 字符；`schedule`、`due` 和 `reminders` 互相独立，都可为空，一条只有标题的事项也是合法的。条目没有硬删除接口，终态是完成（`completedAt`）；服务端也不会自动置顶条目，`pinned` 只能由接入端显式设置。
+- **时间语义**：`schedule`/`due` 的 `type` 为 `date`（自然日 `YYYY-MM-DD`，没有时刻含义）或 `time`（ISO 8601 时刻）。带偏移的 ISO 按原样解释，没有偏移的本地时刻按服务端时区（`GET /api/health` 的 `timeZone`）换算成 UTC，服务端统一返回 UTC ISO。绝对提醒给 `date`（可带 `time`，缺省 09:00，按服务端时区解释）或 `at`，自带日期，因此条目没有安排和截止时也能只挂提醒；相对提醒 `before_start`/`before_due` 给 `offsetMinutes`（0–43200），且要求条目有对应锚点，否则返回 400。
+- **状态与提醒生命周期**：完成条目会取消它尚未触发的提醒，重新打开不会复活已取消的提醒；`schedule`/`due` 变化后仍在等待的相对提醒按新锚点重算触发时刻，锚点被清空的相对提醒被取消；替换提醒保留提醒 ID 但触发状态回到 `pending`；取消提醒只把状态置为 `cancelled` 并保留在条目里，已触发的提醒保留触发事实。提醒触发只落库，不产生手机系统通知。
+- **失效信号**：事项变化或提醒触发后发布 `/api/events` 的 `agenda_updated`（携带 `{ instanceId }`）。接入端收到后重读 `GET /api/agenda/items`；`ready` 首帧后同样应重读一次以补偿漏帧。
+- **聊天回执**：日程子代理保存成功后，服务端在当前运行内推送 AG-UI `CUSTOM` 事件（`name: "agenda_receipt"`，`value` 为回执对象），并把同一条回执写入 发起操作的会话历史助手消息的 `agendaReceipt` 字段。回执只含保存当时的快照（`id`、`itemId`、`title`、`kind`、`when?`、`timeZone?`），卡片按 `id` 去重，查看或修改事项按 `itemId` 读取权威状态。
+- **子代理边界**：`agenda` 是聊天路由型专职子代理（每次调用独立内存会话，不允许并发），工具集固定为 `agenda_search`、`agenda_create`、`agenda_update`、`agenda_reminder` 与当前时间查询，不绑定任何 MCP 服务。主助手通过 `subagent` 工具派发任务，自身不直接持有事项写入工具。
+
+### 6.6 其他可选领域与通用规则
 
 - **定时任务与网页监控（`/api/jobs*`、`/api/monitors*`，`rich-ui` / `webhook`）**：
   - 绑定创建时的 `originSessionId`（省略默认 `main`），支持暂停/恢复/取消/重试/修改。
@@ -265,3 +276,4 @@ Pi Muse 是**单进程、单用户、单一助手身份、多会话上下文、�
 - [ ] **双流解耦**：每个连接只建 1 条 `GET /api/events`（按 `event:` 分派、过滤 `: keep-alive`、重连后用 `ready` 整集覆盖并重读目录和打开的会话）；切会话不断流或切出前显式确认/停止。
 - [ ] **审批安全闭环**：文件差异审批完整展示了 `before`/`after` 原文，受控操作仅由人工触发决定；界面清晰区分“已批准（`approved`）”与“实际写入状态（`execution.status`）”；手动工作区写文本前明确展示并取得用户确认后才传 `confirmed: true`。
 - [ ] **不可信内容防护**：工作区中的 SVG/HTML、短信正文及网页标题均按纯文本/沙箱隔离呈现，未直接作为可信脚本/HTML 注入执行；异步回包已按连接代次及 `(sessionId, piSessionId)` 过滤迟到响应。
+- [ ] **日程事项一致性**：收到 `agenda_updated` 后重读 `GET /api/agenda/items`；聊天回执按 `id` 去重，查看与修改按 `itemId` 回读权威状态；提醒写操作结果未明时先回读，不重发。

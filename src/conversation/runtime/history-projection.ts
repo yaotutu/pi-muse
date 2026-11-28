@@ -14,7 +14,7 @@ import {
 import type { ConversationAttachmentView } from "../domain/attachments.js";
 import type { MessageExecutionFact } from "../messages/types.js";
 import type { DreamMessage } from "../../modules/dream/domain/types.js";
-import { notificationSubagentIdOf, notificationIdOf } from "./notification-message.js";
+import { agendaReceiptOf, notificationSubagentIdOf, notificationIdOf } from "./notification-message.js";
 
 /** 从 pi 的文本/内容块中提取可展示文本；非文本内容保持不可见。 */
 export const textOf = (content: unknown): string =>
@@ -146,7 +146,8 @@ export const projectConversationHistory = (
       const content = textOf(message.content);
       const notificationId = notificationIdOf(message);
       if (notificationId) {
-        messages.push({ id: notificationId, role: "assistant", content });
+        const agendaReceipt = agendaReceiptOf(message);
+        messages.push({ id: notificationId, role: "assistant", content, ...(agendaReceipt ? { agendaReceipt } : {}) });
         // 通知独立于上一轮 assistant，不能合并进模型回复或沿用旧轮的 ID。
         merged = undefined;
         turn = undefined;

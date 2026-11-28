@@ -1,0 +1,146 @@
+import { randomUUID } from "node:crypto";
+import { defineTool } from "@earendil-works/pi-coding-agent";
+import { Type } from "typebox";
+import { z } from "zod";
+import { builtinSection, runStatelessChatSubagent } from "../../../agent/subagents/chat.js";
+import type { SubagentRuntimeDeps } from "../../../agent/subagents/runner.js";
+import type { SubagentChatRunContext, SubagentRegistration } from "../../../agent/subagents/domain/types.js";
+import { loadPrompt } from "../../../agent/prompts/loader.js";
+import { currentTimeTool } from "../../../agent/tools/current-time.js";
+import type { AgendaReceipt } from "../../../shared/agenda-receipt.js";
+import { AgendaError } from "../domain/errors.js";
+import type { AgendaService } from "../domain/service.js";
+import type { AgendaDueInput, AgendaItem, AgendaScheduleInput } from "../domain/types.js";
+import {
+  agendaCreateSchema, agendaItemsQuerySchema, agendaReminderInputSchema, agendaUpdateSchema,
+  calendarDateSchema, dateTimeSchema, timeZoneSchema,
+} from "../http/agenda-contract.js";
+
+export type AgendaSubagentDeps = SubagentRuntimeDeps & { agenda: AgendaService };
+const promptPath = "modules/agenda/agent/prompts/subagent.md";
+const itemId = z.string().min(1).describe("Existing item ID returned by agenda_search");
+const reminderId = z.string().min(1).describe("Existing reminder ID on the item");
+const moment = z.union([calendarDateSchema, dateTimeSchema]);
+const start = moment.describe("Appointment start: YYYY-MM-DD for all day or YYYY-MM-DDTHH:mm for a local time");
+const end = moment.describe("Appointment end in the same format as scheduleStart. Only provide when requested");
+const due = moment.describe("Deadline: YYYY-MM-DD when no time is specified, or YYYY-MM-DDTHH:mm for a local time");
+const createInput = agendaCreateSchema.omit({ schedule: true, due: true }).extend({
+  scheduleStart: start.optional(), scheduleEnd: end.optional(), due: due.optional(), timeZone: timeZoneSchema.optional(),
+});
+const updateInput = agendaUpdateSchema.omit({ schedule: true, due: true, pinned: true }).extend({
+  itemId, scheduleStart: start.nullable().optional(), scheduleEnd: end.optional(),
+  due: due.nullable().optional(), timeZone: timeZoneSchema.optional(),
+});
+
+// 模型用简短的日期或时刻字段。业务和 REST 继续共用领域的显式时间类型。
+const timeFields = ({ scheduleStart, scheduleEnd, due, timeZone }: {
+  scheduleStart?: string | null; scheduleEnd?: string; due?: string | null; timeZone?: string;
+}) => {
+  if (scheduleEnd && !scheduleStart) throw new AgendaError("INVALID_INPUT", "scheduleEnd requires scheduleStart");
+  const schedule: AgendaScheduleInput | null | undefined = typeof scheduleStart === "string"
+    ? calendarDateSchema.safeParse(scheduleStart).success
+      ? { type: "date", start: scheduleStart, end: scheduleEnd }
+      : { type: "time", start: scheduleStart, end: scheduleEnd, timeZone }
+    : scheduleStart;
+  const deadline: AgendaDueInput | null | undefined = typeof due === "string"
+    ? calendarDateSchema.safeParse(due).success
+      ? { type: "date", value: due }
+      : { type: "time", value: due, timeZone }
+    : due;
+  return { schedule, due: deadline };
+};
+
+const reminderChange = z.discriminatedUnion("action", [
+  z.strictObject({ action: z.literal("add"), itemId, reminder: agendaReminderInputSchema }),
+  z.strictObject({ action: z.literal("replace"), itemId, reminderId, reminder: agendaReminderInputSchema }),
+  z.strictObject({ action: z.literal("cancel"), itemId, reminderId }),
+]);
+
+// 模型和 HTTP 共用入参定义；工具只暴露专职角色所需的操作。
+const agendaTool = <S extends z.ZodType>(
+  name: string, description: string, schema: S, run: (value: z.output<S>) => unknown,
+) => {
+  const { $schema: _, ...parameters } = z.toJSONSchema(schema, { target: "draft-7", io: "input" });
+  return defineTool({
+    name, label: description, description, parameters: Type.Unsafe<z.input<S>>(parameters),
+    execute: async (_id, input, signal) => {
+      const parsed = schema.safeParse(input);
+      if (!parsed.success) {
+        return { content: [{ type: "text", text: z.prettifyError(parsed.error) }], details: undefined, isError: true };
+      }
+      signal?.throwIfAborted();
+      try {
+        const result = await run(parsed.data);
+        return { content: [{ type: "text", text: JSON.stringify(result) }], details: undefined };
+      } catch (error) {
+        if (!(error instanceof AgendaError)) throw error;
+        return { content: [{ type: "text", text: error.message }], details: undefined, isError: true };
+      }
+    },
+  });
+};
+
+const createTools = (agenda: AgendaService, record?: SubagentChatRunContext["recordAgendaReceipt"]) => {
+  const saved = (
+    item: AgendaItem | undefined,
+    kind: AgendaReceipt["kind"],
+    when?: string,
+    timeZone = agenda.timeZone,
+  ) => {
+    if (!item) throw new AgendaError("NOT_FOUND", "The agenda item or reminder no longer exists");
+    record?.({ id: randomUUID(), itemId: item.id, title: item.title, kind, ...(when ? { when, timeZone } : {}) });
+    return item;
+  };
+  return [
+    currentTimeTool,
+    agendaTool("agenda_search", "Find matching saved agenda items by title or notes, including older items. Omit q to browse. Default status is open.", agendaItemsQuerySchema, (query) => agenda.list(query)),
+    agendaTool("agenda_create", "Create one agenda item with independent optional schedule, due date and reminders. For a NEW dated reminder, include reminders in this call (example: reminders: [{kind: absolute, date: YYYY-MM-DD}]); a title alone creates an undated open item.", createInput, async ({ title, notes, reminders, ...times }) => {
+      const item = await agenda.create({ title, notes, reminders, ...timeFields(times) });
+      const firstReminder = item.reminders[0];
+      if (firstReminder) return saved(item, "reminder_created", firstReminder.fireAt);
+      if (item.schedule) return saved(item, "schedule_created", item.schedule.start, item.schedule.timeZone);
+      return saved(item, "item_created", item.due?.value, item.due?.timeZone);
+    }),
+    agendaTool("agenda_update", "Modify or complete one existing item by ID. Omitted fields stay as saved; null clears scheduleStart, due or notes.",
+      updateInput, async ({ itemId: id, title, notes, completed, ...times }) => {
+        const patch = { title, notes, completed, ...timeFields(times) };
+        const item = await agenda.update(id, patch);
+        return saved(item, patch.completed ? "item_completed" : "item_updated",
+          patch.schedule ? item?.schedule?.start : patch.due ? item?.due?.value : undefined,
+          patch.schedule ? item?.schedule?.timeZone : item?.due?.timeZone);
+      }),
+    agendaTool("agenda_reminder", "Add, replace or cancel a reminder on one existing item by ID. To edit or cancel, use its saved reminder ID.", z.strictObject({ change: reminderChange }), async ({ change: input }) => {
+      if (input.action === "add") {
+        const item = await agenda.addReminder(input.itemId, input.reminder);
+        return saved(item, "reminder_added", item?.reminders.at(-1)?.fireAt);
+      }
+      if (input.action === "replace") {
+        const item = await agenda.replaceReminder(input.itemId, input.reminderId, input.reminder);
+        return saved(item, "item_updated", item?.reminders.find((reminder) => reminder.id === input.reminderId)?.fireAt);
+      }
+      return saved(await agenda.cancelReminder(input.itemId, input.reminderId), "item_updated");
+    }),
+  ];
+};
+
+export const createAgendaSubagent = ({ agenda, config, layout, modelRuntime }: AgendaSubagentDeps): SubagentRegistration => ({
+  id: "agenda",
+  name: "日程助手",
+  description: "查询和管理日程、待办、截止时间及事项提醒。",
+  routingHint: "Always delegate personal to-dos, appointments, deadlines, one-off personal reminders and explicit item completions to `agenda` before replying. " +
+    "For example, ‘提醒我交电费’ is an undated to-do; delegate immediately without asking for a time. ‘周五提醒我交电费’ is a personal reminder; delegate immediately without asking for an hour. " +
+    "‘周五下午三点看牙’ is an appointment, ‘最晚周五交’ is a deadline, and ‘电费交了’ explicitly completes a to-do. " +
+    "Pass the user's wording and any known item ID. Ordinary life updates without an item action do not require a write.",
+  triggers: ["chat"],
+  executionPolicy: { stateless: true, parallelAllowed: false },
+  prompts: () => [builtinSection("chat", "日程任务提示词", "chat", promptPath)],
+  tools: createTools(agenda).map(({ name, description }) => ({ name, description, triggers: ["chat"] })),
+  skills: [],
+  mcp: [],
+  mcpBinding: false,
+  runChatTask: (task, ctx) => runStatelessChatSubagent({ config, layout, modelRuntime }, {
+    id: "agenda", task, ctx,
+    systemPrompt: loadPrompt(promptPath),
+    tools: createTools(agenda, ctx.recordAgendaReceipt),
+  }),
+});

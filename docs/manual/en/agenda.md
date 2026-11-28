@@ -1,0 +1,79 @@
+# Agenda, to-dos, and reminders
+
+This guide explains the 「日程」 (Agenda) capability: one set of **items** carries calendar schedules, to-dos, deadlines, and reminders at the same time. The client has a dedicated 「日程」 page, and chat can record items for you; both read and write the same server-side facts. This page is checked against current server and client source; it is not a test of a released APK.
+
+## Purpose and Scope {#purpose-and-scope}
+
+- **One item model**: Calendar schedules, to-dos, deadlines, and reminders are different fields of the same items, not four separate kinds of record.
+- **Independent fields**: The title is required; the schedule, the deadline, and the reminders are each optional, so an item with only a title is valid.
+- **The server owns the facts**: Items live in the server's main database, and the client page and the chat assistant read and write the same data. The server never pins an item on its own.
+- **A reminder is not an action**: A due reminder only records its own state as triggered and persists it. It does not perform anything for you and does not push a system notification to the phone.
+
+## Prerequisites {#prerequisites}
+
+- The phone is connected to the real server as described in [Quick Start](getting-started.md#connect-mobile-client) and uses an Android client version with the 「日程」 entry; older clients do not have it.
+- Reminders are only judged while the server runs. By default the server scans due reminders every 60 seconds and scans once immediately after a restart.
+- Chat records items through the 「日程助手」 (Agenda Assistant) subagent, which is enabled by default. You can turn it off under 「设置 → Subagent」 (Settings → Subagent).
+
+## Use Agenda in the Client {#use-in-client}
+
+1. Open 日程 (Agenda) in the bottom bar. The page shows a month calendar on top and the item list below; both read the same server-side facts.
+2. The calendar marks the day's schedule (event icon), deadline (flag icon), and pending reminders (alarm icon). Tap a day to filter the list to that day, and tap it again to clear the filter.
+3. Above the list you can switch between 未完成 (Unfinished) and 全部 (All). The toolbar search button matches the title and notes; submit the keyword with the keyboard's search key.
+4. Tap the 「新建事项」 (New item) icon in the top right to create an item: the title is required and notes are optional. 安排时间 (Schedule) and 截止时间 (Deadline) can take a date only, or a date plus a time. Items without any time show up in the list but not on the calendar.
+5. After saving, add reminders in the 提醒 (Reminders) section of the item: pick a date, then a time. Leaving the time empty makes the server use 09:00. Saved reminders can be moved or cancelled; triggered and cancelled reminders keep their result and can no longer be changed.
+6. Open an item to change its title, notes, schedule, and deadline, and to 标记完成 (Mark complete) or 重新打开 (Reopen). The pin icon at the end of a list row pins or unpins the item.
+7. The list is ordered by schedule time, falling back to the deadline, earliest first; items with neither come last.
+
+## Record Items in Chat {#use-in-chat}
+
+The main assistant routes explicit agenda requests to the Agenda Assistant. Each call runs in a clean in-memory session with no inherited chat history, and its tool set is fixed to five tools: item search, create, update, reminder management, and the current-time query.
+
+- 「提醒我交电费」 (Remind me to pay the electricity bill): creates an unfinished item. Without a date it asks no follow-up question and adds no reminder.
+- 「周五提醒我交电费」 (Remind me on Friday to pay the electricity bill): the assistant first confirms the server's current date and time zone, then stores an absolute reminder. When you give a date without a time, the server uses 09:00.
+- 「周五下午三点看牙」 (Dentist on Friday at 3 p.m.): stores the schedule start only; it does not guess an end time and does not add a reminder.
+- 「最晚周五交」 (Submit by Friday at the latest): stores the deadline date only.
+
+The schedule, deadline, reminders, and completion state are handled independently, and the assistant never infers one from another. To modify, complete, or add a reminder, the assistant first searches saved items with distinctive keywords to obtain a reliable item ID. The search is not limited to a date range, so unfinished items created long ago are still found. When several items match reasonably, the assistant asks you to choose; when nothing matches it says so instead of creating a substitute item and pretending the task is done.
+
+After a successful save, chat shows an item card describing the result (item created, scheduled, reminder created, reminder added, item updated, or item completed). The card only shows the snapshot the server returned; tapping 查看事项 (View item) or 修改时间 (Edit time) opens the same item's detail page by item ID, and everything after that reads and writes the facts stored on the server.
+
+## Time and Reminder Rules {#time-and-reminder-rules}
+
+- **Calendar dates carry no time of day**: Schedules and deadlines given to the day are stored as `YYYY-MM-DD` with no time-zone meaning. Times are stored as ISO 8601 and the server returns UTC timestamps.
+- **A time without an offset uses the server time zone**: The server time zone is the `timeZone` field of `GET /api/health`.
+- **Absolute reminders carry their own date**: Give a calendar date with an optional time (09:00 by default), or give a moment directly. An item can therefore carry a reminder even without a schedule or deadline.
+- **Relative reminders need an anchor**: `before_start` refers to the schedule, `before_due` refers to the deadline, with an offset of 0–43200 minutes. The request is rejected when the item lacks the matching anchor.
+- **Completing cancels reminders that have not fired**: Marking an item complete turns its pending reminders into cancelled ones. Reopening the item does not restore them; add them again.
+- **Moving an item recalculates relative reminders**: After the schedule or deadline changes, still-pending relative reminders are recalculated against the new anchor; a relative reminder whose anchor was cleared is cancelled.
+- **Replacing a reminder keeps its identity**: Replacing a reminder keeps its original reminder ID but returns its trigger state to pending. Cancelling a reminder only changes its state to cancelled and keeps it on the item; nothing is physically deleted.
+
+## Interfaces {#interfaces}
+
+Clients and other integrations use the same server interfaces. The exact fields are defined by the running instance's `/docs` and `/openapi.json`:
+
+| Endpoint | Purpose |
+| --- | --- |
+| `GET /api/agenda/items` | Query items. `status` defaults to `open` (unfinished) and accepts `completed` or `all`; `q` matches title and notes; `from`/`to` are calendar-date ranges, `from` inclusive and `to` exclusive |
+| `GET /api/agenda/items/:id` | Read one item with its reminders |
+| `POST /api/agenda/items` | Create an item, optionally with schedule, deadline, and reminders |
+| `PATCH /api/agenda/items/:id` | Update selected fields; `notes`/`schedule`/`due` set to `null` clears them |
+| `POST /api/agenda/items/:id/reminders` | Append a reminder to an item |
+| `PATCH /api/agenda/items/:id/reminders/:reminderId` | Replace a reminder |
+| `DELETE /api/agenda/items/:id/reminders/:reminderId` | Cancel a reminder |
+
+The `agenda_updated` event on the connection-level notification stream `GET /api/events` means that an item or reminder changed; read the item list again when you receive it.
+
+## Limits and Troubleshooting {#limits-and-troubleshooting}
+
+| Symptom | Check | Action |
+| --- | --- | --- |
+| A reminder fired and the phone showed nothing | Whether the server is running | Reminders are judged and persisted on the server only; no system notification is sent to the phone. Open the 「日程」 page to check the reminder state. |
+| The reminder time differs by a few hours | Whether the write carried a time-zone offset | A time without an offset uses the server time zone; compare it with `timeZone` from `GET /api/health`. |
+| "Friday" landed on the wrong date | Which date the assistant used | Relative dates use the server's local date and do not follow the phone's time zone. |
+| You only wanted a note and were asked follow-up questions | Whether the request carried a date | Without a date, only an unfinished item is created, with no follow-up and no reminder. |
+| An old item cannot be found | Whether the search was limited to a date range | The assistant's search is not limited to a date range; give more specific keywords if it still finds nothing. |
+| A reminder came back after completion | Whether the item was reopened | Completing cancels pending reminders, and reopening does not restore them; add them again. |
+| The card time differs from the detail page | Whether the item was changed elsewhere | The card is the snapshot taken at save time; the detail page reads the latest facts by item ID. |
+| A write produced no receipt | Whether the network dropped or timed out | Read the item again to verify the result; do not resend the same write. |
+| You want to delete an item for good | The client and the server | There is no way to delete an item today; mark it complete instead, and the server exposes no hard-delete endpoint. |

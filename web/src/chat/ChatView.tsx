@@ -105,6 +105,22 @@ const MessageBubble = ({
   onReaction: (reaction: "like" | "dislike" | null) => void;
   onSaved: (saved: boolean) => void;
 }) => {
+  const receipt = message.agendaReceipt;
+  if (receipt) {
+    const labels = {
+      item_created: "待办已记录", schedule_created: "日程已安排", reminder_created: "提醒已创建",
+      reminder_added: "提醒已添加", item_updated: "事项已更新", item_completed: "事项已完成",
+    } satisfies Record<typeof receipt.kind, string>;
+    const when = receipt.when && (receipt.when.length === 10 ? receipt.when :
+      new Date(receipt.when).toLocaleString("zh-CN", { dateStyle: "medium", timeStyle: "short", timeZone: receipt.timeZone }));
+    return (
+      <div className="self-start rounded-2xl border border-stone-200 bg-white px-4 py-3 text-sm">
+        <p className="font-medium">{labels[receipt.kind]}</p>
+        <p className="break-words">{receipt.title}</p>
+        {when && <p className="text-stone-500">{when}</p>}
+      </div>
+    );
+  }
   const mine = message.role === "user";
   const feedback = message.feedback;
   const liked = feedback?.reaction === "like";

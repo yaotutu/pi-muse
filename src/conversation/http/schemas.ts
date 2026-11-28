@@ -1,3 +1,4 @@
+import { AGENDA_RECEIPT_KINDS } from "../../shared/agenda-receipt.js";
 import { z } from "zod";
 import { isSessionId } from "../domain/session-id.js";
 import { messageFeedbackResponse, messageMetadataResponse } from "./messages-contract.js";
@@ -113,6 +114,10 @@ export const conversationAttachment = z.strictObject({
     dataBase64: z.string().describe("SDK 历史图片块的 Base64；仅作恢复预览，不在 custom entry 另存一份"),
   }).optional().describe("仅 kind=image 可有；按本条 SDK user message 的 image blocks 顺序关联，跳过文本附件"),
 });
+export const agendaReceiptSchema = z.strictObject({
+  id: z.string(), itemId: z.string(), title: z.string(),
+  kind: z.enum(AGENDA_RECEIPT_KINDS), when: z.string().optional(), timeZone: z.string().optional(),
+}).describe("已保存事项的操作回执；卡片按 id 去重，查看或修改按 itemId 读取事项。");
 export const chatMessage = z.strictObject({
   id: z.string(),
   role: z.enum(["user", "assistant", "tool"]),
@@ -129,12 +134,15 @@ export const chatMessage = z.strictObject({
       }),
     )
     .optional(),
+  agendaReceipt: agendaReceiptSchema.optional().describe("仅服务端生成的事项回执消息；不是助手正文。"),
   toolCallId: z.string().optional().describe("role=tool 时对应的调用 ID"),
   isError: z.boolean().optional().describe("仅 role=tool；true 表示工具执行失败，不可反馈"),
   attachments: z.array(conversationAttachment).optional().describe("仅 role=user；按提交顺序返回元数据，文本正文不回灌到普通气泡"),
   metadata: messageMetadataResponse.optional().describe("仅 role=user/assistant；PI 执行事实的业务投影，tool 不可评价所以不返回"),
   feedback: messageFeedbackResponse.optional().describe("仅 role=user/assistant；当前反馈投影"),
 }).superRefine((message, context) => {
+  if (message.role !== "assistant" && message.agendaReceipt)
+    context.addIssue({ code: "custom", message: "agendaReceipt is only valid on assistant messages" });
   if (message.role !== "user" && message.attachments)
     context.addIssue({ code: "custom", message: "attachments are only valid on user messages" });
   if (message.attachments?.some((attachment) => attachment.kind !== "image" && attachment.image))

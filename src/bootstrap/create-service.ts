@@ -168,6 +168,10 @@ export const createService = async (rawConfig: Config, options: { sharedSkillsDi
       },
     );
   }
+  const agenda = capabilities.agenda.createService(capabilities.agenda.sqlite.createRepository(mainDatabase), {
+    timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+    onChanged: workspaceEvents.agendaChanged,
+  });
   const goals = capabilities.goals.createService(capabilities.goals.sqlite.createRepository(mainDatabase));
   const actions = createActionService(createActionRepository(mainDatabase), { onChange: (action) => workspaceEvents.approvalChanged(action) });
   const monitors = capabilities.monitors.createService(createMonitorRepository(layout.monitorsFile));
@@ -289,7 +293,7 @@ export const createService = async (rawConfig: Config, options: { sharedSkillsDi
             listener({ id: approval.id, pending: approval.status === "pending" });
           }
         }),
-        openSession: async ({ runId, status, userText }) => {
+        openSession: async ({ runId, status, userText, recordAgendaReceipt }) => {
           await touchSession(sessionId);
           const execution = createPiExecution(
             await openPi({
@@ -297,6 +301,7 @@ export const createService = async (rawConfig: Config, options: { sharedSkillsDi
               sessionId,
               runId,
               userText,
+              recordAgendaReceipt,
               status,
               presentation,
               modelRuntime,
@@ -404,6 +409,7 @@ export const createService = async (rawConfig: Config, options: { sharedSkillsDi
         workspaceEvents.subagentChanged("sms", "settings");
       },
       browser,
+      agenda,
       mcp,
     }),
     mcp,
@@ -493,6 +499,7 @@ export const createService = async (rawConfig: Config, options: { sharedSkillsDi
     dream: dreamScheduler,
     habits: habitsScheduler,
     information: informationScheduler,
+    agenda: capabilities.agenda.background(agenda),
   } satisfies CapabilityBackgrounds);
   const companions = capabilities.companions.createService(createCompanionStore(layout));
   const workspaceFiles = createWorkspaceFileService(createWorkspaceFileStore(layout, workspaceCommits));
@@ -505,7 +512,7 @@ export const createService = async (rawConfig: Config, options: { sharedSkillsDi
   const traces = createModelTraceReader(layout.tracesDir);
   const androidUpdates = createAndroidReleaseMirror(layout.androidUpdatesDir);
   const services = {
-    browser, companions, dream, goals, habits, identity, information, jobs, memory, monitors, weather, web,
+    agenda, browser, companions, dream, goals, habits, identity, information, jobs, memory, monitors, weather, web,
   } satisfies CapabilityServices;
   const dependencies = { ...services, androidUpdates, traces, config, layout, auth, actions, monitorScheduler, conversationHub, scheduler, presentation, lifecycle, skills, workspaceEvents, workspaceFiles, workspaceCommits, dreamScheduler, habitsScheduler, informationScheduler, subagents, mcp, database, sessions, messageFeedbackRepository };
   const close = () => {

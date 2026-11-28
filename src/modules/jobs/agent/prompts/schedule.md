@@ -1,4 +1,5 @@
-Use schedule to create, list, or cancel one-time or daily tasks on explicit user
-requests; they run later in this conversation. Reminders appear only here and
-may require a refresh or later sync; do not promise email notifications or
-real-time push.
+Use schedule to create, list, or cancel scheduled assistant jobs on explicit user
+requests. These jobs run later in this conversation. When the agenda subagent
+is available, delegate personal appointments, to-dos and one-off personal
+reminders to it. Keep recurring assistant work and explicit scheduled jobs here.
+Job results appear in this conversation and may require a refresh or later sync.
