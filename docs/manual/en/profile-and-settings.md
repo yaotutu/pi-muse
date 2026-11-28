@@ -11,7 +11,7 @@ In portrait or narrow windows, the settings home is a list page: tap an entry to
 
 ## Settings home {#settings-home}
 
-The settings home currently offers these entries:
+Settings groups these entries under 「应用与连接」 (App and connection) and 「扩展与同步」 (Extensions and sync). If MCP servers or Subagent shows 「服务器连接已失效」 (Server connection expired), reconnect from 服务器连接 (Server connection) first.
 
 | Entry | Content |
 | --- | --- |

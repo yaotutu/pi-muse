@@ -19,7 +19,7 @@ This guide explains the 「日程」 (Agenda) capability: one set of **items** c
 
 1. Open 日程 (Agenda). In phone portrait, the item list sits below the calendar; in tablet landscape, the calendar sits to the left of the list. Both read the same server-side data.
 2. The calendar marks the day's schedule (event icon), deadline (flag icon), and pending reminders (alarm icon). Tap a day to filter the list to that day, and tap it again to clear the filter.
-3. Above the list you can switch between 未完成 (Unfinished) and 全部 (All). The toolbar search button matches the title and notes; submit the keyword with the keyboard's search key.
+3. Above the list you can switch between 未完成 (Unfinished) and 全部 (All). Tap the toolbar search button, enter a keyword from the title or notes, then tap the search icon in the field or press the keyboard’s search key. On phones, the calendar hides while the keyboard is open to make room for results.
 4. Tap the 「新建事项」 (New item) icon in the top right to create an item: the title is required and notes are optional. 安排时间 (Schedule) and 截止时间 (Deadline) can take a date only, or a date plus a time. Items without any time show up in the list but not on the calendar.
 5. After saving the item, choose a date and time in its 提醒 (Reminders) section and confirm to add a reminder. You can reschedule or cancel pending reminders set for a fixed time. Relative reminders follow the schedule or deadline and can be cancelled. Triggered and cancelled reminders keep their recorded status.
 6. Open an item to change its title, notes, schedule, and deadline, and to 标记完成 (Mark complete) or 重新打开 (Reopen). The pin icon at the end of a list row pins or unpins the item.

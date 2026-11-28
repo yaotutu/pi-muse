@@ -106,7 +106,7 @@ The client stores only the server address and the Token issued by the server; th
 1. Tap 聊天 (Chat) in the bottom bar to enter the main chat. Open the top-left menu for the session drawer to create or switch conversations; the current session name is shown centered at the top.
 2. Enter text and optionally tap 「添加附件」 (Add attachment) on the left of the composer to pick images or text files to send with that message.
 3. Replies stream into the conversation. The model's ordinary `write` / `edit` calls on workspace files land directly on disk and are no longer gated by per-operation approval; only controlled operations (for example `skills.save`) suspend the run and wait for a full preview plus human approval.
-4. While a reply is being generated, the composer shows 「停止回复」 (Stop reply). Entering the next message or adding an attachment changes it to 「停止并发送」 (Stop and send); the client sends the next message only after confirming the stop and syncing history.
+4. While a reply is being generated, tap 「停止回复」 (Stop reply) in the composer. If the run started on this device, entering the next message or adding an attachment offers 「停止并发送」 (Stop and send); the client sends it only after confirming the stop and syncing history.
 5. If the server did not save the message, the conversation shows 「服务器未保存这条消息，草稿已恢复」 and returns the text and attachments to the composer draft; if the draft slot is already taken, 「切换未发送草稿」 (Switch unsent drafts) recovers it. Do not resend blindly.
 
 Tap 「会话详情」 (Session details) in the top right of the chat to open the execution records, approvals, and schedules panel for the current session; see [Conversations](conversations-and-agents.md). For attachment and security boundaries, see [Files and approvals](files-and-approvals.md).
