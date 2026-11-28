@@ -120,6 +120,8 @@ Every section and field may be omitted as needed; omitted values use built-in de
 | `tools.browser.timeoutMs` | `30000` | Timeout for tab navigation and element operations. |
 | `tools.presentation.default` | `hidden` | Tool presentation policy for the client's live stream and history projection: `hidden` hides tool calls, while `summary` sends only a controlled summary. |
 | `tools.presentation.overrides` | `{}` | Overrides the default policy by tool name. Names follow the explicit registry in `src/adapters/pi/tools/index.ts`: `currentTime`, `database`, `instructions`, `memory`, `memory_search`, `schedule`, `subagent`, `goal`, `monitor`, `read`, `grep`, `find`, `ls`, `write`, `edit`, `skills`, `search_web`, `web_fetch`, `get_weather`, and `browser`. |
+| `traces.enabled` | `true` | Enables local model-call traces in `runtime/traces/`. Treat trace files as sensitive. |
+| `traces.maxTotalBytes` | `1073741824` | Total trace retention limit in bytes (1 GiB by default, minimum 16 MiB). |
 
 By default, the `.pi-muse/` directory containing `.pi-muse/config.json` is also the instance data directory. The current default instance directory is unified as `.pi-muse/`; legacy directories are neither read nor migrated automatically. In other words, sessions, memory, jobs, the workspace, and the configuration file stay in the same instance directory.
 
@@ -147,9 +149,9 @@ DATA_DIR/
   runtime/                        auth/, pi/, browser/, traces/, android-updates/
 ```
 
-Workspace Files shows assistant documents, domain instructions, and ordinary files; see [Instructions and prompts](instructions.md). Pull down to refresh the directory, or open the top-right menu to create a text file or jump to another directory. Settings and the workspace editor read and write the same raw Markdown files; the four managed instruction and profile documents also support top-of-file YAML Frontmatter `include:` references expanded dynamically before model calls. Main and topic chats share assistant documents. SMS reads its own domain instructions. A delegated subagent holds context for its current run. The layout starts fresh and does not import old instance data.
+Workspace Files shows assistant documents, domain instructions, and ordinary files; see [Instructions and prompts](instructions.md). The client's workspace files page is opened from the top-left menu of the chat; it browses directories, previews content, and can refresh the list. Creating a text file, editing, and deleting go through the server interfaces (`POST`/`PUT /api/workspace/files/text`, `DELETE /api/workspace/files`). Settings and the workspace editor read and write the same raw Markdown files; the four managed instruction and profile documents also support top-of-file YAML Frontmatter `include:` references expanded dynamically before model calls. Main and topic chats share assistant documents. SMS reads its own domain instructions. A delegated subagent holds context for its current run. The layout starts fresh and does not import old instance data.
 
-## Android update mirror
+## Android update mirror {#android-update-mirror}
 
 After a successful GitHub release, an empty `POST /updates/android/refresh` requests a sync from the fixed official repository. The request requires neither login nor a secret. The server keeps recent packages under `runtime/android-updates/` and publishes a new manifest after verifying the size and SHA-256 of every APK. A failed sync leaves the previous release available.
 
@@ -165,13 +167,11 @@ Supported Android clients check `/updates/android/latest` on their saved server 
 
 The server discovers standard `SKILL.md` skills from three sources: the instance-owned `DATA_DIR/assets/skills/`, built-in skills shipped with the server, and the server process user's shared `~/.agents/skills/` directory. The home directory belongs to the user running the server; container deployments must mount the intended shared directory where that user can read it.
 
-Names resolve in the order instance-owned > built-in > shared. The catalog identifies the source and current selection; disabling the winning source never activates a lower-priority namesake. Defaults differ by source: built-in skills follow the `assets/skills-defaults.json` manifest shipped with the server (all nine currently default on and may be adjusted per release), while shared and instance-created skills always default to off until the user manually saves a selection. Newly discovered or created non-built-in skills never enable themselves, and disabled skills are not assembled into a model turn. Manually saved selections always override defaults; selections bind to source identities, so a new source does not inherit another source's switch.
+Names resolve in the order instance-owned > built-in > shared. The catalog identifies the source and current selection; disabling the winning source never activates a lower-priority namesake. Defaults differ by source: built-in skills follow the `assets/skills-defaults.json` manifest shipped with the server, while shared and instance-created skills always default to off until the user manually saves a selection. Newly discovered or created non-built-in skills never enable themselves, and disabled skills are not assembled into a model turn. Manually saved selections always override defaults; selections bind to source identities, so a new source does not inherit another source's switch.
 
-The shared directory is read-only. Pi Muse does not copy or modify its skills or generate private configuration there. Standard skills need no extra `config.json`; historical skill configuration files are left untouched and no longer control default activation. Old name-only choices are ignored. Use Assistant skills to select them again. The server exposes a unified catalog, full instruction details, and selection-saving endpoints; consult the current `/docs` for fields and errors. This does not imply that older clients already display source groups.
+The shared directory is read-only. Pi Muse does not copy or modify its skills or generate private configuration there. Standard skills need no extra `config.json`; historical skill configuration files are left untouched and no longer control default activation. Old name-only choices are ignored and must be selected again from the current catalog. The server exposes a unified catalog, full instruction details, and selection-saving endpoints (`GET`/`PUT /api/assistant/skills`); consult the current `/docs` for fields and errors.
 
-In Settings → 助手技能 (Assistant skills), use the switches to choose which skills chat sessions can use, then save your changes. Tap a skill name to view its source and instructions. Shared skills come from the server’s shared directory, are read-only, and are off by default.
-
-After editing switches, tap 保存技能 (Save skills); changes take effect next turn and bind to source identities. When a refreshed catalog selects a different namesake source, the old draft and instructions are not applied to it; select again from the current catalog. Older APKs without these client changes can still use their existing list and switch controls but may not show sources or instructions.
+The client currently has no skill-switch page: the catalog, sources, and activation state are read and written through the endpoints above, while the client's Settings screen covers MCP servers and subagents. After saving the switches, changes take effect on the next turn and bind to source identities. When a refreshed catalog selects a different namesake source, the old draft and instructions are not applied to it; select again from the current catalog.
 
 Shared skill-folder entry links are supported by resolving the actual skill root. Internal links, out-of-bound files, and oversized instructions are diagnosed rather than loaded. Shared scripts and `extension.ts` are never executed. Enabling a skill does not enable bash, install dependencies, or expand tool permissions. Ordinary `read` receives only the exact enabled skill instructions and supported text resources, not access to the entire home directory.
 
@@ -179,10 +179,10 @@ These `SKILL.md` skills and shared switches apply only to chat sessions; backgro
 
 ## File Write Approvals {#file-write-approvals}
 
-- `write` / `edit` operate only in DATA_DIR/workspace/. Every change needs a complete preview, human approval and file-version binding. Denial, expiry, cancellation or version changes prevent commit. Traversal/symlinks are refused; no bash tool is provided.
-- Every operation requires separate manual approval. The approval payload retains the complete before/after text and file version; the text to replace for `edit` must match exactly one location.
-- Path safety and file version are checked again before commit. If the file changes while waiting, the old approval cannot authorize an overwrite; the operation and approval must be initiated again.
-- Rejection, approval expiration, or cancellation of the run prevents that modification from being committed. A service restart cancels pending approvals left by the previous process. Approval validity is fixed by the `expiresAt` recorded when it is created, and expiry and cancellation state are checked again before commit.
+- `write` / `edit` operate only in DATA_DIR/workspace/ and land directly on disk, without per-operation human approval. Traversal/symlinks are refused; no bash tool is provided.
+- Commits still keep concurrent version protection: writes to the same path are serialized through a shared commit queue, the target is re-checked against the physical path and version resolved at registration time, existing files are not truncated, and a new file uses exclusive semantics so it cannot overwrite a file that just appeared.
+- The text to replace for `edit` must match exactly one location; text is limited to 100KB, and managed documents have their own length limit.
+- Controlled writes (for example `skills.save`) keep the complete before/after text and file-version binding: rejection, expiry, cancellation, or version changes prevent commit. A service restart cancels pending approvals left by the previous process. Approval validity is fixed by the `expiresAt` recorded when it is created, 24 hours by default (see `tools.writable.actionTimeoutMs`), and expiry and cancellation state are checked again before commit.
 - The `skills` tool takes `action=list|read|save`, `name`, optional `file` (default `SKILL.md`), and the complete `content` required by save. A name may contain only lowercase letters, digits, or single hyphens and is limited to 64 characters. Allowed files are `SKILL.md` and supported UTF-8 text under `references/` or `assets/` with `.md`, `.txt`, `.json`, `.csv`, `.yaml`, or `.yml` extensions; each file is limited to 100KB.
 - Use `skills.save` only for an explicit user request. It writes only `DATA_DIR/assets/skills/<name>`; saving a built-in or shared name creates an instance-owned override without changing the original source, and the new source still requires manual activation. A resource can be saved only after a valid instance `SKILL.md` exists. Its approval preview uses `scope=skill`, and path `<name>/<file>`, with the same version binding and pre-commit path, cancellation, expiry, and file-change checks.
 - New skills default to off; no skill `config.json` is created or modified. After the user manually enables a skill, its definition, references, and assets take effect on the next model turn—the current turn does not gain new instructions or extension capabilities. Rejection, expiry, Stop, or a file change while waiting writes nothing, and an unknown result is never resent automatically.
@@ -191,7 +191,7 @@ These `SKILL.md` skills and shared switches apply only to chat sessions; backgro
 
 To create and use a skill:
 
-1. Manually enable `skill-creator` in assistant settings and ensure that the server permits approval-protected file writes; without that skill, the model has no skill-maintenance tool. Selection and instruction-detail endpoints are documented in the server's `/docs`; client controls depend on the installed version.
+1. Manually enable `skill-creator` through `GET`/`PUT /api/assistant/skills` and ensure that the server permits approval-protected file writes; without that skill, the model has no skill-maintenance tool. Selection and instruction-detail endpoints are documented in the server's `/docs`.
 2. Explicitly tell the assistant which skill to create or revise, for example, "Create a Linux news filtering skill that prioritizes kernel and distribution updates."
 3. Inspect the complete approval preview for each skill-file change. Approve only after checking the target and before/after content, then verify the actual write receipt; approval alone does not mean the save succeeded.
 4. Manually enable the new instance-owned skill and use it on the next turn. Editing an already enabled skill of the same source also takes effect next turn; creating an override or approving a save does not enable a new source.
@@ -272,8 +272,8 @@ Pi Muse supports the standard Model Context Protocol (MCP) over both local subpr
 
 `pnpm dev:mock` does not read `.pi-muse/config.json` and does not call a real model. It explicitly constructs an isolated configuration in `scripts/dev-mock.ts`:
 
-- Listens on `127.0.0.1:17891`
+- Defaults to `127.0.0.1:17891`
 - Uses a fake provider
-- Uses `.pi-muse/mock` as its data directory
+- Defaults to `.pi-muse/mock` for its data directory
 
-The mock port and directory do not offer environment-variable overrides. If they must be changed, modify the explicit configuration object in the script directly.
+Set the port and data directory with the `--port` and `--data-dir` command-line options, for example `pnpm dev:mock --port 17892 --data-dir .pi-muse/mock2`.

@@ -16,14 +16,14 @@ Pi Muse 使用统一的三层结构组装模型上下文：服务端内置系统
 
 | 文档路径（相对 `workspace/`） | 作用范围 | 主要编辑入口 | 生效时机与上限 |
 | --- | --- | --- | --- |
-| `assistant/AGENTS.md` | 所有聊天会话共享的助手指令 | 设置 → 助手指令；工作区文件；聊天中的 `instructions` 工具（需审批） | 下一轮聊天起生效；单文件保存上限 20,000 字符；空串清空 |
-| `assistant/SOUL.md` | 助手性格、表达风格与人设定位 | 设置 → 身份与人设；工作区文件；模型 `write` / `edit`（需审批） | 下一轮聊天起全局生效；单文件保存上限 20,000 字符；空串清空 |
-| `assistant/USER.md` | 你的个人背景、称呼与长期偏好 | 设置 → 身份与人设；工作区文件；模型 `write` / `edit`（需审批） | 下一轮聊天起全局生效；单文件保存上限 20,000 字符；空串清空 |
-| `subagents/sms/AGENTS.md` | 短信/信息后台过滤与通知判断规则 | 设置 → 短信偏好；工作区文件；聊天中的 `subagent`（需审批） | 下一次短信分析批次起生效；单文件保存上限 20,000 字符 |
+| `assistant/AGENTS.md` | 所有聊天会话共享的助手指令 | `GET`/`PUT /api/assistant/instructions`；聊天中的 `instructions` 工具；模型 `write` / `edit`（直接落盘） | 下一轮聊天起生效；单文件保存上限 20,000 字符；空串清空 |
+| `assistant/SOUL.md` | 助手性格、表达风格与人设定位 | `GET`/`PUT /api/profile`；模型 `write` / `edit`（直接落盘） | 下一轮聊天起全局生效；单文件保存上限 20,000 字符；空串清空 |
+| `assistant/USER.md` | 你的个人背景、称呼与长期偏好 | `GET`/`PUT /api/profile`；模型 `write` / `edit`（直接落盘） | 下一轮聊天起全局生效；单文件保存上限 20,000 字符；空串清空 |
+| `subagents/sms/AGENTS.md` | 短信/信息后台过滤与通知判断规则 | 客户端「设置 → Subagent」编辑短信领域指令；`GET`/`PUT /api/information/preferences`；聊天中的 `subagent` | 下一次短信分析批次起生效；单文件保存上限 20,000 字符 |
 
 这四份文件均采用**最后一次成功保存生效**。短信后台不会读取聊天技能、`assistant/AGENTS.md` 或全局 `memory.md`；主对话也通过统一的 `subagent` 工具按需协同读写对应子代理指令。
 
-全新实例首次初始化工作区时，还会额外生成一份一次性的 `workspace/assistant/BOOTSTRAP.md` 破冰引导（仅在 `SOUL.md` 与 `USER.md` 均为空时注入主聊天，引导你用 1～2 轮对话自然设定助手风格与个人称呼）。一旦你在聊天中审批写入或通过设置页保存了 `SOUL.md` / `USER.md`（或手动删除 `BOOTSTRAP.md`），该引导自动退场，之后重启也不会再次生成。
+全新实例首次初始化工作区时，还会额外生成一份一次性的 `workspace/assistant/BOOTSTRAP.md` 破冰引导（仅在 `SOUL.md` 与 `USER.md` 均为空时注入主聊天，引导你用 1～2 轮对话自然设定助手风格与个人称呼）。一旦你在聊天中让助手写入 `SOUL.md` / `USER.md`，或通过服务端接口保存了它们（也可手动删除 `BOOTSTRAP.md`），该引导自动退场，之后重启也不会再次生成。
 
 ## 用顶部 Frontmatter 拆分引用 {#frontmatter-include}
 
@@ -65,7 +65,7 @@ include: [./bank.md, ./快递规则.md]
 
 ### 存盘与展开行为 {#include-storage-behavior}
 
-- **读写始终保持原文并附带诊断**：HTTP 接口（`/api/assistant/instructions`、`/api/profile`、`/api/information/preferences`）、工作区文件编辑器以及助手读取工具均返回并保存含顶部 `include:` 的原始 Markdown，绝不会把展开内容拍平写回主文件。其中 `/api/assistant/instructions` 与 `/api/information/preferences` 会额外返回 `includes` 诊断数组，逐项说明每个引用的状态（`loaded`、`missing`、`invalid`、`cycle`、`depth_exceeded`、`truncated`、`empty`）及工作区相对路径。
+- **存盘原文与引用诊断**：HTTP 接口（`/api/assistant/instructions`、`/api/profile`、`/api/information/preferences`）、工作区手动写入接口以及助手读取工具均返回并保存含顶部 `include:` 的原始 Markdown，绝不会把展开内容拍平写回主文件。助手指令接口 `/api/assistant/instructions`、短信偏好接口 `/api/information/preferences` 及短信助手详情 `/api/subagents/sms` 会返回 `includes` 诊断数组，逐项说明每个引用的状态（`loaded`、`missing`、`invalid`、`cycle`、`depth_exceeded`、`truncated`、`empty`）及工作区相对路径。
 - **注入模型前实时展开**：每次聊天轮、短信判定及 Dream 查重都会重新读取并展开所有引用文件；修改任意被引入的子文件后，从下一轮模型调用起立即生效，不需要重新保存主文件。
 - **缺失或非法引用静默跳过**：被引用的文件尚未创建、已删除、越界或不是纯文本时，服务端仅记入 `includes` 诊断状态并在组装提示词时跳过该条目、保留其余有效规则，不会阻止保存或中断执行。
 - **与 Dream 协作**：Dream 整理记忆时会读取展开后的完整文档用于查重对比；你在确认待决建议并应用到 `USER.md`、`SOUL.md` 或 `AGENTS.md` 时，写回过程基于原始文本在末尾去重追加，不会破坏文件顶部的 `include:` 块。
@@ -85,11 +85,12 @@ include: [./bank.md, ./快递规则.md]
 
 ## 编辑方式与安全边界 {#editing-and-boundaries}
 
-1. **设置页编辑**：在移动端「设置」中对应入口直接修改保存；修改拆分出来的子文件可在[附件、文件与审批](files-and-approvals.md#manage-workspace-files)中的「工作区文件」完成（先查看修改前后完整预览再确认）。
-2. **聊天协作编辑**：在主聊天中要求助手更新助手指令或短信规则，助手通过 `instructions` 或 `subagent` 工具提出修改建议。
+1. **服务端接口编辑**：通过 `/api/assistant/instructions`、`/api/profile`、`/api/information/preferences` 读取后整体替换保存；修改拆分出来的子文件走工作区手动写入接口（先展示完整前后内容再确认），详见[附件、文件与审批](files-and-approvals.md#manage-workspace-files)。
+2. **客户端编辑**：专职 Subagent 的领域指令可在「设置 → Subagent」中直接编辑并保存；客户端没有助手指令、人设和短信偏好的独立编辑页。
+3. **聊天协作编辑**：在主聊天中要求助手更新助手指令或短信规则，助手通过 `instructions` 或 `subagent` 工具提出修改建议。
 
 ::: warning 安全与隐私边界
-- 所有指令、人设、技能开关及 `include:` 展开内容均不能为模型增加工具、放宽 `workspace/` 路径边界或跳过 `write` / `edit` 人工审批（详见[附件、文件与审批](files-and-approvals.md)）。
+- 所有指令、人设、技能开关及 `include:` 展开内容均不能为模型增加工具、放宽 `workspace/` 路径边界或跳过受控写入的人工审批（详见[附件、文件与审批](files-and-approvals.md)）。
 - 生效后的指令与人设文本会发送给服务端配置的外部模型服务，请勿在其中存放密码、模型 API Key、AccessKey 或敏感凭据。
 :::
 
@@ -99,6 +100,6 @@ include: [./bank.md, ./快递规则.md]
 | --- | --- | --- |
 | 修改子文件后主文件接口未显示变化 | 正常行为 | 读取与编辑接口保持原文；发一条新对话或触发下一轮筛选验证模型行为是否已生效 |
 | 顶部的 `include:` 被原样发给模型未展开 | 是否位于文件最顶部、是否使用合法 YAML、键名是否为 `include` | 确认 `---` 前没有任何空行或正文文本，键名拼写为 `include` 且语法完整 |
-| 引用的某个文件没有进入模型上下文 | 文件是否存在、是否在 `workspace/` 内、是否含符号链接、嵌套是否超过 5 层、文件是否为纯 UTF-8 文本 | 在「工作区文件」确认路径相对当前目录正确且为非空纯文本普通文件 |
+| 引用的某个文件没有进入模型上下文 | 文件是否存在、是否在 `workspace/` 内、是否含符号链接、嵌套是否超过 5 层、文件是否为纯 UTF-8 文本 | 在「工作区文件」页确认路径相对当前目录正确且为非空纯文本普通文件 |
 | 出现截断注释 `resolved character limit reached` | 展开总字数是否超过 `60,000` 字符 | 精简冗余说明或拆分无须长期注入的资料到按需查阅的文件中 |
-| 新建或修改引用路径写不进去 | 工作区手动新建文件界面路径校验规则 | 手动新建子文件时，若客户端界面要求 ASCII 路径名请用英文文件名；已存在的 UTF-8 文件名可直接被 `include:` 引用 |
+| 新建或修改引用路径写不进去 | 工作区手动写入接口的路径校验规则 | 手动新建子文件时按接口要求使用 ASCII 路径名（每段仅限字母、数字、`.`、`-`、`_`）；已存在的 UTF-8 文件名可直接被 `include:` 引用 |

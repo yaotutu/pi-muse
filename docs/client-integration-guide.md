@@ -1,6 +1,6 @@
 # Pi Muse 客户端接入与协作指南
 
-> **协作定位（2026-11-22 起生效）**：Pi Muse 是**一核多端（Server-First + 多形态接入端）**架构。本工作区服务端侧虽然可以看到工作区内全部代码并保持全局视角，但**只负责服务端 `pi-muse-server/`（含自有 `web/` 联调台），其他部分一概不管**——不修改、不清理也不介入任何接入端或非服务端文件；若对其他项目有建议或发现旧/无用文件，只需通过工作区根目录异步收件箱 `client-requests.md` 留一条 `NOTE-*` 留言即可。外部接入端（手机 App、Web、ESP32/单片机、智能音箱、Webhook、自动化脚本等）通过本文、接入须知记录与运行实例自动生成的 `/docs` 自主接入，**无需 100% 照搬本文建议，按自身端形态各取所需即可**。
+Pi Muse 服务端面向 Flutter Android、Web、嵌入式设备、智能音箱和 Webhook 等形态。各端按本指南、[接入须知](client-notes.md)和目标实例的自动契约选择需要的能力。跨仓库任务和接入诉求按[开发协作指南](agent-workflow-guide.md)协调。
 
 ## 给接入端 Agent 的三步阅读入口
 
@@ -19,8 +19,8 @@
 | 端形态标签 | 典型形态 | 推荐最小接入集合 | 关键取舍与边界 |
 | --- | --- | --- | --- |
 | **`webhook`** | 无头服务、传感器上报、Webhook 转发、自动化脚本 | `GET /api/health` + `POST /api/session` + 目标写入/查询 REST（如 `POST /api/information/items`） | **不需要**连接 `GET /api/events` 或聊天 SSE；聚焦 Token 安全存储、幂等键设计与“写入超时先查不重发”。 |
-| **`embedded-voice`** | ESP32 等单片机、智能音箱、穿戴设备、CLI / IM 机器人 | `GET /api/health` + `POST /api/session` + `GET /api/conversation`（取 `revision`）+ `POST /api/conversation/run` + `POST /api/conversation/stop` | ASR/TTS 或设备事件转文字留在接入端侧；流式只提取 `TEXT_MESSAGE_CONTENT` 与终态即可，**不强求**接 `/api/events` 或本地缓存全量历史。若无屏端对话意外触发了模型文件写入，服务端仍挂起等人工审批（默认 24 小时过期不落盘），端侧不可绕过，应提示用户转往富交互端确认或告知未落盘。 |
-| **`rich-ui`** | 原生手机 App（RN / Flutter）、Web 工作台、桌面客户端 | 完整双流（连接级 1 条 `GET /api/events` + 会话级 `POST /api/conversation/run`）+ 会话管理 + 模型审批 + 按需扩展领域 | 建议实现多会话保活、完整前后文文件审批预览、手动工作区文件确认、后台领域引用及各类业务管理页。 |
+| **`embedded-voice`** | ESP32 等单片机、智能音箱、穿戴设备、CLI / IM 机器人 | `GET /api/health` + `POST /api/session` + `GET /api/conversation`（取 `revision`）+ `POST /api/conversation/run` + `POST /api/conversation/stop` | ASR/TTS 或设备事件转文字留在接入端侧；流式只提取 `TEXT_MESSAGE_CONTENT` 与终态即可，**不强求**接 `/api/events` 或本地缓存全量历史。遇到需人工批准的受控操作时，提示用户到富交互端核对并决定。 |
+| **`rich-ui`** | Flutter Android 客户端、Web 工作台、桌面客户端 | 一条连接级 `/api/events` 通知流、按运行订阅聊天 SSE、会话管理与审批 | 建议实现多会话保活、完整审批预览与手动工作区文件确认。 |
 
 ---
 
@@ -28,9 +28,9 @@
 
 | 层级 | 含义 | 适用范围与具体内容 |
 | --- | --- | --- |
-| **Must（硬边界 / 协议不变量）** | 违反会导致鉴权失败、数据错乱、状态覆盖或破坏安全隔离 | 1. **凭据安全（全端）**：只持久化服务地址与 Bearer Session Token；**严禁**持久化明文 `accessKey`，**严禁**将 Bearer Token 放入任何 URL query（图片、SSE、WS 均不可）。<br>2. **契约唯一权威（全端）**：精确路径、请求/响应字段、校验边界与错误码以运行实例 `GET /docs`、`GET /openapi.json` 及 `src/http/contracts/` 为准，不猜测、不另建手写规范。<br>3. **写入未明不重发（全端）**：除明确声明幂等的操作外，写入超时/断网必须先回读服务端权威状态，禁止静默自动重发。<br>4. **聊天提交不变量（对话端）**：`POST /api/conversation/run` 不回传全量历史，必须提交 `expectedRevision` 并正确处理 `409` 版本/删除冲突。<br>5. **身份与版本合并（涉及对应实体时）**：严格区分 `sessionId`、`piSessionId` 与 `instanceId`；运行状态仅在同 `instanceId` 内按 `(sessionId, runId, revision)` 合并，审批按 `(id, revision)` 跨实例合并。<br>6. **文件审批与手动确认（富交互 / 文件端）**：模型文件审批必须向用户完整展示不可变 `before`/`after` 原文并由人决定；区分 `status: "approved"`（人的授权）与 `execution.status`（真实落盘结果）。手动文件写/建仅在向用户完整展示并确认后才传 `confirmed: true`，不得以此绕过模型审批。<br>7. **不可信内容隔离（全端）**：外部网页、RSS、短信、文本附件以及工作区 `kind: "text"` 中的 SVG/HTML 一律按不可信纯文本处理，禁止直接当 HTML/脚本执行。 |
-| **Should（推荐工作模式）** | 服务端围绕这些模式设计；采用后体验与状态一致性最佳 | 1. **连接级单通知流（`rich-ui`）**：每个服务器连接只维持一条 `GET /api/events` SSE 长连接，由连接级分发至各模块。<br>2. **按 `ready` 整集重建（`rich-ui`）**：每次收到 `ready` 首帧，整体替换本地进行中运行、待审批与在线状态集合，不做断线前后并集。<br>3. **聊天流与界面解耦（`rich-ui` / 多会话端）**：切换会话或界面时保持在途聊天流挂载、独立保留每会话草稿；若轻量端不保活后台流，切出前提醒用户或显式调用 Stop。<br>4. **失效信号防竞态（订阅 `/api/events` 时）**：收到 `conversation_updated` 后标脏并重读 `GET /api/conversation`；正在流式输出时可延后至流结束后再刷，刷新请求进行中又收新事件须补刷。<br>5. **领域通知结构化引用（`rich-ui`）**：对后台领域（如 `sms`）通知卡片，采用 `【领域引用:<domainId>】...【引用结束】` 格式追加到草稿由用户发送。<br>6. **渐进接入（全端）**：先跑通对应端形态的最小闭环，再按需逐步扩展。 |
-| **May（接入端完全自主空间）** | 完全由各端自行决策，服务端不做任何约束 | 1. 硬件形态、操作系统、语言、固件或跨端框架（RN、Flutter、Web、C/Rust/Python、脚本等）。<br>2. 信息架构、交互方式（触屏 UI、语音播报、命令行、纯后台无界面）。<br>3. 视觉主题、配色、动效、音频反馈与助手形象是否展示/如何展示。<br>4. 端侧状态管理方案、内存缓冲策略与本地草稿存储方式。<br>5. 纯端侧展示偏好（置顶分组、折叠、字号、播报语速等）。<br>6. 是否接入次级领域（目标、Dream、浏览器控制、形象包等）以及接入顺序。 |
+| **Must（硬边界 / 协议不变量）** | 违反会导致鉴权失败、数据错乱、状态覆盖或破坏安全隔离 | 1. **凭据安全（全端）**：只持久化服务地址与 Bearer Session Token；**严禁**持久化明文 `accessKey`，**严禁**将 Bearer Token 放入任何 URL query（图片、SSE、WS 均不可）。<br>2. **契约唯一权威（全端）**：精确路径、请求/响应字段、校验边界与错误码以运行实例 `GET /docs`、`GET /openapi.json` 及 `src/http/contracts/` 为准，不猜测、不另建手写规范。<br>3. **写入未明不重发（全端）**：除明确声明幂等的操作外，写入超时/断网必须先回读服务端权威状态，禁止静默自动重发。<br>4. **聊天提交不变量（对话端）**：`POST /api/conversation/run` 不回传全量历史，必须提交 `expectedRevision` 并正确处理 `409` 版本/删除冲突。<br>5. **身份与版本合并（涉及对应实体时）**：严格区分 `sessionId`、`piSessionId` 与 `instanceId`；运行状态仅在同 `instanceId` 内按 `(sessionId, runId, revision)` 合并，审批按 `(id, revision)` 跨实例合并。<br>6. **文件审批与手动确认（富交互 / 文件端）**：受控操作须由用户决定，文件差异预览须完整展示登记时的 `before`/`after` 原文；区分 `status: "approved"`（人的授权）与 `execution.status`（真实落盘结果）。手动文件写/建仅在向用户完整展示并确认后才传 `confirmed: true`，此确认仅适用于手动写入。<br>7. **不可信内容隔离（全端）**：外部网页、RSS、短信、文本附件以及工作区 `kind: "text"` 中的 SVG/HTML 一律按不可信纯文本处理，禁止直接当 HTML/脚本执行。 |
+| **Should（推荐工作模式）** | 服务端围绕这些模式设计；采用后体验与状态一致性最佳 | 1. **连接级单通知流（`rich-ui`）**：每个服务器连接只维持一条 `GET /api/events` SSE 长连接，由连接级分发至各模块。<br>2. **按 `ready` 整集重建（`rich-ui`）**：每次收到 `ready` 首帧，整体替换本地进行中运行、待审批与在线状态集合，不做断线前后并集。<br>3. **聊天流与界面解耦（`rich-ui` / 多会话端）**：切换会话或界面时保持在途聊天流挂载、独立保留每会话草稿；若轻量端不保活后台流，切出前提醒用户或显式调用 Stop。<br>4. **失效信号防竞态（订阅 `/api/events` 时）**：收到 `conversation_updated` 后标脏并重读 `GET /api/conversation`；正在流式输出时可延后至流结束后再刷，刷新请求进行中又收新事件须补刷。<br>5. **渐进接入（全端）**：先跑通对应端形态的最小闭环，再按需逐步扩展。 |
+| **May（接入端完全自主空间）** | 完全由各端自行决策，服务端不做任何约束 | 1. 硬件形态、操作系统、语言、固件或跨端框架（Flutter、Web、C/Rust/Python、脚本等）。<br>2. 信息架构、交互方式（触屏 UI、语音播报、命令行、纯后台无界面）。<br>3. 视觉主题、配色、动效、音频反馈与助手形象是否展示/如何展示。<br>4. 端侧状态管理方案、内存缓冲策略与本地草稿存储方式。<br>5. 纯端侧展示偏好（置顶分组、折叠、字号、播报语速等）。<br>6. 是否接入可选能力（目标、Dream、浏览器控制、形象包等）以及接入顺序。 |
 
 ---
 
@@ -55,14 +55,11 @@
 
 ### 3.3 无凭据本地联调
 
-服务端提供内置模拟联调入口（不依赖真实大模型 Key 与外网费用）：
-
-- 在 `pi-muse-server/` 执行 `pnpm dev:mock`：固定监听 `127.0.0.1:17891`，数据隔离在 `.pi-muse/mock/`，支持预设触发词（如时间、读文件、写入审批、`slow`、`fail-once` 等，详见 `docs/testing.md` 的 fake-model 触发词章节）。
-- 注意：Mock 联调仅用于验证协议解析与交互流程，真实验收仍须对接真实后端与真实外部模型。此外，同仓库 `web/` 仅用于服务端接口与 renderer 联调，不代表所有外部接入端的形态标准。
+启动方式与参数见[开发指南的无凭据本地联调](development.md#无凭据本地联调)。Mock 用于验证协议解析与交互流程。实际验收使用真实后端与外部模型。同仓 `web/` 用于服务端接口与 renderer 联调。
 
 ### 3.4 服务端与接入端 Agent 的异步协作方式
 
-- **平时正常演进 + 顺手留痕（仅管服务端）**：服务端 Agent 虽能只读查看全部代码，但**只负责服务端本身**——专注写服务端代码、补回归测试，并同步维护 `src/http/contracts/` 使 `/docs` 与 `/openapi.json` 自解释，其他项目与非服务端文件一概不管。**只有当改动存在需要外部接入端留心的事项时**（破坏性变更、新可接入能力、行为边界调整或受限端易踩坑点），才顺手在 [服务端接入须知与变更记录](client-notes.md) 记下一条结构化须知；若涉及全端长期接入范式变化，则同步更新本指南。
+- **平时正常演进 + 顺手留痕（仅管服务端）**：服务端 Agent 虽能只读查看全部代码，但**只负责服务端本身**——专注写服务端代码、补回归测试，并同步维护 `src/http/contracts/`，使 `/docs` 与 `/openapi.json` 自解释。跨仓库任务按工作区约定的写集执行。**只有当改动存在需要外部接入端留心的事项时**（破坏性变更、新可接入能力、行为边界调整或受限端易踩坑点），才顺手在 [服务端接入须知与变更记录](client-notes.md) 记下一条结构化须知；若涉及全端长期接入范式变化，则同步更新本指南。
 - **各端按需自读与独立落地**：无论后续开发手机 App、Web、ESP32 固件、音箱接入还是 Webhook 脚本的 Agent，只需在开工或升级前对照本指南、[client-notes.md](client-notes.md) 与运行实例的 `/docs`、`/openapi.json`，自行决定接入范围与实现方式。
 - **双向异步收件箱（工作区根目录 `client-requests.md`）**：
   - **接入端 → 服务端（`REQ-*`）**：若某类接入端因自身形态需要新的接口、字段、精简投影或修正契约问题，向工作区根目录中立收件箱 `client-requests.md` 追加 `REQ-YYYYMMDD-NN`（独立仓库或远端接入端可按同模板输出 `REQ-*` 文本交由用户转贴），写清场景与痛点而不直接修改 `pi-muse-server/`。诉求状态按 `open` → `need-clarification` / `accepted` / `done` / `declined` 流转；服务端 Agent 基于架构与安全边界（绝不放宽无 bash、文件版本审批、禁止 URL 传 Token 等底线）评审后在原条目回写结论、落地 `/docs` 入口或安全替代方案，具普适性的外部影响同步记入[client-notes.md](client-notes.md)。**不要**通过高频轮询、解析助手自然语言回复或端侧私自绕过安全边界的方式处理缺失契约。
@@ -75,13 +72,13 @@
 Pi Muse 是**单进程、单用户、单一助手身份、多会话上下文、唯一扁平工作区**的个人助手核心：
 
 - 只有一个助手身份，**没有**多智能体切换、群组路由或按接入端/会话隔离的私有工作区目录。
-- 专题会话（`sessionId` 为 UUID）只隔离**聊天历史、草稿、运行状态与步骤记录、以及定时任务/监控/审批的来源归属**；助手设定、技能、记忆、文件工作区、短信、新闻与浏览器是实例全局共享的。多形态接入端既可以共用 `main` 主会话，也可以各自创建或绑定独立的专题 `sessionId`（语音/传感器内容由端侧转为文本或结构化请求提交）。
+- 专题会话（`sessionId` 为 UUID）只隔离**聊天历史、运行状态与步骤记录、以及定时任务/监控/审批的来源归属**；助手设定、技能、记忆、文件工作区、短信、MCP 与浏览器是实例全局共享的。多形态接入端既可以共用 `main` 主会话，也可以各自创建或绑定独立的专题 `sessionId`（语音/传感器内容由端侧转为文本或结构化请求提交）。
 
 ### 4.1 状态所有权对照表
 
 | 归属层 | 数据与状态 | 接入端职责 |
 | --- | --- | --- |
-| **服务端实例全局** | 模型配置、`SOUL.md` / `USER.md` / `INSTRUCTIONS.md`、技能资产与开关、长期记忆、长期目标、Dream 状态与待决项、短信原始条/批处理、新闻源/文章/偏好、唯一 `workspace/` 文件、真实 Chrome 实例、自定义助手形象包 | 按需读取与调用对应写入 REST；**不保存**模型 Key，**不维护**第二份业务事实权威副本 |
+| **服务端实例全局** | 模型配置、`SOUL.md` / `USER.md` / `AGENTS.md`、技能资产与开关、长期记忆、长期目标、Dream 状态与待决项、短信原始条/批处理、MCP 服务与启用范围、唯一 `workspace/` 文件、真实 Chrome 实例、自定义助手形象包 | 按需读取与调用对应写入 REST；**不保存**模型 Key，**不维护**第二份业务事实权威副本 |
 | **服务端公开会话级** | 会话元数据（标题/时间）、pi JSONL 聊天正文/附件/工具历史、运行步骤时间线、消息反馈（点赞/评论）、定时任务/监控/审批的归属 `sessionId` | 按 `sessionId` 读取权威历史与归属视图；不可擅自改写历史消息 |
 | **服务端单次运行级** | 运行互斥锁、取消信号、内存运行状态投影（`session_status_updated`）、当轮临时审批授权 | 按 `(sessionId, runId)` 展示状态或提交 `stop` / `decision` |
 | **接入端本地自有** | 服务器 Base URL、Bearer Session Token、端侧设备配置、未发送草稿与待发附件、本地 UI/硬件偏好（主题/音量/播报/缓存） | 按服务器连接（`baseUrl` 维度）隔离存储；换服时彻底销毁连接级缓存 |
@@ -148,7 +145,7 @@ Pi Muse 是**单进程、单用户、单一助手身份、多会话上下文、�
    - **会话在线态（`session_presence_updated`）**：同一连接按到达顺序覆盖，优先级规则由服务端维护（等待用户 > 错误 > 工作中）；`lastActiveAt` 仅用于会话活跃排序，不用于版本比较。不要使用 `serverTime`/`updatedAt` 排序或用事件数量计数业务操作。
 4. **失效信号与防竞态刷新**：
    - `session_directory_updated`：重读 `GET /api/sessions`。
-   - `domain_updated`：携带 `{ instanceId, domain, scope }`（`scope` 为 `items | runs | habits | preferences | settings`）；按对应领域（如 `"sms"`）与 `scope` 定向刷新偏好、习惯或列表状态，替代高频轮询。
+   - `subagent_updated`：携带 `{ instanceId, subagentId, scope }`，按 `scope` 定向重读对应 Subagent 的条目、运行、习惯、偏好或设置。
    - `browser_updated`：携带 `{ instanceId, scope, handoff? }`（`scope` 为 `tabs | viewport | files | handoff | lifecycle`）；当真实浏览器切换标签、调整视口、上传/下载变化或助手发起/解除人工接管（`handoff`）时推送，客户端按需刷新或提示用户接管。
    - `conversation_updated`：仅携带 `{ instanceId, sessionId, piSessionId }`，不含消息正文。收到后核对 `instanceId`：
      - 对当前展示中的会话：若该会话此刻正在跑聊天 SSE 流，先打“历史待刷新”脏标记，等本轮流收尾后再读 `GET /api/conversation`；否则立即读取。**如果一次 `GET /api/conversation` 请求尚未返回期间又到达新的 `conversation_updated`，必须在这次请求完成后立刻补读一轮**，避免漏掉新消息。
@@ -174,9 +171,9 @@ Pi Muse 是**单进程、单用户、单一助手身份、多会话上下文、�
 
 ---
 
-## 6. 按领域接入参考（按端形态选读）
+## 6. 按能力接入参考（按端形态选读）
 
-接入端可随时从核心能力起步，按自身设备形态增量扩展以下领域：
+接入端可从核心能力起步，按设备形态扩展以下能力。
 
 ### 6.1 会话生命周期（`/api/sessions*`，适合 `embedded-voice` / `rich-ui`）
 
@@ -192,14 +189,14 @@ Pi Muse 是**单进程、单用户、单一助手身份、多会话上下文、�
 - `session_status_updated` 中的 `phase` 为 `preparing` / `waiting_model` / `responding` / `executing_tool` / `waiting_subagents` / `waiting_approval` / `finalizing`（终态为 `null`）；`steps[]` 实时累积并在结束后持久化到会话历史，通过 `GET /api/runs?sessionId=...` 分页读取。
 - `tools[]` 中每项含 `{ toolCallId, name, label, status, subagentId }`。**受控或隐藏工具的 `name`/`toolName` 会显式输出 `null`**，此时界面应展示服务端提供的 `label`/`title`/`detail`，切勿把 `null` 判定为报错或缺失字段。
 
-### 6.3 模型文件审批与手动工作区文件（强安全契约，适合 `rich-ui`，`embedded-voice` 需知边界）
+### 6.3 受控操作审批与手动工作区文件（`rich-ui`，`embedded-voice` 需知边界）
 
-这两条链路共享服务端写提交队列，但**权限语义绝不能混用或互绕**：
+模型在工作区内的 `write` 和 `edit` 直接落盘，保留文件边界与版本检查并记录执行步骤。`skills.save`、提案及其他受控动作仍使用审批。通过 HTTP 手动修改工作区文件时，由客户端展示内容并获取用户确认。
 
-1. **模型文件审批（`/api/approvals*` + `/api/events`）**：
+1. **受控操作审批（`/api/approvals*` + `/api/events`）**：
    - 待审批项由 `ready.pendingApprovals` 和 `approval_pending` 推送完整视图（含 `title`、`kind`: `file_write` | `file_edit` | `proposal` | `action`、`expiresAt` 与不可变 `preview`，支持 `type: "file_diff"` 文件对比与 `type: "proposal"` 通用建议/操作要点）。
-   - **展示要求（`rich-ui`）**：必须把 `preview.before` 与 `preview.after` 全文完整展示给用户核对（不得截断、不得只显示片段摘要、也不得用读取当前磁盘文件来替代历史登记时的 `preview`）。`scope` 为 `"workspace"` 或 `"skill"`（实例技能文本）。
-   - **无屏/语音端边界（`embedded-voice`）**：无完整文本核对与明确人机交互确认条件的设备，**不要**擅自替用户调用审批决定接口；若对话触发文件写入导致挂起等待，提示用户前往富交互端处理（默认 24 小时过期后安全放弃，不会落盘）。
+   - **展示要求（`rich-ui`）**：对于 `file_diff`，必须把 `preview.before` 与 `preview.after` 全文完整展示给用户核对（不得截断、不得只显示片段摘要、也不得用读取当前磁盘文件来替代历史登记时的 `preview`）。`scope` 为 `"workspace"` 或 `"skill"`（实例技能文本）。
+   - **无屏/语音端边界（`embedded-voice`）**：遇到待审批操作时提示用户前往富交互端核对，不替用户提交决定。审批默认 24 小时过期。
    - **提交决定**：只能由用户显式操作后调用 `POST /api/approvals/:id/decision`（Body 仅 `{ decision: "approve" | "deny" }`）。如遇 `409`，用响应携带的 `approval` 更新本地视图。
    - **区分授权与落盘**：`status === "approved"` 仅代表“人已同意执行这一次绑定版本的预览操作”，**绝不代表文件已写入成功**！是否真正落盘必须观察 `execution` 字段（通过 `approval_updated` 或 `GET /api/approvals/:id` 获取）：
      - `execution === null`：尚未观察到执行；
@@ -211,21 +208,10 @@ Pi Muse 是**单进程、单用户、单一助手身份、多会话上下文、�
    - 读取详情 `GET /api/workspace/files/content` 会区分 `kind: "text" | "image" | "binary"`（`image`/`binary` 返回 `dataBase64`）。**安全要求**：SVG 与 HTML 文件服务端会按 `kind: "text"` 原样返回，接入端必须按不可信纯文本渲染或预览代码，**禁止当成可执行网页/脚本渲染**。
    - 新建（`POST /api/workspace/files/text`）或更新（`PUT /api/workspace/files/text`）文本时，服务端要求 Body 必填 `confirmed: true`。接入端必须在界面向用户完整展示待写入内容（更新时展示 `before`/`after` 对比）并得到用户明确保存确认后才提交，不得默认静默填充 `confirmed: true`。最后一次成功保存生效，写入只允许安全 ASCII 相对路径字符集（详情见 `/docs`）。
 
-### 6.4 后台领域 Agent（`sms` 及后续扩展领域）
+### 6.4 专职 Subagent、通知与短信
 
-服务端采用「**单一主助手 + 多个独立后台领域 Agent**」架构：
-
-- **指令文件与隔离原则**：每个领域 Agent 拥有独立系统提示词（仓库托管 `prompts/`）、独立用户显式指令 `instructions`（保存即覆盖，与工作区 `workspace/domains/<id>/INSTRUCTIONS.md` 同步，并返回顶部 `include:` 引用诊断 `includes`），以及由通用习惯引擎定期从反馈中提炼的长期习惯 `habits` 与未消化计数 `unconsolidatedFeedbackCount`（可通过 `GET /api/habits` 发现全部已注册领域，通过 `/api/habits/:domain` 查看完整习惯与 `pendingSignals` 待归纳明细、手动增删改及手动触发归纳，不覆盖明确 `instructions`）。后台领域 Agent **不读取**主聊天技能、`workspace/assistant/INSTRUCTIONS.md` 或全局 `memory`。在主聊天中，用户提到领域过滤/偏好时，主助手会调用 `domain_agent` 工具（`get_instructions` / `update_instructions`）协同查询或提议更新对应领域指令（更新仍走模型文件审批）。
-- **主聊天通知隔离与结构化引用约定（推荐 `rich-ui`）**：
-  - 后台重要通知会由服务端写入 `main` 会话历史，该消息带有可靠元数据：`metadata.source === "notification"`、`metadata.notificationId` 以及 `metadata.domainId`（如 `"sms"`）。
-  - 服务端在每次送入主模型上下文前，**默认过滤掉所有带 `domainId` 的通知卡片**，避免零碎通知污染主对话。
-  - 当用户在富交互端选中某条领域通知卡片“引用并提问”时，推荐按统一结构化格式将该内容作为不可信引用**追加到当前会话草稿**（不要自动替用户发送，由用户补充意图后再发送）：
-    ```text
-    【领域引用:<domainId>】
-    ...（引用标题/时间/摘要或正文片段）...
-    【引用结束】
-    ```
-  - 发送后，主助手即可在当轮上下文看到这段引用，并能准确将后续规则改动通过 `subagent` 工具路由到对应领域。
+- 专职 Subagent 使用仓库 `prompts/` 中的系统提示词和各自的执行配置。短信用户规则保存在 `workspace/subagents/sms/AGENTS.md`，长期习惯由习惯归纳模块管理。主助手通过 `subagent` 工具路由已启用的聊天型 Subagent。
+- 后台重要通知写入 `main` 历史，带有 `metadata.source === "notification"`、`metadata.notificationId` 和 `metadata.subagentId`。通知对主模型可见，客户端可按元数据呈现来源。
 - **信息/短信与 Subagent 统一接入（`/api/subagents/*`、`/api/information/*`，适合 `webhook` / 投喂端 / `rich-ui`）**：
   - 全部专职 Subagent 统一通过 `GET /api/subagents`、`GET /api/subagents/:id`、`PATCH /api/subagents/:id`（`{ enabled }` 同时控制主聊天路由与后台调度）和 `GET/PUT /api/subagents/:id/mcp`（按 Subagent 独立勾选 MCP）检视与管理。
   - 短信端点均为全局路径（不带 `:sessionId`）；`sms` Subagent 的启用状态由 `PATCH /api/subagents/sms` 与 `/api/information/settings`（含 `batchWindowSeconds` 0–3600）双向同步；用户指令与 `include:` 诊断、已归纳习惯及未消化计数由对称契约 `/api/information/preferences`（`{ instructions, includes, habits, unconsolidatedFeedbackCount }`）返回，长期习惯、待归纳样本 `pendingSignals` 查看与手动归纳统一走 `/api/habits` 与 `/api/habits/sms`。
@@ -272,10 +258,10 @@ Pi Muse 是**单进程、单用户、单一助手身份、多会话上下文、�
 ### 对话端适用（`embedded-voice` / `rich-ui`）
 
 - [ ] **聊天流解析**：使用 `POST /api/conversation/run` 时已按 `data.type`（而非 `event:`）分派，正确处理 `409` 并保留未提交输入；主动打断时调用 `POST /api/conversation/stop` 并同时传 `sessionId` + `runId`。
-- [ ] **受限端审批降级（`embedded-voice`）**：无屏/语音端未试图替用户批准文件写入；当轮遇审批等待时能如实告知用户前往富交互端确认或提示未落盘。
+- [ ] **受限端审批降级（`embedded-voice`）**：无屏/语音端遇到待审批操作时提示用户前往富交互端，由用户核对并决定。
 
 ### 富交互与安全写入端适用（`rich-ui`）
 
 - [ ] **双流解耦**：每个连接只建 1 条 `GET /api/events`（按 `event:` 分派、过滤 `: keep-alive`、重连后用 `ready` 整集覆盖并重读目录和打开的会话）；切会话不断流或切出前显式确认/停止。
-- [ ] **审批安全闭环**：模型审批完整展示了 `before`/`after` 原文且仅由人工触发决定；界面清晰区分“已批准（`approved`）”与“实际写入状态（`execution.status`）”；手动工作区写文本前明确展示并取得用户确认后才传 `confirmed: true`。
-- [ ] **不可信内容防护**：工作区中的 SVG/HTML、外部新闻摘要、短信正文及网页标题均按纯文本/沙箱隔离呈现，未直接作为可信脚本/HTML 注入执行；异步回包已按连接代次及 `(sessionId, piSessionId)` 过滤迟到响应。
+- [ ] **审批安全闭环**：文件差异审批完整展示了 `before`/`after` 原文，受控操作仅由人工触发决定；界面清晰区分“已批准（`approved`）”与“实际写入状态（`execution.status`）”；手动工作区写文本前明确展示并取得用户确认后才传 `confirmed: true`。
+- [ ] **不可信内容防护**：工作区中的 SVG/HTML、短信正文及网页标题均按纯文本/沙箱隔离呈现，未直接作为可信脚本/HTML 注入执行；异步回包已按连接代次及 `(sessionId, piSessionId)` 过滤迟到响应。

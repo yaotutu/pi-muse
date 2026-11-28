@@ -1,116 +1,119 @@
 # Profile and settings
 
-This page explains the mobile client's assistant and user profiles, common appearance settings, server connection and Android app updates. Entry points and limits were checked against current mobile and server source; source capabilities do not automatically equal a released APK. Follow the UI in your installed release.
+This page explains the client's settings entries, appearance, server connection, and Android app updates, plus the global content that stays on the server: assistant profile and assistant companions. Entry points and limits were checked against current client and server source; source capabilities do not automatically equal a released APK. Follow the UI in your installed release.
 
 ## Prerequisites {#prerequisites}
 
-- Complete the first connection as described in [Quick Start](getting-started.md#connect-mobile-client). Themes, the built-in companion, and app updates still work without a server connection, but profiles, memories, and Dream are unavailable.
-- Assistant and user profiles are stored on the server and shared by all sessions. Theme and companion selection preferences are stored only on this device.
+- Complete the first connection as described in [Quick Start](getting-started.md#connect-mobile-client). Before the app is connected it only shows the centered welcome sign-in screen, so the settings screen is unreachable; appearance, connection maintenance, MCP servers, subagents, SMS sync, and app updates all become available after connecting.
+- Assistant and user profiles are stored on the server and shared by all sessions. Theme and palette preferences are stored only on this device.
 
-Profile, long-term memory, and Dream management pages share a fixed header: the title and 「返回设置」 (Back to Settings) stay visible while the form scrolls. Secondary pages have no bottom bar. The top-left arrow and Android Back return to Settings; tapping Messages returns directly to main chat. Android Back dismisses an open keyboard first. Forms remain scrollable so you can reach save controls below the focused field. Leaving a page does not save or discard drafts, nor unlock a write with an unknown result.
+In portrait or narrow windows, the settings home is a list page: tap an entry to open its page and Back returns to the settings home; the bottom bar keeps 「聊天」 (Chat) available. In landscape wide-screen layouts such as tablets, navigation moves to a vertical rail on the right to free vertical space, and every settings entry renders in a unified left-menu, right-detail split pane.
 
 ## Settings home {#settings-home}
 
-The home page groups controls under 「助手」 (Assistant), 「内容与信息」 (Content and information), 「记录与任务」 (Records and tasks), and 「应用与连接」 (App and connection), using consistent icon rows instead of many separate buttons or an expanded theme picker. Destructive actions such as 「重置主聊天」 (Reset main chat) sit in a separate 「危险操作」 (Danger zone) group at the bottom, not in the same card as ordinary settings. Tap a row to open its page. Local appearance and app updates also work offline; server-dependent rows first guide you to connect.
+The settings home currently offers these entries:
+
+| Entry | Content |
+| --- | --- |
+| 外观 (Appearance) | Theme mode and color palette; see [Appearance](#appearance) |
+| 服务器连接 (Server connection) | Inspect or change the server address and access key; see [Server Connection](#server-connection) |
+| MCP 服务 (MCP servers) | [Manage external MCP servers](#manage-mcp-servers) and their availability in chat |
+| Subagent | [Inspect and manage specialized subagents](conversations-and-agents.md#subagent) |
+| 短信同步 (SMS sync) | [Sync new SMS or import SMS history](conversations-and-agents.md#background-services), where supported by the device |
+| 应用更新 (App updates) | [Check for and install Android updates](#android-updates) |
+
+The client has no management page for assistant profile, goals, long-term memory, Dream, or assistant companions; that content stays on the server, with entries described in [Assistant and User Profile](#assistant-and-user-profile) and [Assistant companions](#assistant-companions).
+
+## Manage MCP servers {#manage-mcp-servers}
+
+1. Open **设置 → MCP 服务** (Settings → MCP servers). Tap **新增** (Add) to configure a trusted server, or edit or reconnect an existing server. See [Standard MCP configuration](configuration.md#mcp-servers) for connection types and fields.
+2. In a server's details, use **聊天可用** (Available in chat) to control whether the main chat can call its tools. This does not change the global connection. Newly enabled servers are available to the main chat by default and off for subagents.
+3. To opt in a chat-capable subagent, open its details under **设置 → Subagent** (Settings → Subagent) and select the server. Background-only subagents cannot attach external MCP servers.
+
+Pi Muse does not ask for a second approval when executing MCP tools. Enable only servers you trust. The server returns the names of environment variables and custom HTTP headers, not their saved values. Disabling or deleting a server globally affects all chats and subagents using it.
 
 ## Assistant and User Profile {#assistant-and-user-profile}
 
-1. Tap Settings, then 「身份与人设」 under 「助手」 (Assistant). After a successful read, the page shows 「助手设置」 and 「人设与资料」.
-2. Profile drafts belong only to the current workspace connection. Closing the panel or moving the app to the background does not actively clear them, but exiting the app, changing servers, or another workspace rebuild discards them.
+The client currently has no assistant profile page. The assistant name, tone, persona, and user profile stay on the server and are maintained through these interfaces:
+
+| Content | Interface |
+| --- | --- |
+| Assistant name, tone, avatar identifier | `GET`/`POST /api/identity` |
+| SOUL / USER persona and user profile | `GET`/`PUT /api/profile` |
+
+Assistant and user profiles are global and shared by every session. A save takes effect from the next turn and does not rewrite existing history.
 
 ### Save Assistant Settings {#save-assistant-settings}
 
-1. Under 「助手设置」, enter the 「助手名字」. After trimming leading and trailing whitespace, it must contain 1–80 characters.
-2. Choose one of the 「温暖」 (warm), 「简洁」 (concise), or 「周到」 (thoughtful) tones. If the server returns a legacy tone unknown to this client, the page shows that value and asks you to choose a supported one.
-3. Tap 「保存助手设置」. Success shows 「身份已保存」, and the change marker disappears.
+1. Submit the assistant settings with `POST /api/identity`. `name` must contain 1–80 characters after trimming whitespace; `tone` is one of `warm`, `concise`, or `thoughtful`; `avatar` is at most 40 characters; `showChatUpdates` is a boolean switch.
+2. After a successful save, read `GET /api/identity` again to confirm the current values.
 
-The name and tone are global and take effect from the next turn without rewriting existing history or changing main's identity. Assistant instructions and skills are shared across sessions and managed under Assistant in Settings. Tap the centered avatar in Messages for the current session’s execution records and approvals. Use the session list to create, switch, or manage sessions.
+The name and tone are global and take effect from the next turn without rewriting existing history or changing the main chat identity. Assistant instructions and skills are shared across sessions as well; maintain them through the interfaces described in [Conversations](conversations-and-agents.md#session-rules-and-skills).
 
 ### Save SOUL and USER {#save-soul-and-user}
 
-1. Under 「SOUL · 助手人设」, describe the personality and working style you want. Under 「USER · 用户资料」, describe the background and preferences the assistant should know.
-2. Each text field can contain at most 20,000 characters and may be empty; both also support top-of-file YAML Frontmatter `include:` references to split plain-text files inside `workspace/` (saved and read raw, expanded dynamically before model calls; see [Instructions and prompts](instructions.md#frontmatter-include)). Tapping 「保存人设与资料」 submits both fields in one profile save. Clearing one section and saving clears that section.
-3. Success shows 「人设已保存」. SOUL/USER take effect globally from the next conversation turn.
-4. Tap 「取消助手设置修改」 or 「取消人设与资料修改」 to discard the corresponding draft and return to the last successfully loaded or saved values.
+1. In `SOUL`, describe the personality and working style you want the assistant to have; in `USER`, describe the background and preferences you want the assistant to know.
+2. Each text is limited to 20,000 characters and may be left empty. Both support top-of-file YAML Frontmatter `include:` references to split plain-text files inside the workspace (the read/write interfaces keep the raw text and expand references right before model injection; see [Instructions and prompts](instructions.md#frontmatter-include)). The two fields are submitted as one profile save; clearing one field and saving clears that section.
 
-Assistant settings and SOUL/USER use different save actions; saving one does not automatically save the other. The SOUL/USER request saves the two texts sequentially, so in an exceptional case one may be saved while the other fails. On failure or an unknown result, keep the draft, refresh to verify, and explicitly save again only after checking.
+The SOUL/USER request saves the two texts in order, so in an extreme case one section may be saved while the other fails. If a save fails or its result is unknown, keep the draft, refresh and compare first, and only then save explicitly again.
 
-Each profile section follows its own last successful save. The client does not automatically merge different drafts or provide version-conflict protection. SOUL/USER enters subsequent global model context and is sent to the external model service configured on the server; do not enter credentials or content you do not want to provide to that service. These custom instructions cannot expand tool permissions or file access or bypass file approvals.
+Each profile text is governed by its own last successful save; drafts are not merged automatically and there is no version-conflict protection. SOUL/USER enters the global model context afterwards and is sent to the external model service configured on the server; do not put credentials or content you would not share with that service there. These custom instructions cannot widen tool permissions, access scope, or bypass file approval.
 
 ## Assistant companions {#assistant-companions}
 
-「助手形象」 (Assistant companions) supplies appearance packs for the same assistant; it does not create assistant identities, sessions, or model tools. Current source provides local selection controls. When using a release, first check that the installed APK has this page: installing or uploading a server pack does not mean the APK has been updated.
-
-The built-in default uses penguin B: a simple, rounded blue-and-white character without a head tuft or blush, matching the App's brand icon. Current source ships the fully transparent eight-state pack; check the installed release before assuming a phone has been updated. The Super Mario plumber is only an optional server appearance pack; former headphone plush A and plush penguin C have been retired and removed, and are not part of the built-in default pack.
-
-### Choose on the phone {#choose-companion}
-
-1. Open Settings → App and connection → 「助手形象」 (Companion). The built-in ice-blue penguin is always available. Once connected, tap 「刷新列表」 (Refresh list) to read complete installed server packs. Incomplete or damaged packs show diagnostics and are not selectable.
-2. Select a server pack. The app uses the current authenticated connection to download all eight state images and replaces the current character only after every image succeeds. A failed download retains the currently usable character and shows an error rather than mixing images from different packs.
-3. The choice is local to this device: it does not reset main, reconnect the chat stream, or change another device's choice. A complete same-server cache can remain visible offline. If the selected pack is missing, deleted, or its local cache is incomplete, the app shows a notice and falls back to the built-in penguin.
-4. After you confirm and save a server change through the connection flow, the app clears the old server's companion cache and choice and returns to the built-in penguin. It does not delete server packs.
-
-A transparent character and compact status label form the floating entry in Messages. The character is not enclosed in a backing card and does not use stacked outlines to separate it from the background. Eight static poses with finite, subtle animations represent idle, thinking, responding, working, waiting for approval, success, error, and stopped states. These are not companion videos; reduced-motion settings keep the pose static. Tap the character or status to expand main-chat information around the same character, including execution, approvals, and history. Closing brings it back to its original position; expanding and collapsing do not change the selected companion pack.
+An assistant companion is an appearance pack for the same assistant; it creates no new identity, session, or model tools. The client currently has no companion selection page and does not render companions. Packs are managed through the 「助手形象」 (Assistant companions) group in the running instance's `/docs`, which requires an authenticated Bearer Token.
 
 ### Prepare a pack on the server {#prepare-companion-pack}
 
-Manage server packs through the 「助手形象」 group in the current instance's `/docs`, using an authenticated Bearer Token.
+Manage packs via the `/api/companions` endpoints, or prepare a pack under `DATA_DIR/assets/companions/<id>/` on the server. `<id>` uses 1–64 lowercase letters, numbers, underscores, or hyphens, and starts with a letter or a digit. Each pack needs eight PNGs: `idle.png`, `thinking.png`, `responding.png`, `working.png`, `waiting-approval.png`, `success.png`, `error.png`, and `stopped.png`. Each is at most 768 KiB (786,432 bytes) and must have a PNG file header; directories and files must not be symlinks.
 
-You can also prepare `DATA_DIR/companions/<id>/` on the server. Use 1–64 lowercase letters, digits, underscores, or hyphens for `<id>`, starting with a letter or digit. Each pack needs eight PNGs: `idle.png`, `thinking.png`, `responding.png`, `working.png`, `waiting-approval.png`, `success.png`, `error.png`, and `stopped.png`. Each image must have a PNG signature and be at most 768 KiB (786,432 bytes). Neither directories nor files may be symbolic links.
-
-`manifest.json` is optional. Without it, the display name is the directory ID and the description is empty. If provided, use the following structure: the trimmed name must contain 1–80 characters, and the optional description may contain at most 200 characters. Do not add other fields.
+`manifest.json` is optional; when omitted, the display name is the directory ID and the description is empty. When you provide it, use this structure: the name is 1–80 characters after trimming whitespace, the description is optional and at most 200 characters, and no other fields are allowed.
 
 ```json
 { "schemaVersion": 1, "name": "My companion", "description": "A custom appearance" }
 ```
 
-You may save metadata first and upload images one at a time. A pack appears in the available list only when all eight state images are valid. Missing images and damaged manifests or images produce diagnostics; the server never automatically deletes or repairs them. Preserve and manually repair damaged originals rather than relying on uploads to overwrite them. After image or metadata content changes, re-reading the pack yields a changed version. Explicit deletion removes the entire pack and cannot be undone. For an unknown write result, re-read before deciding to retry; do not automatically resend. Consult the current instance's `/docs` for exact requests and errors, and never put the Token in image URLs.
+You can save metadata first and then upload the images one by one. A pack appears in the available list only when all eight state images are valid; missing images, a broken manifest, or broken images are listed as diagnostics and are neither deleted nor repaired automatically. When you find damage, keep the original and repair it manually instead of relying on an upload to overwrite the bad file. Changing image or metadata content changes the pack version read back. An explicit delete removes the whole pack and cannot be undone; if a write result is unknown, read it back and compare before acting, and do not resend automatically. See the running instance's `/docs` for the exact requests and error rules, and never put a Token in an image URL.
 
 ## Appearance {#appearance}
 
-1. Tap Settings, then 「外观主题」 (Appearance) under 「应用与连接」 (App and connection) to open its separate page.
-2. Choose one of 「经典蓝白」 (Classic Blue), 「晨光白」 (Morning Light), or 「深夜黑」 (Midnight Black). The interface switches immediately and tries to save the preference on this device.
-3. If saving fails, the new theme remains visible but the page reports that the local preference was not saved. Choose a theme again to retry.
+1. Open 「设置」 (Settings) from the bottom bar and tap 「外观」 (Appearance).
+2. Under 「主题模式」 (Theme mode), toggle 「跟随系统自动切换」 (Follow system automatically). It follows the system light/dark setting by default; turning it off lets you fix 「浅色」 (Light) or 「深色」 (Dark) manually.
+3. Under 「配色」 (Color palette), pick 靛蓝 (Indigo, default), 森林绿 (Forest Green), 暖棕 (Warm Brown), or 紫色 (Violet). The change applies immediately, and the app restores the last saved appearance next time it starts.
 
-Theme preference is stored separately from the server connection, AccessKey, Token, and business data. Changing servers or reauthenticating does not clear it. The setting affects only this device's interface.
+Appearance preferences are stored only on this device and are kept separate from the server connection, AccessKey, Token, and business data; changing servers or re-authenticating does not clear them.
 
 ## Server Connection {#server-connection}
 
-For the first address, access key, and connection steps, see [Quick Start](getting-started.md#connect-mobile-client). To maintain the connection later:
+See [Quick Start](getting-started.md#connect-mobile-client) for the first address, key, and connection steps. Afterwards you can maintain them as follows:
 
-1. Tap Settings, then 「服务器连接」 (Server connection) under 「应用与连接」 (App and connection).
-2. Edit 「服务器地址」 or 「访问密钥」, then tap 「保存」(Save). The app verifies the current input before saving; a separate test is not required.
-3. Optionally tap 「测试连接」. Success shows 「连接正常」 and 「保存后生效」. Testing does not save configuration; editing either address or key immediately invalidates the test result.
-4. To reauthenticate at the same address, enter the new access key and save. The app verifies that new key instead of reusing the old login. Leaving the key blank verifies and reuses the current login.
-5. When changing servers, read the cleanup warning, tap 「确认清理」, then 「保存」. Failed verification does not clear old caches or overwrite the old connection.
-6. Close the panel to cancel a test or verification before saving; tests can also be canceled with 「取消测试」. Late results cannot save anything. Actual configuration writes or local cleanup must finish before closing.
-7. If the server is temporarily unavailable, tap 「重试连接」. If local configuration cannot be read, tap 「重新加载」.
+1. Open 「设置」 (Settings) from the bottom bar and tap 「服务器连接」 (Server connection).
+2. Change 「服务器地址」 (Server address) or 「访问密钥」 (Access key) and tap 「保存并连接」 (Save & connect). The client first exchanges the current input for a session Token and writes the local configuration only after that succeeds; there is no separate test step, and a failed verification does not overwrite the existing connection.
+3. To re-authenticate against the same address, enter a new access key and save; the client verifies with the new key and does not reuse the old login state.
+4. When you change servers and the device still has a running reply or an unsent draft, the app first asks 「更换服务器连接？」 (Change server connection?), explaining that saving the new connection stops the in-progress reply on this device and clears local session drafts; that action does not delete any data on the remote server.
 
-Changing servers requires confirmation and discards local business caches and old credentials only after verification succeeds. It does not delete any remote server data, and the local theme preference is retained. Only a successful save writes the server address and server-issued long-term Token to the device, never the plaintext AccessKey.
-
-The current app has no logout or server-sign-out button. Closing the connection panel clears only the access key entered in that form. Backgrounding or exiting pauses network requests but keeps the server address and Token for later use. The Token survives server restarts. Changing or removing `server.accessKey` makes the server reject old Tokens and the client requests reauthentication.
+The client stores only the server address and the long-lived Token issued by the server; it never stores a plaintext AccessKey. The client currently has no sign-out or server logout button, and closing the connection page only clears the access key typed into that form. Tokens stay valid across server restarts; after the server changes or removes `server.accessKey`, old Tokens are rejected and the client asks you to authenticate again.
 
 ## Real Browser {#real-browser}
 
-Access the server's shared real Chrome from mobile (`rich-ui`) or Web: request a one-time `launchPath` from `POST /api/browser/viewer-ticket` and open `/browser/launch?ticket=...` into the responsive `/browser` page (or visit `/browser` directly). No separate host or API Token in URLs is required, and `/browser` supports mobile/desktop viewport toggles, touch scrolling, and native IME text input. Closing the viewer keeps server Chrome alive; after completing manual login/CAPTCHA steps requested by `request_handoff`, tap "我已完成" to resume.
+The real browser is a server capability, and the client currently has no built-in browser page. The web workspace uses an authenticated session to request a one-time `launchPath` from `POST /api/browser/viewer-ticket`, then opens `/browser/launch?ticket=...` without signing in (you can also open `/browser` directly) to view and operate the same GUI Chrome running on the server. The client does not configure a separate desktop address or password, nor inject an API Token into the URL; the page supports mobile/desktop viewport switching, touch scrolling, and native Chinese input. Closing the viewer does not close the server's Chrome; when a login or verification code requires human takeover, finish it and click 「我已完成」 (I'm done) to continue.
 
-See the [Real Browser Guide](browser.md) for deployment and viewer details.
+See the [Real Browser Guide](browser.md) for deployment and control details.
 
 ## Android App Updates {#android-updates}
 
-1. Tap Settings, then 「应用更新」 (App update) under 「应用与连接」 (App and connection). The app checks automatically when it starts in the foreground and once per hour while foregrounded. You can also tap 「检查更新」.
-2. When connected to a Pi Muse server, updates are checked and downloaded first from the server's same-origin release mirror (`GET /updates/android/latest`), avoiding GitHub anonymous rate limits on mobile devices; when disconnected, the app falls back to the official GitHub repository's stable Release. In both modes, the app picks the per-architecture package matching the device's CPU (for example `app-arm64-v8a-release.apk`) or falls back to `app-release.apk`, and verifies size, SHA-256, package ID, version, and release signing certificate before installing.
-3. When a higher version is found, the app shows the current version and target version, then starts downloading. You can cancel or retry the download and continue using the app; downloading may consume mobile data.
-4. After the download finishes, the client opens the Android system installer. The first attempt may require allowing Pi Muse to install unknown apps, and the final installation must still be confirmed in the system UI. Opening the installer does not mean the upgrade completed.
-5. If the check fails, the page shows 「检查更新」 and 「复制官方下载地址」 so you can download manually and follow the system prompts.
+1. Open 「设置」 (Settings) from the bottom bar and tap 「应用更新」 (App updates). The app checks once at startup while in the foreground, checks again as soon as it returns to the foreground, and then checks every hour while it stays in the foreground; backgrounding stops the timer. You can also check manually here.
+2. When connected to a Pi Muse server, updates are fetched from the server's mirrored release channel (`GET /updates/android/latest`) to avoid client-side GitHub rate limits or proxy blocks; when disconnected, the client falls back to the official GitHub release. Either way, the client picks the split package matching the device CPU architecture (such as `app-arm64-v8a-release.apk`) and falls back to the universal `app-release.apk` when the split package is missing or the architecture is unknown, then strictly verifies the file size, SHA-256, package ID, version number, and the release signing certificate.
+3. Once a newer version is found, the app shows the current and target versions and starts downloading. The download can be cancelled and retried, the app stays usable during it, and it may consume mobile data.
+4. After the download, the client opens the Android system installer. On a first install it may require system approval to let Pi Muse install unknown apps, and you still confirm the installation in the system UI; opening the installer does not mean the upgrade finished.
 
-The current update path supports only a standalone Android APK. Non-Android or non-standalone environments show that APK updates are unsupported; if the installed package version cannot be read, the app also directs you to use a formal APK manually. If you cancel installation while the system still retains the cached package, tap 「继续安装」. If Android clears the cache, download it again.
+The current update path supports Android standalone packages only. Non-Android package environments report that APK updates are unsupported, and an unreadable installed version prompts you to handle the official APK manually. If you cancel the installation and the system still keeps the cached package, tap 「继续安装」 (Continue installation); if the cache was cleared, download it again.
 
 ## Troubleshooting {#troubleshooting}
 
 | Symptom | Check and action |
 | --- | --- |
-| Profile page shows the last loaded value or an unknown save result | Tap 「刷新」 to verify the server value. After checking, save explicitly again if needed; the client does not retry automatically. |
-| Theme changed but saving failed | Local storage failed temporarily. Choose a theme again to retry saving; the visible switch is unaffected. |
-| Connection status says reauthentication is required | Open 「服务器连接」, enter the current AccessKey, then tap 「保存」; it takes effect after verification succeeds. |
-| App update check fails | When connected to a server, verify the server can reach GitHub and has synced via `POST /updates/android/refresh`; otherwise retry later or copy the official Releases download link. |
+| The profile page shows a last-read value or an unknown save result | Read the server values again through `/api/identity` and `/api/profile`; after confirming, save explicitly again. Nothing is retried automatically. |
+| The appearance changed but was reported as not saved | Local storage failed temporarily; pick the theme again to retry the save; the current UI is unaffected. |
+| The server status asks you to re-authenticate | Open 「服务器连接」 (Server connection), enter the current AccessKey, and tap 「保存并连接」; it takes effect after verification succeeds. |
+| The app update check fails | When connected, confirm the server can reach GitHub and that `POST /updates/android/refresh` has completed; when disconnected, connect to the server first or copy the official Releases address to download manually. |

@@ -17,16 +17,16 @@ Pi Muse 的非主聊天 AI 能力采用**「唯一底层执行内核 + 唯一上
    - 任何 Subagent 对外都是无状态纯函数 `input -> output`，不持有跨次对话历史，不读取主聊天历史。
    - 单次执行周期内拥有独立的内存会话（`SessionManager.inMemory`），可多轮思考与调用工具，执行结束即释放。
 2. **静态自包含（默认零继承主聊天能力）**
-   - 每个 Subagent 必须在定义中显式绑定自己的提示词、工具、技能与 MCP（预留槽位），**绝不**从主聊天会话动态借用技能或工具。
+   - 每个 Subagent 独立声明提示词、工具和技能。聊天型 Subagent 可独立启用 MCP 服务，默认关闭，后台任务按注册配置执行。
    - 内核层硬禁 `bash` 与递归 `subagent`，任何 Subagent 均不得突破此底线。
 3. **提示词语言统一规范**
    - 仓库内 `prompts/` 下所有系统提示词必须使用**英文**编写，并明确要求面向用户输出简体中文（除非用户规则指定其他语言）。
    - 不在主聊天提示词 [prompts/assistant/subagents.md](../prompts/assistant/subagents.md) 中硬编码点名具体 Subagent；每个开放聊天路由的 Subagent 必须通过自身的 `description` 与 `routingHint` 字段自我声明职责与路由避坑提示。
-4. **写操作与人工审批边界**
+4. **写操作边界**
    - 后台无头模式（`background`）只允许使用带严格 JSON Schema 校验的结构化提交工具，不得授予自由写文件工具。
-   - 聊天路由模式（`chat`）如需修改该 Subagent 关联的工作区规则文件（`workspace/subagents/<id>/AGENTS.md`），必须通过运行时上下文透传的 `writeWorkspaceFile` 走**版本绑定人工审批**，且写路径写死为本 Subagent 专属文件，不可越权改写 `SOUL.md`、`USER.md` 或 `assistant/AGENTS.md`。
+   - 聊天路由模式（`chat`）如需修改该 Subagent 关联的工作区规则文件（`workspace/subagents/<id>/AGENTS.md`），必须通过运行时上下文透传的 `writeWorkspaceFile` 执行**工作区版本校验与原子写入**，且写路径写死为本 Subagent 专属文件，不可越权改写 `SOUL.md`、`USER.md` 或 `assistant/AGENTS.md`。
 5. **输出通道由业务语义决定，进主窗口即对主模型可见**
-   - 每个业务自行决定产出是留在独立列表视图（如新闻文章）还是推入主聊天窗口（如重要短信提醒、归档简报）。
+   - 每个业务自行决定产出是留在独立列表视图（如短信处理记录）还是推入主聊天窗口（如重要短信提醒、归档简报）。
    - 凡是推入主聊天窗口的通知消息（带 `subagentId` 标记），均直接对主模型可见（所见即所得），不再做隐藏过滤。
 6. **独占资源显式声明**
    - 绑定独占共享资源（如实例唯一 Chrome）的 Subagent 必须声明 `executionPolicy: { stateless: true, parallelAllowed: false }`，框架会在 `parallel` 并发模式下直接拒绝调用。
@@ -44,10 +44,10 @@ Pi Muse 的非主聊天 AI 能力采用**「唯一底层执行内核 + 唯一上
 | `description` | 一句话能力名片，同时暴露给主聊天 `subagent` 工具描述与 `GET /api/subagents` |
 | `routingHint?` | 该 Subagent 自己维护的「给主聊天的路由注意事项」（英文），主聊天自动提取拼入系统提示词，并透出到 `GET /api/subagents` / `GET /api/subagents/:id` |
 | `triggers` | 支持的触发入口：`["chat"]`、`["background"]` 或 `["chat", "background"]` |
-| `isEnabled?` / `isChatAvailable?` | `isEnabled` 表达业务开关状态（前端可见）；若后台开关关闭但仍允许主聊天查库或改规则，由 `isChatAvailable`（默认 `true`）控制聊天可见性 |
+| `defaultEnabled?` / `isAvailable?` / `onEnabledChanged?` | 分别定义默认启停状态、可用性检查和状态变更副作用。统一启停状态同时控制聊天路由和后台调度 |
 | `executionPolicy` | `{ stateless: true, parallelAllowed: boolean }` |
 | `prompts()` | 返回该 Subagent 绑定的全部内置提示词片段（含 `key`、`label`、`trigger`、`sourcePath`、`content`），供 `GET /api/subagents/:id` 完整展示 |
-| `tools` / `skills` / `mcp` | 静态声明绑定的全部工具、技能与 MCP 服务器清单（当前无 MCP 时传 `[]`） |
+| `tools` / `skills` / `mcp` | 声明内置工具、技能和 MCP 能力描述。聊天型 Subagent 实际可用的 MCP 服务按实例配置解析 |
 | `userInstructions?` | 可选，关联 `workspace/subagents/<id>/AGENTS.md` 与习惯快照 |
 | `runChatTask?` | `triggers` 含 `"chat"` 时必填，内部调用 `runSubagent` 完成单次内存执行 |
 
@@ -66,7 +66,7 @@ Pi Muse 的非主聊天 AI 能力采用**「唯一底层执行内核 + 唯一上
 3. **在 `catalog.ts` 注册 `SubagentRegistration`**
    - 在 [src/adapters/pi/subagents/catalog.ts](../src/adapters/pi/subagents/catalog.ts) 中完整填写 `id`、`name`、`description`、`routingHint`、`triggers`、`executionPolicy`、`prompts`、`tools`、`skills`、`mcp`、`userInstructions` 与 `runChatTask`。
    - 注册后即**自动**进入：
-     - 主聊天系统提示词与 `subagent` 工具路由（若含 `"chat"`）；
+     - 主聊天系统提示词与 `subagent` 工具路由（启用且支持 `"chat"` 时）；
      - 前端只读检视接口 `GET /api/subagents` 与 `GET /api/subagents/:id`。
 4. **事件与命名统一**
    - 数据变更推送 `/api/events` 时统一调用 `workspaceEvents.subagentChanged("<id>", scope)`（发出 `subagent_updated` 事件）。

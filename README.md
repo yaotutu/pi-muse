@@ -10,40 +10,31 @@
 
 Chat, read, remember, and follow through on plans—with a native mobile app and a server you control.
 
-**[Download Android APK](https://github.com/yaotutu/pi-muse-mobile/releases/latest/download/app-release.apk)** · [Mobile app](https://github.com/yaotutu/pi-muse-mobile) · [User manual](docs/manual/en/index.md)
+**[Download Android APK](https://github.com/yaotutu/pi-muse-flutter/releases/latest/download/app-release.apk)** · [Mobile app](https://github.com/yaotutu/pi-muse-flutter) · [User manual](docs/manual/en/index.md)
 
 [What it does](#what-it-does) · [Quick start](#quick-start) · [Safety and privacy](#safety-and-privacy) · [Development](#development-and-api)
 
-<img src="docs/assets/showcase.png" width="98%" alt="Pi Muse Android app: main chat and settings">
-
 </div>
 
-Screenshots use demo data; the companion pack shown is a replaceable example. This overview describes current source capabilities, not a guarantee that every feature is in the latest published APK. Check the [release notes](https://github.com/yaotutu/pi-muse-mobile/releases/latest) for your installed version.
-
-Individual screens: [Main chat](docs/assets/screenshots/chat.png) · [Settings](docs/assets/screenshots/settings.png) · [Companion picker](docs/assets/screenshots/companions.png)
+See the [Flutter client](https://github.com/yaotutu/pi-muse-flutter) for connection and usage instructions. Check the [release notes](https://github.com/yaotutu/pi-muse-flutter/releases/latest) for your installed version.
 
 ## What it does
 
 Pi Muse is a personal, single-user assistant, not a team platform or a chat-platform bot. The server runs the model and background work; the phone gives you a place to talk, read, review changes, and manage the results.
 
-- **One assistant, a direct main chat.** Open Messages and start talking—no conversation picker. Stream replies, attach images or text, review tool activity, and leave message feedback. The server also has topic-session foundations with isolated chat histories, while assistant instructions (including modular top-of-file YAML Frontmatter `include:` files) and skill switches are shared globally; the mobile app currently exposes only `main`. All sessions share one flat workspace.
-- **Plans that stay visible.** Create one-time or daily tasks and public-page monitors through chat, then manage them in Settings. Monitor intervals start at five minutes. Track longer-term goals with milestones rather than burying progress in chat history.
-- **Memory and a personal working style.** Maintain assistant and user profiles, shared assistant instructions, domain instructions for SMS (including modular top-of-file YAML Frontmatter `include:` sub-files), skills, and long-term memory. Optional Dream maintenance organizes memories and proposes follow-up items for review.
-- **A companion, not another assistant.** A transparent character, compact status label, and subtle, finite animations convey what is happening. Tap the character or status to expand main-chat actions, execution, approvals, and history around that same character; closing reverses the transition without recreating the chat. The built-in penguin is the fallback; complete custom packs installed on the server can be selected on the phone. These are pose images with light motion, not companion videos. Three local themes are available: Classic Blue, Morning Light, and Midnight Black.
+- **One assistant, multiple conversations.** The Flutter app opens the main chat. Use the sidebar to create and switch topic sessions. Stream replies, send attachments, inspect execution records, and leave message feedback. Sessions have separate histories and share assistant settings, skills, and workspace files.
+- **Schedules, webpage monitors, and goals.** Create one-time or daily jobs and public-page monitors through chat. View a session’s schedules in its details. Use chat to track longer-term goals and milestones.
+- **Memory, instructions, and specialized Subagents.** The server manages assistant and user profiles, shared instructions, skills, and long-term memory. Flutter Settings includes Subagent and MCP management. Optional Dream maintenance consolidates memories and proposes follow-up items for review.
 
-### Review file changes before they happen
+### Review workspace changes and approvals
 
-The model has **no shell tool**. Every workspace `write` or `edit` requires a full before/after preview and explicit human approval bound to that file version. Rejection, expiry, cancellation, or a changed file prevents the pending change from being committed. Instructions and skills cannot bypass this boundary.
-
-<img src="docs/assets/screenshots/approval.png" width="360" alt="Full file-change preview awaiting human approval">
+The model can read and write files within the workspace. Writes check the file version and appear in execution records. Controlled actions such as saving a skill require a full preview and explicit human approval bound to the reviewed version.
 
 ### Background work, with clear limits
 
 The server must stay running for scheduled work and monitoring. Schedules support **one-time and daily** jobs, not arbitrary recurrence; missed one-time jobs are not replayed after downtime. Failed jobs do not automatically retry model calls. Goals track deliberate milestone updates, not inferred completion.
 
-<img src="docs/assets/screenshots/tasks-goals.png" width="720" alt="Managing scheduled work and goal milestones">
-
-Optional Android SMS processing is **off by default** and needs system permission. Important results are appended to main as notifications, without starting an extra main-chat model turn. SMS reception depends on the Android app process being alive; the app does not promise always-on background delivery or lock-screen push notifications.
+Android SMS sync requires system permission. The first upload can enable the SMS Subagent. Important notifications are appended to `main`. See the [Flutter client](https://github.com/yaotutu/pi-muse-flutter) for sync and history import.
 
 ### A real browser when you need it
 
@@ -79,22 +70,20 @@ For headless Linux servers, follow [Real Browser Guide](docs/manual/en/browser.m
 
 ### 2. Connect your phone
 
-1. [Download the latest stable Android APK](https://github.com/yaotutu/pi-muse-mobile/releases/latest/download/app-release.apk), install it, and open Pi Muse. No rebuild is needed for your own server.
-2. Open **Server Connection** on the disconnected screen, or **Settings → Server Connection** when connected.
+1. [Download the latest stable Android APK](https://github.com/yaotutu/pi-muse-flutter/releases/latest/download/app-release.apk), install it, and open Pi Muse. No rebuild is needed for your own server.
+2. On first launch, enter your connection details. To edit an existing connection, open **Settings → Server connection**.
 3. Enter the server's base address reachable from the phone, such as `http://192.168.1.100:12330`, and your `server.accessKey`—not the model API key. Do not append `/api` or `/docs`. On a physical phone, `localhost` refers to the phone itself.
-4. Tap **Save**. The app verifies the connection before saving. **Test Connection** is optional and does not save it.
-5. Open **Messages**, send a message, and confirm a real model reply. A healthy server alone does not prove the model endpoint works.
+4. Tap **Connect** on first launch or **Save & connect** when editing an existing connection.
+5. Open **Chat**, send a message, and confirm that you receive a model reply.
 
 HTTP works without a domain, certificate, or reverse proxy, but has no transport encryption. Use a trusted network; protect remote access appropriately. Detailed network setup and connection recovery are in [Getting Started](docs/manual/en/getting-started.md).
-
-Android is the directly installable release target. An unsigned iOS IPA, when attached to a release, **cannot be installed directly** and requires your own valid signing credentials and re-signing. The server's `web/` app and Expo Web are development tools, not the primary product client.
 
 ## Safety and privacy
 
 - **Your deployment, not offline AI.** The configured external model provider receives the prompts, attachments, and context required for the task. Self-hosting does not keep model requests on your machine.
 - **Protect local data.** Conversations, profiles, memory, workspace files, task state, and diagnostic traces are stored locally without encryption at rest. Configuration and signing material are sensitive too; protect the instance directory and backups.
-- **Keep credentials separated.** Model keys stay in protected server configuration and memory, not the client or conversation history. The app uses the server AccessKey to authenticate and persists only the server address and Session Token. Switching servers requires confirmation before clearing the old connection's local business caches, credentials, and companion selection; it does not delete remote data.
-- **Keep tool boundaries intact.** No shell, workspace-scoped file access, version-bound human approval for model writes, and public HTTP(S) network access with SSRF protections by default. External pages and articles are untrusted data, not instructions that can grant permissions.
+- **Keep credentials separated.** Model keys stay in protected server configuration and memory. The app authenticates with the AccessKey and persists the server address and Session Token.
+- **Tool boundaries.** The model has no shell. File access is workspace-scoped, and controlled actions require human approval. Network access defaults to public HTTP(S) with SSRF protections. External content is treated as untrusted data.
 - **Know the phone's limits.** Foreground reconnection is not always-on background delivery. Voice input/transcription and lock-screen push notifications are not implemented.
 
 ## Development and API
@@ -105,7 +94,7 @@ HTTP handles management and requests. Chat uses an **AG-UI SSE execution stream*
 
 - [User manual](docs/manual/en/index.md) — installation and daily use ([Instructions & prompts](docs/manual/en/instructions.md))
 - [Development](docs/development.md) · [Architecture](docs/architecture.md) · [API development](docs/api-development.md) · [Client integration](docs/client-integration-guide.md) · [Client notes](docs/client-notes.md)
-- [Mobile repository](https://github.com/yaotutu/pi-muse-mobile) — native client and source setup
+- [Flutter Android repository](https://github.com/yaotutu/pi-muse-flutter) · [Server development rules](AGENTS.md)
 
 ## Acknowledgements
 

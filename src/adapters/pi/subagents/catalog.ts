@@ -275,7 +275,7 @@ export const createBuiltinSubagents = (deps: BuiltinSubagentsDeps): SubagentRegi
     tools: [
       { name: "sms_query", description: "只读查询短信概览、条目、单条详情与筛选运行记录", triggers: ["chat"] },
       { name: "sms_get_instructions", description: "读取短信显式指令、include 诊断与已归纳习惯", triggers: ["chat"] },
-      { name: "sms_update_instructions", description: "提交合并后的短信指令全文（经版本绑定人工审批）", triggers: ["chat"], requiresApproval: true },
+      { name: "sms_update_instructions", description: "合并后的短信指令通过工作区路径与版本校验后直接保存", triggers: ["chat"], requiresApproval: false },
       { name: "currentTime", description: "读取服务端当前时间与时区", triggers: ["chat"] },
       { name: SUBMIT_INFORMATION_RESULT_TOOL_NAME, description: "提交结构化短信筛选决策、通知与习惯更新", triggers: ["background"] },
       { name: SUBMIT_INFORMATION_BRIEFING_TOOL_NAME, description: "提交归档短信简报", triggers: ["background"] },

@@ -38,6 +38,6 @@ A synchronous SQLite statement is not guaranteed to stop immediately after it st
 
 ## Files and backups {#boundaries}
 
-The server manages database locations; do not pass arbitrary filesystem paths to the tool. Freedom to operate on business tables does not allow loading native SQLite extensions, attaching arbitrary external files or bypassing workspace file approval. Ordinary file write/edit retains its existing approval rules.
+The server manages database locations; do not pass arbitrary filesystem paths to the tool. Freedom to operate on business tables does not allow loading native SQLite extensions, attaching arbitrary external files or bypassing workspace boundaries. Ordinary file write/edit still commits directly inside the workspace with path and version checks, while controlled writes go through human approval.
 
 SQLite is not encrypted by default. Protect backups, access and exports according to data sensitivity. Use a consistent backup or a complete snapshot after stopping writes, rather than copying only the main database file while its WAL may contain committed data.

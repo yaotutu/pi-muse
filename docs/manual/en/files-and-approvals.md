@@ -1,32 +1,30 @@
 # Attachments, files, and approvals
 
-This page distinguishes three easily confused concepts: attachments sent with a message, persistent workspace files on the server, and human approval before the model writes a file. Entry points and limits were checked against current source; source does not automatically equal a released APK. Follow the UI in your installed release.
+This page distinguishes three easily confused concepts: attachments sent with a message, persistent workspace files on the server, and human approval for controlled writes. Entry points and limits were checked against current source; source does not automatically equal a released APK. Follow the UI in your installed release.
 
 ## Prerequisites {#prerequisites}
 
 - The phone is connected to the real server as described in [Quick Start](getting-started.md#connect-mobile-client).
-- Attachment selection depends on the Android system file picker. Current mobile source does not support selecting attachments in the Web preview.
-- Open workspace files from Settings → 工作区文件. When an approval is pending, an actionable approval card appears directly inside the active chat stream, and you can also review all approvals from the session details 「审批」 (Approvals) tab.
+- Attachment selection depends on the Android system file picker. The client does not support selecting attachments in the Web preview.
+- Open workspace files from the top-left menu of the chat. When an approval is pending, an actionable approval card appears directly inside the active chat stream, and you can also review all approvals from the 「会话详情 → 审批」 (Session details → Approvals) tab.
 
 ## What Belongs Where {#what-belongs-where}
 
 | Concept | Entry point | Ownership and use | Key boundary |
 | --- | --- | --- | --- |
-| Message attachment | 「+」 to the left of the chat input | Enters this session's chat history with the user message and is supplied to the model as untrusted data | Not a workspace file and has no readable or writable relative path; it does not automatically become a persistent file |
-| Workspace file | Settings → Workspace Files | Shared server files in the single flat `DATA_DIR/workspace/` used by all sessions | Manual text saves require a complete before/after preview; model access is constrained by workspace boundaries |
-| Model file approval | Session panel 「审批」 | Temporary authorization for a model-initiated `write` create/overwrite or `edit` exact edit | Each operation is approved separately; approval covers one bound version and does not guarantee execution success |
+| Message attachment | 「添加附件」 (Add attachment) to the left of the composer | Enters this session's chat history with the user message and is supplied to the model as untrusted data | Not a workspace file and has no readable or writable relative path; it does not automatically become a persistent file |
+| Workspace file | Chat top-left menu → 「工作区文件」 (Workspace files) | Shared server files in the single flat `DATA_DIR/workspace/` used by all sessions; the client offers browsing and previews | The client is read-only: no create, edit, download, or delete; model access is constrained by workspace boundaries |
+| Controlled write approval | Session details 「审批」 (Approvals) | Temporary authorization for a write that needs human confirmation (for example `skills.save`) | Each operation is approved separately; approval covers one bound version and does not guarantee execution success |
 
-Ordinary file tools access only DATA_DIR/workspace/. Absolute paths, parent traversal and symlinks are refused; bash is never available.
+The model's ordinary `write` create/overwrite and `edit` exact edit on workspace files land directly on disk and are no longer gated by per-operation approval; boundary checks (traversal, symlinks, concurrent version protection) still apply. Ordinary file tools access only DATA_DIR/workspace/. Absolute paths, parent traversal and symlinks are refused; bash is never available.
 
 ## Send Attachments {#send-attachments}
 
 1. On the chat page, confirm the current session and that no reply is running and no submission is awaiting confirmation.
-2. Tap 「+」 to the left of the input field. Its accessibility name is 「添加图片或文本附件」.
-3. Select one or more local files in the system picker. The picker requests multiple selection; cancelling it does not modify existing drafts.
-4. After returning to Pi Muse, attachments appear above the input field. Tap the remove icon on an item to remove it before sending.
-5. Enter text and tap the send arrow, or send attachments only. An attachment-only message is still processed through a model request.
+2. Tap 「添加附件」 (Add attachment) to the left of the composer and select one or more local files in the Android system picker. Cancelling the picker does not modify existing drafts.
+3. After returning to Pi Muse, attachments appear above the composer. Tap an item to remove it, then send it with the text or on its own. An attachment-only message is still processed through a model request.
 
-After a successful send, attachments are persisted with that message in the session's chat history and are sent to the configured external model service while that message is processed. The user message shows each attachment's name, size, and type. Images can be tapped for preview; text attachments show metadata only. Attachment content is marked as untrusted data, but this does not guarantee that the model is unaffected by that content. Before sending, do not include credentials or content you do not want to provide to that model service; after sending, continue to review model output and file approvals.
+After a successful send, attachments are persisted with that message in the session's chat history and are sent to the configured external model service while that message is processed. The user message shows each attachment's name, size, and type. Images can be tapped for preview; text attachments show metadata only. Attachment content is marked as untrusted data, but this does not guarantee that the model is unaffected by that content. Before sending, do not include credentials or content you do not want to provide to that model service; after sending, continue to review model output and controlled-write approvals.
 
 Limits:
 
@@ -36,59 +34,61 @@ Limits:
 - A file name is at most 200 characters and cannot contain path separators or control characters.
 - Common supported UTF-8 text or source formats include `txt`, Markdown, CSV, JSON, XML, YAML, JavaScript, TypeScript, Python, Go, Rust, Java, Kotlin, C/C++, C#, PHP, SQL, shell, CSS, HTML, and SVG. Images support only PNG, JPEG, GIF, or WebP. PDF, Word, Excel, and other binary documents cannot be parsed directly; convert them to a supported format and select them again. Other unsupported binary files are rejected.
 - Message text is limited to 32,000 characters. Whether images are used for visual understanding depends on the configured model. Do not expect reliable image descriptions if it does not support image input.
+- If the server did not save the message, the app shows 「服务器未保存这条消息，草稿已恢复」 and restores the original files and text to that conversation's draft; if the draft slot is taken, 「切换未发送草稿」 (Switch unsent drafts) recovers them.
 
-## Manage Workspace Files {#manage-workspace-files}
+## Browse Workspace Files {#manage-workspace-files}
 
-1. Open 「设置」 (Settings) → 「工作区文件」 (Workspace Files) to access the single instance workspace `DATA_DIR/workspace/`. This is a full-screen secondary page without a bottom bar.
-2. Tap a directory to enter it. 「上级」 or system Back moves up one level; 「根目录」 returns to the global workspace root. Returning from a file preserves its directory and list scroll position.
-3. Tap a text file to open its source editor directly. The title shows the file name; the subtitle shows the parent directory. Markdown and other UTF-8 text display their complete original content, without Markdown rendering, HTML execution, or remote image loading. PNG, JPEG, GIF, and WebP can be previewed safely; other binary files can be downloaded. The top-right information icon reveals the full path, size, modification time, type, and download/delete actions.
-4. Tap 「新建文本」 to create a file; edit existing text directly in the file without entering a separate mode. 「预览保存」 (preview save) and 「放弃修改」 (discard changes) appear only after a change; returning from an unchanged file does not prompt to keep a draft. Markdown saves remain original text, not a rich-text conversion.
-5. Primary bottom navigation is hidden during editing. Back from a save preview returns to the draft. Leaving editing offers continuing, keeping the draft, or explicitly discarding it. Drafts last only for this connection.
+1. Open 「工作区文件」 (Workspace files) from the top-left menu of the chat. This is a secondary page without a bottom bar that shows the shared workspace of the connected server; every conversation opens the same directory.
+2. Tap a folder to open it, tap 「刷新目录」 (Refresh directory) to update the list, and use Back to return to the parent.
+3. Text files are shown as selectable source. Markdown, HTML, and SVG all open as untrusted text and are neither rendered nor executed.
+4. PNG, JPEG, GIF, and WebP can be zoomed; other binary files show their name and size. The server reads files up to 8 MiB.
 
-Existing non-ASCII file names can be read, but cannot be saved or deleted through this entry. Manual creation and editing support UTF-8 text only, with complete content limited to 100,000 bytes. A new path is relative to the global workspace root; each path segment may contain only ASCII letters, numbers, `.`, `-`, and `_`, separated by `/`. Missing parent directories are created when saving; there is no separate directory-management action. If a directory exceeds 1,000 entries or reading a file exceeds 8 MiB, the server rejects the request instead of truncating the list or content.
+The client currently provides browsing and previews only; it has no create, edit, save, download-to-device, or delete action. Those operations remain on the server interfaces: `POST /api/workspace/files/text` creates a manual text file, `PUT /api/workspace/files/text` saves one, and `DELETE /api/workspace/files` deletes a regular workspace file. See the running instance's `/docs` for fields and errors.
+
+The server's hard limits for manual writes:
+
+- Content is limited to 100,000 UTF-8 bytes and must contain no NUL bytes and be valid Unicode.
+- Each path segment may contain only ASCII letters, numbers, `.`, `-`, and `_`, separated by `/`. Missing parent directories are created when saving.
+- Creating an existing file returns 409 and never overwrites it; saving a missing file returns 404 and never creates it. Directories cannot be deleted.
+- Before a manual write, the complete new content or the complete before/after pair must be shown to the user and explicitly confirmed. That confirmation only expresses "shown and confirmed"; it creates no preview token, version protocol, or server approval record.
+- A manual save takes effect as the last successful save, with no version-conflict protection and no automatic retry. After a manual save, old pending model approvals whose base version changed can no longer overwrite that file.
 
 ### Download to Device {#download-to-device}
 
-1. In the Android client, open the file detail and confirm that the complete file has been read. Download copies the content read at that moment; it does not represent a later server-side version.
-2. Open the top-right information icon and tap 「下载到设备」.
-3. Choose a target directory in the system directory picker and follow the system prompt to allow Pi Muse access. The system picker scopes this permission to the selected directory; the app does not require an “all files” permission.
-4. Return to Pi Muse and check the save result. A successful save shows the actual file name and confirms that it was written to the selected device directory; cancelling directory selection writes nothing.
+The client has no download-to-device action for workspace files, so this section only gives the available alternative.
 
-If the selected directory already contains a file with the same name, the app only reports a conflict and does not overwrite the old file. Choose another directory, or first verify and move or rename the existing file in the system file manager. If the original name contains characters unsupported by the device, it is changed to a safe ASCII name and the page shows that result. If the directory provider forces a rename or same-name inspection fails, the download stops instead of guessing the target.
+`GET /api/workspace/files/content` on the server returns the complete content as read at that moment, up to 8 MiB; when you save that content to a device with another tool, it is a copy of what was read, not a later server-side version. If the target directory already contains a file with the same name, verify and move or rename the old file in the system file manager first to avoid overwriting it.
 
 ### Save or Delete {#save-or-delete-files}
 
-1. After entering or replacing complete text in the editor, tap 「预览保存」.
-2. Review 「保存前 · 全文」 and 「保存后 · 全文」 to the end, and confirm the scope and path at the top.
-3. Tap 「确认保存」. On success, the file detail returns the content actually written by the server. Creating an existing file fails without overwriting it; editing a missing file also fails and does not create it.
-4. To delete a file, first save or discard pending changes, then open the file page's top-right information icon, tap 「删除文件…」, then tap 「确认删除文件」 in the confirmation card. Only regular files can be deleted; directories cannot.
+The client has no screen for manually saving or deleting workspace files; the same boundaries apply when you use the server interfaces above:
 
-Manual saves do not create model approval records. Their safety confirmation is the complete before/after preview in Workspace Files. If a save or delete result is unknown, the page shows 「上次文件操作结果未明」 and provides 「回读核对」. Read the file back completely, compare it, and only then explicitly unlock. Submitting again after unlocking starts a new request.
-
-Ordinary manual saves take effect as the last successful save; there is no automatic merging or version-conflict protection. Refresh and verify the complete current content before editing. Do not apply the model approval's file-version binding to manual saves.
+1. Before saving, show the complete new content or the complete before/after pair and obtain an explicit confirmation.
+2. Creating an existing file fails without overwriting it; editing a missing file also fails and does not create it.
+3. Manual saves do not create model approval records; their safety confirmation is the step where the complete content is shown.
+4. If the result is unknown, read the file again and compare its actual content before deciding whether to retry; nothing is resent automatically.
 
 ::: danger Irreversible deletion
 Deleting a regular workspace file immediately removes it and cannot be recovered from the app. Check the path before confirming; workspace files are shared by all sessions.
 :::
 
-## Approve Model File Writes {#approve-model-file-writes}
+## Approve Controlled Writes {#approve-model-file-writes}
 
-For ordinary workspace files, `write` creates or completely overwrites a text file, and `edit` replaces one uniquely matched section of existing text; both require approval. The skill library's `skills.save` also requires per-file approval; see [skill maintenance in Configuration](configuration.md#skill-directories) for creating, editing, enabling, and reading skills. Model file reads do not require approval, and ordinary model replies do not have a generic human-approval gate. The following steps describe approvals for ordinary workspace files.
+The model's ordinary `write` create or complete overwrite of a text file, and its `edit` that replaces one uniquely matched section of existing text, land directly on disk and are no longer gated by per-operation approval; traversal, symlink, concurrent version protection, and managed-document length limits still apply. Controlled writes such as the skill library's `skills.save` still require per-file approval; see [skill maintenance in Configuration](configuration.md#skill-directories) for creating, editing, enabling, and reading skills. Model file reads do not require approval, and ordinary model replies do not have a generic human-approval gate. The following steps describe approval for controlled writes.
 
-1. When the model requests a file write or another action requiring confirmation, an approval card appears directly in the current conversation (and the session details 「审批」 tab also lists pending approvals).
-2. Tap the pending item to view details. A decision is possible only after the complete preview is loaded; buttons remain unavailable while details are synchronizing.
+1. When the model requests a controlled write or another action requiring confirmation, an approval card appears directly in the current conversation (and the 「会话详情 → 审批」 tab also lists pending approvals).
+2. Tap the pending item to view details. A decision is possible only after the complete preview is loaded; buttons remain unavailable while details are synchronizing. File approvals can be expanded inline into the 「修改前」 and 「修改后」 comparison, or opened full screen with 「查看全文」.
 3. Check:
-   - Scope: single workspace file or skill resource.
+   - Scope: a skill file or another controlled resource.
    - Path and kind: create, overwrite, or exact edit.
-   - The ends of both 「修改前全文」 and 「计划写入全文」. Do not rely on the title or summary.
-4. Tap 「拒绝本次操作」 or 「批准本次操作」.
+   - The ends of both the "before" and "planned write" full text. Do not rely on the title or summary.
+4. Tap 「拒绝」 (Deny) or the approve button (「批准修改」 for a file diff, 「批准」 for other confirmations).
 5. In the second confirmation, review the warning and tap 「确认拒绝」 or 「确认批准」.
-6. Return to the approval details and check the status and 「执行回执」. Approved only means you authorized the operation; execution may still not commit because the file changed, authorization expired, the run was canceled, or writing failed.
+6. Return to the approval details and check the status and 「执行回执」 (execution receipt). Approved only means you authorized the operation; execution may still not commit because the file changed, authorization expired, the run was canceled, or writing failed.
 
-The default waiting period is 5 minutes, fixed when the approval is registered; client polling cannot extend it. Approval binds the complete content, path, and file version registered at that time. Rejection, expiry, run cancellation, or a file change while waiting prevents that modification from being committed. Approval does not authorize another file, later modification, or a new version of the same path.
+The default validity is 24 hours, fixed when the approval is registered; client polling cannot extend it. Approval binds the complete content, path, and file version registered at that time. Rejection, expiry, run cancellation, or a file change while waiting prevents that modification from being committed. Approval does not authorize another file, later modification, or a new version of the same path.
 
-
-If the execution receipt is `unknown`, or you are unsure after stopping or disconnecting whether a file was written, read the target file completely in Workspace Files and compare it with the approval preview. Do not immediately approve a new write or resend the request. Approval history keeps terminal records and execution receipts, but a historical preview does not mean its authorization remains valid.
+If the execution receipt is `unknown`, or you are unsure after stopping or disconnecting whether a file was written, read the target file completely in the workspace files page and compare it with the approval preview. Do not immediately approve a new write or resend the request. Approval history keeps terminal records and execution receipts, but a historical preview does not mean its authorization remains valid.
 
 ## Limits and Troubleshooting {#limits-and-troubleshooting}
 
@@ -97,10 +97,8 @@ If the execution receipt is `unknown`, or you are unsure after stopping or disco
 | Attachments cannot be selected | Whether you are in the Android client; whether a run or unconfirmed submission is active | Wait for the run to finish and synchronize; select local files with the Android system picker |
 | Attachment sending fails | Count, size, UTF-8 validity, and actual image type | Fix the limits above and select again; a rejected attachment does not enter the draft |
 | File not found | The file path in workspace | Check the path, then refresh the directory; a read failure is not shown as an empty directory |
-| Download unavailable | Whether you are in the Android client and whether the system picker was cancelled or access denied | The current Web preview cannot save to a device directory. On Android, choose a directory again and allow access when prompted |
-| Same-name conflict | Whether the selected device directory already has a file with that name | The app never overwrites it. Choose another directory, or verify and move or rename the old file in the system file manager |
 | Manual save fails | More than 100,000 bytes, invalid path, existing create target, or missing edit target | Fix content or path; use another path to create, and refresh the current file before editing |
-| Approval buttons unavailable | Whether approvals are synchronizing, expired, or missing loaded details | Tap 「重新同步审批」 and reopen details; the model must request again after expiry |
+| Approval buttons unavailable | Whether approvals are synchronizing, expired, or missing loaded details | Tap 「核对状态」 (Check status) and reopen the details; the model must request again after expiry |
 | File unchanged after approval | Whether the execution receipt succeeded and whether the file changed meanwhile | Read the complete file first; do not repeatedly approve the old approval |
 
-The four instruction and profile files (`assistant/{SOUL,USER,AGENTS}.md` and `subagents/sms/AGENTS.md`) live inside the workspace (editable in Settings or Workspace Files, and supporting top-of-file Frontmatter `include:` references to split plain-text files inside `workspace/`; see [Instructions and prompts](instructions.md)). Skill switches are managed globally in Settings → Assistant skills without duplicating skill sources into the workspace.
+The four instruction and profile files (`assistant/{SOUL,USER,AGENTS}.md` and `subagents/sms/AGENTS.md`) live inside the workspace and support top-of-file Frontmatter `include:` references to split plain-text files inside the workspace; see [Instructions and prompts](instructions.md). The client can edit a specialized subagent's domain instructions under 「设置 → Subagent」 (Settings → Subagent); global assistant instructions, skill switches, identity, and persona are maintained through the server interfaces described in [Conversations](conversations-and-agents.md#session-rules-and-skills).

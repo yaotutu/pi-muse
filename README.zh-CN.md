@@ -10,40 +10,31 @@
 
 聊天、阅读、记忆与计划跟进——用原生手机界面操作，让服务端掌握在自己手里。
 
-**[下载 Android APK](https://github.com/yaotutu/pi-muse-mobile/releases/latest/download/app-release.apk)** · [移动客户端](https://github.com/yaotutu/pi-muse-mobile) · [用户手册](docs/manual/index.md)
+**[下载 Android APK](https://github.com/yaotutu/pi-muse-flutter/releases/latest/download/app-release.apk)** · [移动客户端](https://github.com/yaotutu/pi-muse-flutter) · [用户手册](docs/manual/index.md)
 
 [能做什么](#能做什么) · [快速开始](#快速开始) · [安全与隐私](#安全与隐私) · [开发](#开发与-api)
 
-<img src="docs/assets/showcase.png" width="98%" alt="Pi Muse Android 客户端：主聊天与设置">
-
 </div>
 
-截图使用演示数据；展示的形象包为可替换示例。本文介绍当前源码能力，不代表最新发布的 APK 已包含每项功能；安装版本请核对[版本说明](https://github.com/yaotutu/pi-muse-mobile/releases/latest)。
-
-查看单图：[主聊天](docs/assets/screenshots/chat.png) · [设置](docs/assets/screenshots/settings.png) · [形象切换](docs/assets/screenshots/companions.png)
+连接、使用和功能入口见 [Flutter 客户端](https://github.com/yaotutu/pi-muse-flutter)。安装版本请核对[版本说明](https://github.com/yaotutu/pi-muse-flutter/releases/latest)。
 
 ## 能做什么
 
 Pi Muse 面向个人自用，是单用户、单一助手，不是团队平台或聊天平台机器人。服务端负责模型执行与后台工作，手机负责对话、阅读、审阅修改和管理结果。
 
-- **单一助手，直接聊天。** 打开「消息」就能交流，不用选择会话。流式查看回复，附上图片或文本，查看工具活动，为消息留下反馈。服务端也具备历史相互隔离的专题会话底座，助手指令（支持顶部 YAML Frontmatter `include:` 拆分引用）与技能开关全局共用；移动端目前只开放 `main` 主聊天。全部会话共用一个扁平工作区。
-- **让计划有处可查。** 通过聊天创建一次性或每日任务、公网页面监控，再到设置中管理。监控间隔最短五分钟；长期目标通过里程碑跟进，不把进度埋在聊天记录里。
-- **记忆与自己的工作方式。** 维护助手和用户资料、共享助手指令、短信领域指令（均支持顶部 YAML Frontmatter `include:` 拆分引用工作区文本）、技能与长期记忆。可选的 Dream 整理记忆，并提出待审阅的后续事项建议。
-- **一个形象，不是另一个助手。** 透明人物、紧凑短状态与有限次轻动效一起表达运行状态。点击人物或状态，围绕同一个人物原位展开主聊天操作、执行、审批和历史，关闭时反向收起，不重建聊天。内置企鹅兜底，手机可选择服务端安装的完整自定义形象包。这是姿态图加轻动效，不是形象视频。本机还有经典蓝白、晨光白、深夜黑三套主题。
+- **单一助手，多会话。** Flutter 客户端默认打开主聊天，可在侧栏创建和切换专题会话。查看流式回复、发送附件、浏览执行记录并反馈消息。各会话分别保存历史，共享助手设置、技能与工作区。
+- **定时任务、网页监控和目标。** 通过聊天创建一次性或每日任务和公网页面监控，在会话详情的「定时任务」中查看本会话的记录。长期目标可通过聊天跟进里程碑。
+- **记忆、指令和专职 Subagent。** 服务端维护助手与用户资料、共享指令、技能与长期记忆。Flutter 设置提供 Subagent 与 MCP 管理。可选的 Dream 整理记忆并提出待审阅建议。
 
-### 文件修改，先看再批准
+### 查看工作区修改与审批
 
-模型**没有 Shell 工具**。每次工作区 `write` 或 `edit` 都必须完整预览修改前后内容，由人明确批准，并绑定当时的文件版本。拒绝、过期、取消或文件变化后，该次修改不能提交；指令与技能也不能绕过这条边界。
-
-<img src="docs/assets/screenshots/approval.png" width="360" alt="等待人工审批的文件修改完整预览">
+模型在工作区边界内读写文件，保留并发版本校验并记录执行步骤。技能保存等受控操作需要完整预览和人工审批，审批绑定当时的操作版本。
 
 ### 后台工作，也有明确边界
 
 排期和监控需要服务端持续运行。任务只支持**一次性和每日**，不支持任意周期；停机错过的一次性任务不会补跑，失败任务不会自动重试模型调用。目标依靠显式更新里程碑，不从聊天中猜测完成情况。
 
-<img src="docs/assets/screenshots/tasks-goals.png" width="720" alt="管理定时任务与目标里程碑">
-
-可选的 Android 短信处理**默认关闭**，需要系统权限。重要结果以通知追加到 main，不额外启动主聊天模型轮。短信接收依赖 Android 应用进程存活；应用不承诺后台常驻交付或锁屏系统推送。
+Android 短信同步需要系统权限。首次上传可自动开启短信 Subagent，重要通知追加到 `main`。同步和历史导入的操作见 [Flutter 客户端](https://github.com/yaotutu/pi-muse-flutter)。
 
 ### 需要时，使用真实浏览器
 
@@ -79,22 +70,20 @@ API 默认端口为 `12330`。在服务端主机打开 `http://127.0.0.1:12330/d
 
 ### 2. 连接手机
 
-1. [下载最新稳定 Android APK](https://github.com/yaotutu/pi-muse-mobile/releases/latest/download/app-release.apk)，安装并打开 Pi Muse。连接自己的服务端不需要重新编译客户端。
-2. 未连接时打开首页的「服务器连接」；已连接时进入「设置 → 服务器连接」。
+1. [下载最新稳定 Android APK](https://github.com/yaotutu/pi-muse-flutter/releases/latest/download/app-release.apk)，安装并打开 Pi Muse。连接自己的服务端不需要重新编译客户端。
+2. 首次打开应用时填写连接信息。已连接时，可以进入「设置 → 服务器连接」修改。
 3. 填写手机可访问的服务端根地址，例如 `http://192.168.1.100:12330`，以及 `server.accessKey`，不是模型 API key。不要附加 `/api` 或 `/docs`；真机上的 `localhost` 指向手机本身。
-4. 点击「保存」，客户端会先验证连接，再保存。「测试连接」可选，测试本身不会保存。
-5. 打开「消息」，发送消息并确认收到真实模型回复；只有服务健康不代表模型接口可用。
+4. 首次点击「连接」，修改已有连接时点击「保存并连接」。
+5. 打开「聊天」，发送一条消息并确认收到模型回复。
 
 直接支持 HTTP，不要求域名、证书或反向代理，但 HTTP 没有传输加密。请优先使用可信网络，并妥善保护远程入口。详细网络设置和连接恢复见[快速上手](docs/manual/getting-started.md)。
-
-Android 是可直接安装的发布目标。Release 如提供未签名 iOS IPA，**不能直接安装**，需要自己的有效签名资格并自行重签。服务端 `web/` 与 Expo Web 都是开发联调工具，不是主要产品客户端。
 
 ## 安全与隐私
 
 - **自部署，不等于离线 AI。** 配置的外部模型提供方会收到当前任务所需的提示词、附件和上下文。模型请求不会因为自部署而留在本机。
 - **保护本地数据。** 会话、资料、记忆、工作区文件、任务状态和诊断追踪在本地明文保存，没有静态加密。配置和签名材料同样敏感，请保护实例目录与备份。
-- **凭据各归其位。** 模型 Key 只留受保护的服务端配置与内存，不进入客户端或聊天历史。App 用服务端 AccessKey 认证，只持久化服务地址和 Session Token。换服务器前需要确认，之后清理旧连接的本机业务缓存、凭据与形象选择，不删除远端数据。
-- **工具权限不扩张。** 无 Shell，文件访问限定在工作区，模型写入需版本绑定的人工审批；网络默认只允许公网 HTTP(S)，保留 SSRF 防护。外部网页与文章是不可信数据，不能授予权限。
+- **凭据各归其位。** 模型 Key 留在受保护的服务端配置与内存。App 用 AccessKey 认证，持久化服务地址和 Session Token。
+- **工具权限边界。** 模型无 Shell，文件访问限定在工作区。受控操作保留完整的人工审批。网络默认允许公网 HTTP(S)，并保留 SSRF 防护。外部网页等内容按不可信数据处理。
 - **了解手机的边界。** 前台重连不等于后台常驻交付；语音输入／转写和锁屏系统推送尚未实现。
 
 ## 开发与 API
@@ -105,7 +94,7 @@ HTTP 负责管理与请求。聊天使用 **AG-UI SSE 执行流**，独立的 **
 
 - [用户手册](docs/manual/index.md) — 安装与日常使用（[指令与提示词](docs/manual/instructions.md)）
 - [开发](docs/development.md) · [架构](docs/architecture.md) · [API 开发](docs/api-development.md) · [客户端接入指南](docs/client-integration-guide.md) · [接入须知记录](docs/client-notes.md)
-- [移动端仓库](https://github.com/yaotutu/pi-muse-mobile) — 原生客户端与源码开发
+- [Flutter Android 仓库](https://github.com/yaotutu/pi-muse-flutter) · [服务端开发规则](AGENTS.md)
 
 ## 致谢
 

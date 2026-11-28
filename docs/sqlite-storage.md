@@ -55,7 +55,7 @@
 | `state/assistant/identity.json` | JSON | 身份设置，属于配置 |
 | `state/monitors.json` | JSON | 网页监控本次不迁数据库 |
 | `sessions/index.json`、`sessions/<id>/history/`、`state/assistant/skill-overrides.json` | JSON / JSONL | 会话元数据、对话历史与全局技能开关 |
-| `workspace/**`、`assets/{skills,subagents,companions}/**`、`runtime/{browser,traces,android-updates}/**` | 文件 | 工作区文档、扩展资产、运行时缓存与诊断 |
+| `workspace/**`、`assets/{skills,companions}/**`、`runtime/{browser,traces,android-updates}/**` | 文件 | 工作区文档、扩展资产、运行时缓存与诊断 |
 | `config.json`、`runtime/auth/auth.key`、`runtime/auth/pi.json` | 配置/密钥 | 不入普通数据库 |
 
 ## 导入与恢复

@@ -16,11 +16,11 @@
 | --- | --- | --- |
 | 模型配置与流解析 | `ModelRuntime`、SDK 模型调用与 pi-ai 流解析 | 单 endpoint/model，bootstrap 注册 provider 与内存 key，不把凭据写进历史 |
 | 执行循环 | `createAgentSession`、`session.prompt` | 对话接纳、run/session 标识、互斥锁、超时和产品提示词；不手写第二套 loop |
-| 取消与收尾 | `session.abort`、`waitForIdle`、`dispose` | Stop/断流传播至工具与子会话，等待执行收尾才释放锁，不提前报告成功 |
+| 取消与收尾 | `session.abort`、`waitForIdle`、`dispose` | 显式 Stop、超时等取消信号传播至工具与子会话，执行收尾后释放锁。聊天断流只解除订阅 |
 | 会话历史 | `SessionManager`、JSONL、branch/custom entry/context edit | 公开会话与同一 workspace cwd 映射、revision、展示投影及通知去重，不维护另一份聊天历史 |
 | 上下文压缩 | SDK compaction 与 `SettingsManager` | 压缩参数按模型窗口收缩；展示读完整 branch，不拿压缩摘要替代长期记忆或完整 UI 历史 |
 | 只读文件工具 | `createReadToolDefinition`、`createGrepToolDefinition`、`createFindToolDefinition`、`createLsToolDefinition` | 入口 guard 和 operations 路径复核，单根工作区边界、符号链接拒绝、技能精确读取例外 |
-| 写入工具接入 | SDK `defineTool` 与工具执行机制 | write/edit 是本项目实现，不直接开放 SDK 默认 write/edit；完整预览、版本绑定、逐次审批与提交检查由项目控制 |
+| 写入工具接入 | SDK `defineTool` 与工具执行机制 | 项目实现的 `write` / `edit` 在工作区内通过路径与版本检查后直接提交。`skills.save` 等受控写入保留完整预览、版本绑定和逐次审批 |
 | 技能解析与加载 | `parseFrontmatter`、`loadSkillsFromDir`，将生效技能传给 ResourceLoader | 内置 assets 与实例 skills 发现、助手技能开关与诊断；authoring 精确校验 frontmatter name 后复用 loader，不另写 YAML 解析器 |
 | Extension 宿主 | SDK 扩展加载与运行机制、内联 extension factory | 仅装配已启用技能的显式 extension 路径和受控 subagent factory，不自造通用插件框架 |
 | Subagent 编排 | 官方 1.3.0 示例的 single/parallel/chain 语义（当前在 1.6.1 SDK 会话运行） | CLI runner 改为注入的独立 SDK session，参数统一为顶层 mode + tasks 契约，权限继承与收窄、父取消、审批归属和展示适配 |
@@ -38,22 +38,22 @@
 - `src/adapters/pi/resource-loader.ts`：向 SDK 提供明确的 system prompt、已启用技能和扩展，不发现个人 CLI 的 context files、prompt templates 或 themes。
 - `src/adapters/pi/session-history.ts`、`history-projection.ts`：权威 JSONL 读取、custom entry/context edit、revision 与展示历史投影。
 - `src/adapters/pi/execution.ts`：SDK 事件投影、取消/idle port，以及进入模型上下文和 JSONL 前的错误脱敏。
-- `src/adapters/pi/tools/files.ts`、`path-guard.ts`、`workspace-path.ts`：只读工具复用、启用技能资源精确读取例外与路径收口；`src/adapters/pi/tools/files-writable.ts`、`file-approval.ts`、`skills.ts`：本项目逐次审批写入与技能维护。
+- `src/adapters/pi/tools/files.ts`、`path-guard.ts`、`workspace-path.ts`：只读工具复用、启用技能资源精确读取例外与路径收口；`src/adapters/pi/tools/files-writable.ts`、`file-approval.ts`、`skills.ts`：分别负责工作区直接写入、受控文件审批与技能维护。
 - `src/adapters/pi/tools/index.ts`：显式工具注册及技能映射；`src/adapters/storage/skill-repository.ts`：全局技能覆盖与诊断。
 
 ## 资源、技能与扩展
 
-- 技能统一由 repository 调用 SDK `loadSkillsFromDir` 发现和解析，再由服务读取全局选择装配；运行层不独立扫描另一份优先级。来源依次为实例 `DATA_DIR/skills/`、内置 `assets/skills/`（构建后 `dist/assets/skills/`）、运行用户 `~/.agents/skills/`；同名实例优先。默认值只来自随服务端发布的 `assets/skills-defaults.json` 内置清单，通用与自建来源一律默认关闭；手动选择只使用来源身份。标准技能无需私有 config.json，读取不初始化配置。普通会话使用共享的助手 `AGENTS.md` 显式注入，不交给 SDK 默认目录发现。
+- 技能统一由 repository 调用 SDK `loadSkillsFromDir` 发现和解析，再由服务读取全局选择装配；运行层不独立扫描另一份优先级。来源依次为实例 `DATA_DIR/assets/skills/`、内置 `assets/skills/`（构建后 `dist/assets/skills/`）、运行用户 `~/.agents/skills/`；同名实例优先。默认值只来自随服务端发布的 `assets/skills-defaults.json` 内置清单，通用与自建来源一律默认关闭；手动选择只使用来源身份。标准技能无需私有 config.json，读取不初始化配置。普通会话使用共享的助手 `AGENTS.md` 显式注入，不交给 SDK 默认目录发现。
 - `skills` 只维护产品技能文本：实例保存仍由 pi 解析规则验收；允许的 references/assets 文本作为启用技能的 read-only 例外装配。资源必须依附合法实例 `SKILL.md`，不能创建/修改 `extension.ts`、脚本、config 或嵌套技能根。
 - 仅已启用自有技能目录中的可信 `extension.ts` 通过显式路径装配；通用来源一律不执行扩展。保留名或重复工具不会靠加载覆盖已注册工具。全局可选能力、技能开关与子角色约束共同收窄工具，不因发现资源就扩大权限。
 - 技能正文属于模型可读资源，extension 则是可信服务端代码；路径 guard 不是执行 extension 的操作系统沙箱。不能把“复用了 SDK 加载器”表述为恶意代码隔离保证。
-- 子代理默认零权限、仅接收调用方许可的资源/工具上限，不加载个人 `~/.pi`，不复制父历史或会话指令。精确例外与隔离细则见 [文件工具与审批](architecture.md#文件工具与审批)和 [通用 Sub-agent 与执行收口](architecture.md#通用-sub-agent-与执行收口)。
+- 子代理默认零权限、仅接收调用方许可的资源/工具上限，不加载个人 `~/.pi`，不复制父历史或会话指令。精确例外与隔离细则见 [文件工具与审批](architecture.md#文件工具与审批)和 [统一 Subagent 架构与管理](architecture.md#统一-subagent-架构与管理)。
 
 ## Subagent 示例的本地适配
 
-官方包附带 `examples/extensions/subagent`，它是示例扩展，不是自动启用的内置后台任务系统。本项目保留编排语义，但将其启动 CLI 的 runner 改为统一通用内核 `runSubagent`（受限 `createAgentSession` 封装），并将入参统一收拢为顶层必填 `mode` + `tasks`（移除混传入口，声明 `constrainedSampling` strict prefer）；子会话使用 `SessionManager.inMemory`，`parallel` 并发模式下自动屏蔽独占的浏览器工具，结果回到父工具结果，不引入第二套执行或持久队列。
+官方包附带 `examples/extensions/subagent`，它是示例扩展，不是自动启用的内置后台任务系统。本项目保留编排语义，但将其启动 CLI 的 runner 改为统一通用内核 `runSubagent`（受限 `createAgentSession` 封装），并将入参统一收拢为顶层必填 `mode` + `tasks`（移除混传入口，声明 `constrainedSampling` strict prefer）；子会话使用 `SessionManager.inMemory`，`parallel` 并发模式拒绝独占真实浏览器的 `browser` Subagent，结果回到父工具结果，不引入第二套执行或持久队列。
 
-源码来源、MIT 许可和本地差异见 [适配目录说明](../src/adapters/pi/subagent/README.md)。运行权限、并发限制、审批与旧 worker 数据处理统一以 [架构规范](architecture.md#通用-sub-agent-与执行收口)为准，HTTP 与工具展示以当前生成契约和自有 Web 为准，不复制历史 OpenMuse 报文作为兼容目标。
+源码来源、MIT 许可和本地差异见 [适配目录说明](../src/adapters/pi/subagent/README.md)。运行权限、并发限制、审批与旧 worker 数据处理统一以 [架构规范](architecture.md#统一-subagent-架构与管理)为准，HTTP 与工具展示以当前生成契约和自有 Web 为准，不复制历史 OpenMuse 报文作为兼容目标。
 
 ## 不因 SDK 或依赖存在而引入的能力
 
@@ -67,7 +67,7 @@
 1. 先核对 `package.json`、lockfile 和本地安装包的 SDK 文档/声明/源码，确认当前版本实际支持的 API；升级同步依赖版本，不直接修改 node_modules、SDK 底层或借升级扩大工具权限。
 2. 核对 prompt/abort/idle/事件顺序，特别是有工具执行、压缩、子会话或取消时的收尾；不能只凭一次 agent_end 或文本输出发出成功终态。
 3. 核对历史 branch/context edit、SessionManager 的 cwd 选择和 JSONL 持久化时序；错误脱敏必须早于模型接收和落盘，不能退化为仅清洗 SSE。
-4. 核对只读工具参数/结果、路径解析与 operations 钩子，重跑越界/符号链接/单根工作区与技能精确读取回归；write/edit 保留逐次审批，不换回无限制默认工具。
+4. 核对只读工具参数/结果、路径解析与 operations 钩子，重跑越界/符号链接/单根工作区与技能精确读取回归；核对 `write` / `edit` 的路径与版本检查，以及 `skills.save` 的逐次审批。
 5. 核对资源发现、扩展钩子和子会话 allowlist；对照官方 subagent 示例更新本地差异，不能悄悄恢复 CLI spawning、个人资源发现或子代理递归权限。
 6. 按 [测试规范](testing.md)补本次回归并运行 `pnpm check`；真实模型适配、子代理、工具、审批与取消关键链路需经费用授权 live 验收，工具展示/API 文档另做适用页面检查。历史报告不是新版本通过证明。
 

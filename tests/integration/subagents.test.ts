@@ -12,7 +12,7 @@ import {
   subagentsListResponseSchema,
 } from "../../src/http/contracts/subagents.js";
 
-test("GET /api/subagents and GET /api/subagents/:id expose all 5 specialized subagents and full capabilities", async () => {
+test("GET /api/subagents and GET /api/subagents/:id expose all 4 specialized subagents and full capabilities", async () => {
   const dataDir = await mkdtemp(join(tmpdir(), "pi-muse-subagents-api-"));
   const accessKey = "subagents-test-key";
   const service = await createService(createConfig({
@@ -61,6 +61,8 @@ test("GET /api/subagents and GET /api/subagents/:id expose all 5 specialized sub
         assert.equal(detail.hasUserInstructions, true);
         assert.equal(detail.editability.userInstructions, "editable");
         assert.ok(detail.userInstructions?.path.endsWith("AGENTS.md"));
+        const updateTool = detail.capabilities.tools.find((tool) => tool.name === "sms_update_instructions");
+        assert.equal(updateTool?.requiresApproval, false);
       } else {
         assert.equal(detail.hasUserInstructions, false);
         assert.equal(detail.userInstructions, null);

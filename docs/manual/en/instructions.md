@@ -16,10 +16,10 @@ All persistent persona and instruction files live under the single instance work
 
 | File path (relative to `workspace/`) | Scope | Main edit entry points | Timing and limits |
 | --- | --- | --- | --- |
-| `assistant/AGENTS.md` | Shared assistant rules across all chat sessions | Settings → Assistant instructions; Workspace files; chat `instructions` tool (approval required) | Next chat turn; 20,000 chars per file; empty string clears |
-| `assistant/SOUL.md` | Assistant persona, tone, and working style | Settings → Identity & Profile; Workspace files; model `write` / `edit` (approval required) | Next chat turn; 20,000 chars per file; empty string clears |
-| `assistant/USER.md` | Your background, naming preference, and context | Settings → Identity & Profile; Workspace files; model `write` / `edit` (approval required) | Next chat turn; 20,000 chars per file; empty string clears |
-| `subagents/sms/AGENTS.md` | SMS/information filtering and notification rules | Settings → SMS preferences; Workspace files; chat `subagent` tool (approval required) | Next SMS analysis batch; 20,000 chars per file |
+| `assistant/AGENTS.md` | Shared assistant rules across all chat sessions | `GET`/`PUT /api/assistant/instructions`; chat `instructions` tool; model `write` / `edit` (committed directly) | Next chat turn; 20,000 chars per file; empty string clears |
+| `assistant/SOUL.md` | Assistant persona, tone, and working style | `GET`/`PUT /api/profile`; model `write` / `edit` (committed directly) | Next chat turn; 20,000 chars per file; empty string clears |
+| `assistant/USER.md` | Your background, naming preference, and context | `GET`/`PUT /api/profile`; model `write` / `edit` (committed directly) | Next chat turn; 20,000 chars per file; empty string clears |
+| `subagents/sms/AGENTS.md` | SMS/information filtering and notification rules | Edit the SMS domain instructions under 「设置 → Subagent」 (Settings → Subagent); `GET`/`PUT /api/information/preferences`; chat `subagent` tool | Next SMS analysis batch; 20,000 chars per file |
 
 Every document follows **last successful save wins**. SMS background pipelines never load chat skills, `assistant/AGENTS.md`, or global `memory.md`; the main chat collaborates with them explicitly via the unified `subagent` tool.
 
@@ -65,7 +65,7 @@ include: [./bank.md, ./delivery-rules.md]
 
 ### Storage vs. Runtime Expansion {#include-storage-behavior}
 
-- **Reads and saves always preserve raw text and return diagnostics**: HTTP endpoints (`/api/assistant/instructions`, `/api/profile`, `/api/information/preferences`), the Workspace Files editor, and assistant read tools always return and save the raw Markdown including top-of-file `include:` frontmatter without writing expanded text back over your source file. In addition, `/api/assistant/instructions` and `/api/information/preferences` expose an `includes` diagnostics array reporting each resolved target's status (`loaded`, `missing`, `invalid`, `cycle`, `depth_exceeded`, `truncated`, `empty`) and workspace path.
+- **Stored text and include diagnostics**: HTTP endpoints (`/api/assistant/instructions`, `/api/profile`, `/api/information/preferences`), the manual workspace write interfaces, and assistant read tools always return and save the raw Markdown including top-of-file `include:` frontmatter without writing expanded text back over your source file. The assistant instructions endpoint `/api/assistant/instructions`, the SMS preferences endpoint `/api/information/preferences`, and the SMS subagent details at `/api/subagents/sms` expose an `includes` diagnostics array reporting each resolved target's status (`loaded`, `missing`, `invalid`, `cycle`, `depth_exceeded`, `truncated`, `empty`) and workspace path.
 - **Expanded dynamically before model calls**: each chat turn, SMS run, and Dream consolidation expands includes dynamically. Editing a child file takes effect on the next model call without re-saving the parent file.
 - **Missing or invalid targets never block execution**: missing files, out-of-workspace paths, symlinks, and non-text targets are recorded in `includes` diagnostics and skipped during prompt assembly while keeping all valid instructions active.
 - **Dream compatibility**: Dream reads expanded documents when deduplicating proposals, and appends approved pending suggestions to the end of raw `USER.md`, `SOUL.md`, or `AGENTS.md` files without flattening top-of-file frontmatter.
@@ -85,11 +85,12 @@ The SMS pipeline keeps two isolated channels sharing these preferences: daily re
 
 ## Editing Methods and Security Boundaries {#editing-and-boundaries}
 
-1. **Edit in Settings or Workspace Files**: update root files directly in Settings, or edit split child files in Workspace Files (see [Attachments, files, and approvals](files-and-approvals.md#manage-workspace-files), reviewing the full before/after preview before saving).
-2. **Ask the assistant in chat**: ask the main assistant to inspect or propose updates via `instructions` or `subagent` (all model file writes still require version-bound human approval).
+1. **Edit through the server interfaces**: read `/api/assistant/instructions`, `/api/profile`, or `/api/information/preferences` and replace the whole document when saving; split child files go through the manual workspace write interfaces (see [Attachments, files, and approvals](files-and-approvals.md#manage-workspace-files), showing the full before/after content before confirming).
+2. **Edit in the client**: a specialized subagent's domain instructions can be edited and saved under 「设置 → Subagent」 (Settings → Subagent). The client has no separate page for assistant instructions, persona, or SMS preferences.
+3. **Ask the assistant in chat**: ask the main assistant to inspect or propose updates via `instructions` or `subagent`.
 
 ::: warning Security and privacy boundaries
-- Custom instructions, profiles, skill switches, and expanded `include:` files never grant additional tools, loosen the `workspace/` path boundary, or bypass human `write` / `edit` approval (see [Attachments, files, and approvals](files-and-approvals.md)).
+- Custom instructions, profiles, skill switches, and expanded `include:` files never grant additional tools, loosen the `workspace/` path boundary, or bypass human approval for controlled writes (see [Attachments, files, and approvals](files-and-approvals.md)).
 - Resolved instructions and profiles are sent to the configured external model provider; never place passwords, model API keys, AccessKeys, or secrets inside them.
 :::
 

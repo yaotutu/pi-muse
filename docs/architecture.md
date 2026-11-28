@@ -32,7 +32,7 @@
 
 ## 状态所有权
 
-- 实例全局：模型配置、SOUL/USER、长期记忆、目标、助手指令、技能资产及开关、浏览器、新闻、短信、Dream 和唯一工作区。
+- 实例全局：模型配置、SOUL/USER、长期记忆、目标、助手指令、技能资产及开关、浏览器、短信、MCP、Dream 和唯一工作区。
 - 公开会话：元数据、pi JSONL（含运行步骤时间线）、消息反馈，以及任务/监控/审批的来源归属。
 - 单次运行：active run、取消信号、临时工具装配与当轮审批授权。新运行不能继承旧审批。
 - 客户端：服务器地址、Session Token 与本地 UI 草稿；不保存模型 Key，也不是业务事实来源。
@@ -52,24 +52,24 @@ pi `createAgentSession` 是执行循环唯一实现；`SessionManager`/JSONL 是
 
 ## 提示词与技能
 
-所有静态系统提示词统一托管在仓库根目录 `prompts/`（全英文模板 + 中文索引 `prompts/README.md`；源码模式直读磁盘，构建时同步至 `dist/prompts/`；不做数据目录覆盖）。所有 Agent 统一遵循「系统提示词（`prompts/`） + 用户 `AGENTS.md`（与通用已归纳长期习惯） + 当次 `UNTRUSTED INPUT DATA`（含未消化反馈热缓冲）」三层拼装。
+所有静态系统提示词统一托管在仓库根目录 `prompts/`（全英文模板 + 中文索引 `prompts/README.md`；源码模式直读磁盘，构建时同步至 `dist/prompts/`；不做数据目录覆盖）。各执行入口按任务装配上下文，模板入口见[提示词目录](../prompts/README.md)。
 
 主对话每轮装配顺序是 `prompts/assistant/base.md`、本轮实际工具说明（`prompts/assistant/tools/*.md` 及主聊天开放路由的专职 Subagent 清单 `prompts/assistant/subagents.md`）、SOUL、USER、共享助手 `workspace/assistant/AGENTS.md`、memory 检索说明。助手指令在各聊天会话每轮重读，不能扩大工具权限。短信专职 Subagent 读取本领域 `AGENTS.md`。全部 4 份工作区托管文档（`workspace/assistant/{SOUL,USER,AGENTS}.md` 与 `workspace/subagents/sms/AGENTS.md`）均支持在文件最顶部使用 YAML Frontmatter `include:` 引用 `workspace/` 内相对路径的纯文本文件（读写 API 保持原文不拍平，并在 `/api/assistant/instructions`、`/api/information/preferences` 与 `/api/subagents/:id` 附带只读 `includes` 诊断数组；注入模型前按当前文件所在目录实时展开，最多 5 层嵌套与 60,000 字符上限，环路/重复自动去重，缺失或越界静默跳过；AI 归纳习惯绝不解析 `include:`）。
 
-技能资产全局共用，开关全局保存并绑定 `source/name`；默认值只来自随服务端发布的内置清单 `assets/skills-defaults.json`，通用与自建来源一律默认关闭，最终装配以手动选择优先。目录优先级为实例 `DATA_DIR/skills/` > 内置技能 > 服务端用户 `~/.agents/skills/`，来源在目录、维护视图和 HTTP 清单中一致；关闭不回退，同名新来源不继承旧选择。复用 pi loader 解析标准 SKILL.md，不写私有技能 config，也不发现个人 CLI 的其他配置、扩展或凭据。通用技能目录只读，入口链接规范化为真实技能根，内部链接与超限正文拒绝；共享脚本/extension.ts 不执行。自有可信扩展仍是服务端代码，路径 guard 不是操作系统沙箱。只有本轮启用技能的精确 SKILL.md 与支持的文本资源可作为 read 的额外只读例外；不扩大目录、代码或配置访问。专职 Subagent 默认零继承主聊天技能，只加载自身静态绑定的能力。
+技能资产全局共用，开关全局保存并绑定 `source/name`；默认值只来自随服务端发布的内置清单 `assets/skills-defaults.json`，通用与自建来源一律默认关闭，最终装配以手动选择优先。目录优先级为实例 `DATA_DIR/assets/skills/` > 内置技能 > 服务端用户 `~/.agents/skills/`，来源在目录、维护视图和 HTTP 清单中一致；关闭不回退，同名新来源不继承旧选择。复用 pi loader 解析标准 SKILL.md，不写私有技能 config，也不发现个人 CLI 的其他配置、扩展或凭据。通用技能目录只读，入口链接规范化为真实技能根，内部链接与超限正文拒绝；共享脚本/extension.ts 不执行。自有可信扩展仍是服务端代码，路径 guard 不是操作系统沙箱。只有本轮启用技能的精确 SKILL.md 与支持的文本资源可作为 read 的额外只读例外；不扩大目录、代码或配置访问。专职 Subagent 默认零继承主聊天技能，只加载自身静态绑定的能力。
 
-## 统一 Subagent 架构与只读检视
+## 统一 Subagent 架构与管理
 
 全仓统一为**「唯一底层执行内核 + 唯一上层专职 Subagent 注册中心」**，不再并存动态聊天角色文件与独立 `domain_agent` 目录：
 
 - **底层唯一内核（`src/adapters/pi/subagent-runner.ts`）**：`runSubagent` 与结构化薄封装 `runStructuredSubagent` 坚持默认零权限（Deny-by-default），每次执行创建独立 `SessionManager.inMemory`，纯函数语义（无跨次聊天上下文，仅在单次执行周期内持有独立内存会话记录），不落盘、不创建会话目录、不发现个人 CLI 资源，硬拦截 `bash` 与递归 `subagent`，统一管理超时、`AbortSignal` 取消、错误脱敏、`modelTrace` 与资源释放。
-- **上层统一注册中心（`src/features/subagents/` + `src/adapters/pi/subagents/catalog.ts`）**：所有专职 Subagent 提前静态声明自身提示词、工具、技能与 MCP（预留槽位），集中注册在 `create-service.ts`，当前内置 4 个专职 Subagent：
-  - `sms`（`chat` + `background`）：后台实时/归档/简报筛选 + 主聊天路由查短信与修改 `workspace/subagents/sms/AGENTS.md`（经父会话版本绑定人工审批）。
+- **上层统一注册中心（`src/features/subagents/` + `src/adapters/pi/subagents/catalog.ts`）**：所有专职 Subagent 提前静态声明自身提示词、工具和技能，聊天型 Subagent 可配置 MCP，集中注册在 `create-service.ts`，当前内置 4 个专职 Subagent：
+  - `sms`（`chat` + `background`）：后台实时/归档/简报筛选 + 主聊天路由查短信与修改 `workspace/subagents/sms/AGENTS.md`（经父运行的工作区权限及版本检查）。
   - `browser`（`chat`，`parallelAllowed: false`）：独占共享真实 GUI Chrome，执行多步网页浏览、交互与信息提取，遇登录或验证码发起人工接管；在 `parallel` 模式下直接拒绝以防抢占同一桌面窗口。
   - `habits`（`background`）：后台定期归纳各领域未消化用户反馈样本为长期行为习惯。
   - `dream`（`background`）：后台定期整理主会话增量消息并提出笔记变更提案。
 - **主聊天统一路由**：主聊天默认开放 `subagent` 工具（支持 `single` / `parallel` / `chain`、`{previous}` 占位、最多 8 项 / 4 并发），按已启用 `chat` Subagent 清单直接路由专职任务，不再维护旧编程风角色（`scout / planner / reviewer / worker`）或独立 `domain_agent` 工具。父 Stop、超时、会话重置/删除和关闭传播取消并等待子执行收尾，失败不自动重试；客户端断开聊天 SSE 仅解除流订阅，不会取消父运行或子执行。
-- **前端只读检视契约**：提供鉴权只读端点 `GET /api/subagents` 与 `GET /api/subagents/:id`，完整暴露全部已注册 Subagent 的触发模式、启用状态、纯函数执行策略、内置提示词原文、关联用户指令/习惯快照、静态绑定的工具/技能/MCP 槽位以及各维度可编辑性元信息。
+- **接入端检视与管理**：`GET /api/subagents` 和 `GET /api/subagents/:id` 提供状态、触发模式、提示词、用户规则及能力。统一启停通过 `PATCH /api/subagents/:id` 管理，聊天型 Subagent 可独立选择 MCP 服务。
 
 ## 消息与反馈
 
@@ -81,7 +81,7 @@ pi `createAgentSession` 是执行循环唯一实现；`SessionManager`/JSONL 是
 
 短信业务模块持有自己的持久化数据、用户指令文件 `workspace/subagents/<id>/AGENTS.md` 与通用行为习惯引擎；AI 执行与主聊天交互统一由对应的 `sms` 专职 Subagent 承载：
 
-- **指令写入**：设置页与工作区文件页共享各领域的 `workspace/subagents/<id>/AGENTS.md` 原文（字段名统一为 `instructions`）。主聊天路由至 `sms` Subagent 修改规则时，透传父会话工作区文件版本绑定审批。
+- **指令写入**：设置页与工作区文件页共享各领域的 `workspace/subagents/<id>/AGENTS.md` 原文（字段名统一为 `instructions`）。主聊天路由至 `sms` Subagent 修改规则时，使用父运行提供的工作区写入能力，保留权限与版本校验。
 - **后台技能彻底剥离**：聊天 `SKILL.md` 与全局技能开关只服务主聊天会话；后台 Subagent 绝不注入主聊天技能、也不读取 `workspace/assistant/AGENTS.md` 或全局 `memory.md`，只依赖仓库 `prompts/` 中各自的系统提示词、独立用户 `AGENTS.md` 与通用习惯引擎维护的长期习惯条目及未消化反馈热缓冲。
 - **通用习惯定期归纳与热缓冲（`src/features/habits/`）**：跨领域管理长期行为习惯（`habit_items`，每领域上限 50 条、每条 `<= 300` 字、支持用户手动通过 `/api/habits/:subagentId` 增删改且不写用户 `AGENTS.md`；`GET /api/habits` 列举全部已注册领域摘要，`GET /api/habits/:domain` 附带 `name`、`summary` 与活跃待归纳 `pendingSignals` 明细）与按递增 `seq` 游标追踪的原始反馈热缓冲（`habit_signals`）。达到每领域 5 个去重活跃反馈目标、固定 2 小时周期或手动触发 `POST /api/habits/:domain/consolidate` 时，受限 `habit-runner` 增量输出 `add/edit/delete` 并在成功校验后原子推进 `cursorSeq` 与清理已消化样本；模型失败、取消或并发手工修改均受游标与乐观版本保护，绝不丢弃未消化反馈。未及归纳的近期反馈通过热缓冲即时进入下一轮领域推理，彻底避免仅截断保留最近 10 条导致的规则遗忘。
 - **通知与主聊天可见性**：每个业务自行决定输出形态：重要短信提醒与归档简报推送到主聊天窗口。推入 `main` 会话的通知携带显式 `subagentId`（仅允许 `source === "notification"` 且存在 `notificationId`），不额外触发一轮主聊天模型；凡已进入主聊天窗口的消息均对主模型直接可见，不再对主模型隐藏过滤。
@@ -108,7 +108,7 @@ jobs 和 monitors 的来源是公开会话；省略来源使用 main。只绑定
 
 路径唯一来源是 `src/adapters/storage/data-layout.ts`。唯一工作区 `workspace/` 保存全局 `assistant/{SOUL,USER,AGENTS}.md`、`subagents/sms/AGENTS.md` 与 `files/`；全局状态目录 `state/assistant/` 保存 `memory.md`、`identity.json` 与 `skill-overrides.json`；`sessions/index.json` 与 `sessions/<sessionId>/history/` 保存各会话元数据与 JSONL；默认业务库 `state/main.sqlite` 保存定时任务、目标、审批记录、短信、通用用户习惯、Dream 与消息反馈行为数据，网页监控暂留 `state/monitors.json`。存储边界与判据见 [SQLite 存储约定](sqlite-storage.md)。
 
-SQLite 表和字段采用 snake_case，领域表以模块名前缀区分，迁移版本单独登记。新闻文章、反馈、评论、批次和决定关系化保存，不以整份 JSON 文档替代关系表。保持原始业务 ID、顺序、时间及删除语义；来源是历史快照的关联不应错误级联删除文章。数据库内更新使用短事务，不在 SQL 事务内等待模型、网络或人工决定。
+SQLite 表和字段采用 snake_case，领域表以模块名前缀区分，迁移版本单独登记。反馈、评论、短信条目、批次和决定关系化保存，不以整份 JSON 文档替代关系表。保持原始业务 ID、顺序、时间及删除语义。数据库内更新使用短事务，不在 SQL 事务内等待模型、网络或人工决定。
 
 `database` 是共享的业务数据工具，可自主查询、写入、建表、改列和删表，无库/表角色或逐次 SQL 审批；当前唯一托管库是 main。它不是任意文件或代码执行接口：库位置由宿主管理，不借 SQLite 扩展、外部文件附加或文件输出绕过工作区与文件审批边界。数据库结构被直接改坏时应如实失败，不自动重建成空库。同步 SQL 已执行/提交的副作用不因稍后取消而回滚，不宣称 AbortSignal 能中断任意正在运行的 SQLite 语句。
 
@@ -120,7 +120,7 @@ SQLite 的连接所有权、模块命名、当前表语义与演进边界见 [SQ
 
 「助手形象」是实例全局的展示资产，不创建业务助手身份、不进入模型上下文，也不向模型装配修改工具。服务端入口由 `/docs` 的「助手形象」分组提供；客户端只消费鉴权接口，不能以图片 URL 泄露 Token。
 
-`DATA_DIR/companions/<id>/` 保存可选 `manifest.json` 与八个固定状态 PNG；缺省清单使用目录 ID 作为名称。feature 持有类型、校验、完整性与版本规则，唯一服务队列串行所有读写；storage adapter 逐级 lstat 拒绝容器、包、清单和图片符号链接，no-follow 有界读取，原子替换有效文件。GET 不新建目录；坏清单、坏图和不完整包只进入 diagnostics，不静默删除或覆盖。允许 HTTP 分步保存元数据与图片，全部有效后才出现在可用列表；version 绑定规范化清单内容与八个 PNG 字节。用户显式 DELETE 才删除整个包，且拒绝包内链接。具体请求和错误从 contracts 自动生成，不另维护接口表。
+`DATA_DIR/assets/companions/<id>/` 保存可选 `manifest.json` 与八个固定状态 PNG；缺省清单使用目录 ID 作为名称。feature 持有类型、校验、完整性与版本规则，唯一服务队列串行所有读写；storage adapter 逐级 lstat 拒绝容器、包、清单和图片符号链接，no-follow 有界读取，原子替换有效文件。GET 不新建目录；坏清单、坏图和不完整包只进入 diagnostics，不静默删除或覆盖。允许 HTTP 分步保存元数据与图片，全部有效后才出现在可用列表；version 绑定规范化清单内容与八个 PNG 字节。用户显式 DELETE 才删除整个包，且拒绝包内链接。具体请求和错误从 contracts 自动生成，不另维护接口表。
 
 ## 外部网络、浏览器与凭据
 
@@ -134,7 +134,7 @@ SQLite 的连接所有权、模块命名、当前表语义与演进边界见 [SQ
 
 ## HTTP 与生命周期
 
-`src/http/contracts/endpoints.ts` 是端点唯一清单，schema 同源生成 OpenAPI 与 Scalar。聊天执行流和全局通知流分开：聊天断开取消运行，通知断开不取消聊天。连接 ready 是恢复漏通知的同步边界。已提交的聊天、定时任务回复、通知和重置使对应历史失效；会话创建、改名和删除使目录失效；短信、新闻及通用习惯引擎状态变更通过 `domain_updated`（`{ instanceId, domain, scope }`）按领域和作用域定点失效。客户端读回权威数据，并按会话与运行代次屏蔽迟到结果。
+`src/http/contracts/endpoints.ts` 是端点唯一清单，schema 同源生成 OpenAPI 与 Scalar。聊天执行流和全局通知流分开：连接断开仅解除对应流订阅，聊天运行继续执行。连接 ready 是恢复漏通知的同步边界。已提交的聊天、定时任务回复、通知和重置使对应历史失效；会话创建、改名和删除使目录失效；短信与通用习惯引擎状态变更通过 `subagent_updated`（`{ instanceId, subagentId, scope }`）按领域和作用域定点失效。客户端读回权威数据，并按会话与运行代次屏蔽迟到结果。
 
 初始化先校验/校准所有持久域，再启动调度。关闭同步关门、停止执行源和长连接、取消运行，等待已接纳 HTTP/副作用/通知收尾，最后关闭浏览器与追踪代理；清理幂等，单项失败不跳过其他资源。HTTP 不另建 writer、scheduler 或模型 runtime。
 

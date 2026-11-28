@@ -4,25 +4,25 @@
 
 ## 对话与会话 {#conversations-and-agents}
 
-移动端一级入口为「消息 / 设置」，消息直接打开永久 main 主聊天，不提供会话选择器。服务端保留历史与运行相互隔离的专题会话底座，助手指令与技能开关则全局共享，移动端目前只开放 `main`；全部会话共用一个扁平工作区。主聊天支持流式回复、停止与重置，见[对话与会话](conversations-and-agents.md)，指令配置与拆分方式见[指令与提示词](instructions.md)。当前源码能力不代表已安装 APK 已更新，请核对对应 Release。
+客户端底栏的一级入口是「聊天」和「设置」（另有尚未启用的「待办」「新闻」占位）。聊天直接进入当前会话，侧边抽屉可新建或切换会话；服务端保留历史与运行相互隔离的专题会话底座，助手指令与技能开关则全局共享。全部会话共用一个扁平工作区。聊天支持流式回复、停止与发送，见[对话与会话](conversations-and-agents.md)，指令配置与拆分方式见[指令与提示词](instructions.md)。当前源码能力不代表已安装 APK 已更新，请核对对应 Release。
 
 ## 附件、文件与审批 {#files-and-approvals}
 
-消息附件随聊天历史进入模型上下文；工作区文件是服务端持久文件；模型发起的 `write` 和 `edit` 必须逐项人工审批。三者的入口、限制和危险操作见[附件、文件与审批](files-and-approvals.md)。
+消息附件随聊天历史进入模型上下文；工作区文件是服务端持久文件，客户端可浏览与预览。模型对普通工作区文件的 `write` / `edit` 直接落盘，不再逐项审批；受控写入（例如 `skills.save`）保留完整前后差异，并要求逐次人工确认，默认 24 小时有效。三者的入口、限制和危险操作见[附件、文件与审批](files-and-approvals.md)。
 
 ## 任务、目标与记忆 {#tasks-goals-and-memory}
 
-- [任务与网页监控](tasks-and-monitors.md)：通过聊天创建定时任务和网页监控，在设置中管理；会话详情页提供执行记录与审批。
-- [目标与里程碑](goals.md)：在设置的「目标」页或聊天中管理长期目标与里程碑，不等同于定时执行任务。
-- [记忆与 Dream](memory-and-dream.md)：长期记忆查询和管理，以及独立配置的记忆整理。
+- [任务与网页监控](tasks-and-monitors.md)：通过聊天创建定时任务和网页监控，在「会话详情 → 定时任务」查看当前会话的任务与监控。
+- [目标与里程碑](goals.md)：客户端没有独立目标管理入口，通过聊天中的 `goal` 工具管理长期目标与里程碑，不等同于定时执行任务。
+- [记忆与 Dream](memory-and-dream.md)：长期记忆查询和管理，以及独立配置的记忆整理；客户端未提供管理页，按服务端接口操作。
 
 ## 资料与设置 {#profile-and-settings}
 
-助手身份、人设和用户资料的编辑，以及本机主题与助手形象选择、连接维护、真实浏览器入口和 Android 应用更新，见[资料与设置](profile-and-settings.md)。
+设置页当前提供外观、服务器连接、MCP 服务、Subagent、短信同步和应用更新；助手身份、人设、用户资料、助手形象与目标等全局内容保留在服务端，按[资料与设置](profile-and-settings.md)说明的入口维护。
 
 ## 浏览器 {#browser}
 
-服务端提供完整带界面的真实 Google Chrome 浏览器能力，启用与访问范围由配置控制。详见[真实浏览器指南](browser.md)；手机端（`rich-ui`）或网页工作台通过 `POST /api/browser/viewer-ticket` 获取一次性同源票据并在 `/browser/launch` 免登打开 `/browser`（或直接访问 `/browser`），动态切换手机/桌面视口、原生输入和完成人工接管。入口见[资料与设置](profile-and-settings.md)。
+服务端提供完整带界面的真实 Google Chrome 浏览器能力，启用与访问范围由配置控制。详见[真实浏览器指南](browser.md)；网页端通过 `POST /api/browser/viewer-ticket` 获取一次性同源票据并在 `/browser/launch` 免登打开 `/browser`（或直接访问 `/browser`），可动态切换手机/桌面视口、原生输入和完成人工接管。客户端本身没有内置浏览器页，入口说明见[资料与设置](profile-and-settings.md)。
 
 ## 数据与网络 {#data-and-network}
 

@@ -1,6 +1,6 @@
 # Long-term goals
 
-This guide explains the concept of long-term goals, how goals enter model context, and how to manage them in chat today. It was checked against current server and mobile source; source inspection is not a live business test or a test of a released APK. Follow the UI and release notes of the version you installed.
+This guide explains the concept of long-term goals, how goals enter model context, and how to manage them in chat today. It was checked against current server and client source; source inspection is not a live business test or a test of a released APK. Follow the UI and release notes of the version you installed.
 
 ## Purpose and Scope {#purpose-and-scope}
 
@@ -11,7 +11,7 @@ A goal itself does not execute a plan, create scheduled jobs, monitor pages, or 
 ## Prerequisites {#prerequisites}
 
 - The phone is connected to the real server as described in [Quick Start](getting-started.md#connect-mobile-client).
-- The current mobile client has no standalone goal-management entry: the primary navigation is only 「消息 / 设置」 (Messages / Settings). There is no goals page, and goals were not moved into Settings. Existing goal data and server-side goal capabilities are retained and are not deleted by the navigation change.
+- Use the server’s `/api/goals` endpoints to read or modify goals. See [Daily use](usage.md) for the client's navigation and Settings entries.
 - To let the model create, list, toggle milestones, or change goal status in chat, keep the `goal` skill enabled. Built-in skills are enabled by default.
 
 ## Manage Goals in Chat {#manage-goals-in-chat}
@@ -33,7 +33,7 @@ Using the `goal` tool in chat is model execution and incurs model-call costs. Wh
 
 | Symptom | Check | Action |
 | --- | --- | --- |
-| Cannot find a goals page | Current client navigation | The current mobile client has no standalone goal-management entry. This is expected; existing goal data and server capabilities are retained. |
+| Cannot find a goals page | Current client navigation | The current client has no standalone goal-management entry. This is expected; existing goal data and server capabilities are retained and can be managed through the `/api/goals` endpoints. |
 | A goal does not influence answers | Whether its status is 「进行中」 | Only active goals are available to the `goal` tool. Completed or archived goals are no longer supplied. |
 | You want to change goal details | Whether the goal already exists | Current source cannot edit an existing goal's title, description, category, or milestone text, nor add or remove individual milestones. Create the corrected goal, verify it, then handle the old one through whatever entry your installed version actually provides. |
 | All milestones are checked but the goal is not completed | The goal status | Milestones never complete the goal automatically. Explicitly change its status to 「已完成」. |

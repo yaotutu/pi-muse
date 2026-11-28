@@ -20,12 +20,12 @@ B 是 Pi Muse 品牌与内置默认虚拟形象的同一个角色。本目录只
 python3 docs/assets/brand/companion/build-pack.py
 ```
 
-脚本先核对原稿与母版哈希，再生成并验证八张 PNG。参数 `--output-dir <output-dir>` 可输出到独立目录；显式传入 `--mobile-assets <mobile-repo>/assets/images/avatar` 时，只会在八张全部检查通过后复制完整图片和清单，不做单张新旧混装。
+脚本先核对原稿与母版哈希，再生成并验证八张 PNG。参数 `--output-dir <output-dir>` 可输出到独立目录；显式传入 `--mobile-assets <client-asset-directory>` 时，只会在八张全部检查通过后复制完整图片和清单，不做单张新旧混装。
 
 脚本按画布边缘测量背景、保持封闭的白色道具，清理透明边缘并等比归一到同一 512px 画布与底部基线。它不是通用人像抠图框架；脚边阴影的处理只针对这批已确认原稿。
 
 ## 客户端边界
 
-客户端随包保存 PNG 与来源清单副本，运行时不读取服务端仓库文件或下载这些默认图。`builtin:penguin` 的选择 key 与状态机保持不变，变更的是完整默认资源。哈希、PNG 格式、实际透明像素、纸张中心和防裁切回归位于移动端 `tests/builtin-brand-assets.test.mjs`。
+接入端使用本包时，将八张 PNG 与来源清单纳入本端资源并做实际渲染检查。Flutter 当前未内置此包。旧 React Native 的打包路径与验收记录见[素材交接归档](../client-handoff.md)。
 
 水管工等服务端自定义包仍独立可选，不参与品牌或默认角色；旧 C 八图及探索素材已清理。本包是静态姿态图，不是视频。

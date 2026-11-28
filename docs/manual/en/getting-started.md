@@ -6,10 +6,10 @@ This manual was checked against the current repository source; source capabiliti
 
 ## Prerequisites {#prerequisites}
 
-- **Node.js**: `>= 24`
+- **Node.js**: `>= 24.18.0`
 - **pnpm**: `12.10.1`
 - **Large model service**: a usable `baseUrl`, model `id`, and provider `apiKey` compatible with Pi Muse's current pi `openai-completions` adapter. An OpenAI-compatible label does not guarantee support for every model or feature; see [Configuration](configuration.md). Image understanding also requires the configured model itself to accept images.
-- **Mobile client**: Android is the priority platform. The mobile steps in this manual were verified by source inspection, not as a test of a released APK.
+- **Mobile client**: a standalone Flutter Android client (repository `pi-muse-flutter`, package ID `com.pimuse.pi_muse_flutter`). Only Android packages are published; there is no iOS build. The mobile steps in this manual were verified by source inspection, not as a test of a released APK.
 
 ## Install and Configure {#install-and-configure}
 
@@ -81,29 +81,35 @@ Restarting the service does not rerun expired one-off reminders, and failed jobs
 
 ## Connect the Mobile Client {#connect-mobile-client}
 
-1. Install the client package matching your device architecture (such as the Flutter Android APK). Check that build's release notes first; do not assume every capability in current server source is already in the client build.
-   iOS users may download `app-release-unsigned.ipa` only when that asset is actually present in the selected release, then re-sign it using their own valid certificate and provisioning profile. An unsigned IPA cannot be installed directly. This is not App Store or TestFlight distribution and does not use the Android in-app updater.
+1. Install the client. Download the package that matches your device architecture from [Flutter Releases](https://github.com/yaotutu/pi-muse-flutter/releases):
+   - For a first install, or when you are unsure of the device architecture, download the universal `app-release.apk`.
+   - When the release provides split packages, pick `arm64-v8a`, `armeabi-v7a`, or `x86_64` for your device.
+   - Later installs must use the same package ID and signing certificate. If a development debug build is installed, uninstall it first (uninstalling clears the client's local data).
+   - Only Android release packages are published; there is no iOS build.
 2. Confirm the phone can reach the server:
    - The phone may connect directly over HTTP to a LAN or remote server. A domain, certificate, or HTTPS reverse proxy is not required.
    - Do not enter `localhost` or `127.0.0.1` on the phone. `localhost` refers to the phone itself, not the computer running the server.
    - On a LAN, enter the computer's actual address, such as `http://192.168.1.100:12330`, and allow inbound port `12330` through the computer firewall.
-3. Open Pi Muse and tap 「服务器连接」 on the disconnected home screen. When connected, tap the bottom 「设置」 (Settings) tab, then 「服务器连接」 (Server Connection) in the 「应用与连接」 (App and connection) group.
-4. On the「服务器连接」page, enter:
-   - 「服务器地址」: the server base address, without `/api`, `/docs`, or a trailing path slash.
-   - 「访问密钥」: the `server.accessKey` from the configuration file, not `model.apiKey`.
-5. Tap「保存」(Save). The app verifies the current address and access key before saving; failure leaves the previous configuration unchanged. On success, the panel closes and the connection status shows「已连接」.
-6. Optionally tap「测试连接」first. A successful test shows「连接正常」and「保存后生效」; testing does not save the configuration.
+3. Open Pi Muse:
+   - Before the first connection, the app shows a centered welcome sign-in screen. Enter the address and key there, then tap 「连接」 (Connect).
+   - Once connected, open 「设置」 (Settings) from the bottom bar and pick 「服务器连接」 (Server connection). The same form is used to inspect or change the address and key, and its button reads 「保存并连接」 (Save & connect).
+4. On the form, enter:
+   - 「服务器地址」 (Server address): the server base address, without `/api`, `/docs`, or a trailing path slash.
+   - 「访问密钥」 (Access key): the `server.accessKey` from the configuration file, not `model.apiKey`.
+5. Tap 「连接」 or 「保存并连接」. The client first exchanges the current address and access key for a session Token and writes the local configuration only after that succeeds; on failure the previous connection configuration is kept and is not overwritten.
+6. On failure, read the message on the form: 「访问密钥不正确，请核对后重试」 means the server rejected the key; 「连接未保存，请检查服务器地址和网络」 means the address format is invalid or the network is unreachable.
 
-While testing or verifying before a save, close the panel to cancel without saving the draft. A test can also be canceled with「取消测试」. Actual configuration writes or local cache cleanup must finish before closing. If you change to a different server address, the client first asks you to confirm clearing local business cache and old credentials; that action does not delete data on the remote server.
+The client stores only the server address and the Token issued by the server; the access key is never written to disk. When you switch to a different server address and the device still has a running reply or an unsent draft, the app first asks 「更换服务器连接？」 (Change server connection?), explaining that saving the new connection stops the in-progress reply on this device and clears local session drafts. That action does not delete any record on the server.
 
 ## Send a message and receive a reply {#send-first-real-reply}
 
-1. Tap 消息 (Messages) to enter main chat directly; there is no default-session selection step.
-2. Enter text and optionally attach images/text with that message. The model configuration and client must match the new server contract.
-3. Responses stream. File changes wait for complete preview and human approval; Stop binds main's current run.
-4. Synchronize authoritative history after unknown results rather than resending automatically. Messages and Settings are separate primary entries. Open the session list from Messages to start or switch conversations.
+1. Tap 聊天 (Chat) in the bottom bar to enter the main chat. Open the top-left menu for the session drawer to create or switch conversations; the current session name is shown centered at the top.
+2. Enter text and optionally tap 「添加附件」 (Add attachment) on the left of the composer to pick images or text files to send with that message.
+3. Replies stream into the conversation. The model's ordinary `write` / `edit` calls on workspace files land directly on disk and are no longer gated by per-operation approval; only controlled operations (for example `skills.save`) suspend the run and wait for a full preview plus human approval.
+4. While a reply is being generated, the composer shows 「停止回复」 (Stop reply). Entering the next message or adding an attachment changes it to 「停止并发送」 (Stop and send); the client sends the next message only after confirming the stop and syncing history.
+5. If the server did not save the message, the conversation shows 「服务器未保存这条消息，草稿已恢复」 and returns the text and attachments to the composer draft; if the draft slot is already taken, 「切换未发送草稿」 (Switch unsent drafts) recovers it. Do not resend blindly.
 
-See [Files and approvals](files-and-approvals.md) and [Conversations](conversations-and-agents.md).
+Tap 「会话详情」 (Session details) in the top right of the chat to open the execution records, approvals, and schedules panel for the current session; see [Conversations](conversations-and-agents.md). For attachment and security boundaries, see [Files and approvals](files-and-approvals.md).
 
 ## Network Security Boundaries {#network-security-boundaries}
 

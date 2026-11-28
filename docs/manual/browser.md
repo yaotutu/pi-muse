@@ -29,7 +29,7 @@ Pi Muse 提供**完整、带 GUI 的真实 Google Chrome**（固定 `headless: f
 ## 助手能力与安全边界 {#agent-and-security}
 
 - **统一 `browser` 工具**：支持 `status`、`tabs`（`list`/`new`/`close`/`activate`）、`navigate`、`back`/`forward`/`reload`、`snapshot`（无障碍树 + `ref`）、`screenshot`（JPEG 画面视觉回看）、`act`（1–20 步 `click`/`type`/`press`/`scroll`/`hover`/`select`）、`wait` 与 `request_handoff`。
-- **专用 `browser` 子代理角色**：内置角色 `assets/subagents/browser.md` 在 `subagent` 单任务模式下可用；`parallel` 并行子代理会自动剥离 `browser` 工具，避免多个子代理在共享标签页互相覆盖。
+- **专用 `browser` 子代理角色**：内置提示词位于 `prompts/subagents/browser.md`。可以通过 `subagent` 的 `single` 或 `chain` 模式调用。`parallel` 模式拒绝该子代理，以保证共享浏览器由单个子代理操作。
 - **不可信与隐私边界**：不向模型提供任意 JavaScript `evaluate`，也不暴露 cookie、localStorage 或密码原文；默认拦截回环与私网目标（本地测试可显式设 `tools.browser.allowPrivateTargets: true`）；网页文本与截图均视为不可信外部数据。
 
 相关参考：

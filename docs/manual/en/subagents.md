@@ -15,7 +15,7 @@ Pi Muse has one main assistant for everyday conversation, backed by a set of **s
 
 - **Stateless across invocations**: Every subagent runs inside an isolated in-memory session per call with no shared conversation history and creates no session directory. Once finished, it returns a concise result to the main assistant or writes structured outputs to its domain store.
 - **Automatic routing**: Just speak naturally in chat (e.g., ask about recent pickup codes, or browse a webpage). The main assistant routes the task to the matching subagent based on its declared capabilities and routing hint.
-- **Approval-gated rule edits**: When you ask to change SMS filtering rules in chat, the corresponding subagent reads and merges the existing file, then submits the full diff for your explicit approval before saving.
+- **Rule edits are ordinary workspace writes**: When you ask to change SMS filtering rules in chat, the corresponding subagent reads and merges the existing file and then writes the domain file. The write lands directly on disk but keeps path boundaries, symlink refusal, and concurrent version checks; only controlled writes such as `skills.save` need a separate human confirmation.
 
 ## Output Channels & Chat Visibility {#output-and-visibility}
 
@@ -30,4 +30,4 @@ The server exposes all registered subagents via `GET /api/subagents`, `GET /api/
 - Full built-in system prompts, bound tools, skills, and opt-in MCP bindings
 - Linked user instruction files (`AGENTS.md`), `include:` diagnostics, and consolidated habits
 
-To edit explicit SMS rules, use Settings, Workspace Files (`subagents/sms/AGENTS.md`), or ask the assistant in chat to propose an approved update.
+To edit explicit SMS rules, edit the SMS domain instructions under 「设置 → Subagent」 (Settings → Subagent), read and write `subagents/sms/AGENTS.md` through `/api/information/preferences`, or ask the assistant in chat to propose an update.
