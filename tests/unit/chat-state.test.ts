@@ -36,6 +36,25 @@ test("chat stream reuses the tool placeholder when text starts with the same ass
   assert.equal(stream.messages[0]?.streaming, false);
 });
 
+test("Web chat without an agenda view retains reply text when references arrive", () => {
+  const id = "assistant-run";
+  const text = "今天的安排：交电费";
+  const references = [{
+    kind: "agenda_item" as const, id: "9ea6fc95-1e44-4f13-983a-c71bdfe6140c",
+    text: "交电费", start: text.indexOf("交电费"), end: text.length,
+  }];
+  const stream = new StreamAggregator([]);
+  stream.push({ type: "TEXT_MESSAGE_START", role: "assistant", messageId: id });
+  stream.push({ type: "TEXT_MESSAGE_CONTENT", messageId: id, delta: text });
+  stream.push({ type: "TEXT_MESSAGE_END", messageId: id });
+  stream.push({ type: "CUSTOM", name: "business_references", value: { messageId: id, content: text, references } });
+  assert.equal(stream.messages.length, 1);
+  assert.equal(stream.messages[0]?.text, text);
+  assert.equal(stream.messages[0]?.agendaReceipt, undefined);
+  const history = projectHistory([{ id, role: "assistant", content: text, references }]);
+  assert.equal(history[0]?.text, text);
+});
+
 test("chat snapshot clears detached stream state before later tool and text events", () => {
   const stream = new StreamAggregator([]);
   stream.push({ type: "TOOL_CALL_START", parentMessageId: "old", toolCallId: "call", toolCallName: "old" });

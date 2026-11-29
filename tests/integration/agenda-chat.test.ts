@@ -54,7 +54,7 @@ test("Agenda delegates with only its fixed tools and persists one receipt per sa
   const input = await runInput("agenda-create", "AGENDA-FIXTURE");
   const live = await readRun(input);
   assert.equal(live.at(-1)?.type, "RUN_FINISHED");
-  const receipts = live.filter((event) => event.type === "CUSTOM");
+  const receipts = live.filter((event) => event.type === "CUSTOM" && event.name === "agenda_receipt");
   assert.equal(receipts.length, 1);
   const receipt = receipts[0]!.value;
   assert.equal(receipt.kind, "reminder_created");
@@ -85,21 +85,21 @@ test("Agenda delegates with only its fixed tools and persists one receipt per sa
   const replay = await readRun(input);
   const replayed = replay.find((event) => event.type === "MESSAGES_SNAPSHOT");
   assert.deepEqual(replayed?.messages.filter((message) => message.agendaReceipt).map((message) => message.agendaReceipt), [receipt]);
-  assert.ok(!replay.some((event) => event.type === "CUSTOM"));
+  assert.ok(!replay.some((event) => event.type === "CUSTOM" && event.name === "agenda_receipt"));
   assert.equal(model.requests.length, requestCount);
   assert.equal(changes, 1);
 
   const rejected = await readRun(await runInput("agenda-invalid", "AGENDA-FIXTURE invalid"));
-  assert.ok(!rejected.some((event) => event.type === "CUSTOM"));
+  assert.ok(!rejected.some((event) => event.type === "CUSTOM" && event.name === "agenda_receipt"));
   assert.equal(changes, 1);
   const emptyUpdate = await readRun(await runInput("agenda-update-empty", "AGENDA-FIXTURE empty-update"));
-  assert.ok(!emptyUpdate.some((event) => event.type === "CUSTOM"));
+  assert.ok(!emptyUpdate.some((event) => event.type === "CUSTOM" && event.name === "agenda_receipt"));
   assert.equal(changes, 1);
   const missingId = await readRun(await runInput("agenda-move-invalid", "AGENDA-FIXTURE move missing-id"));
-  assert.ok(!missingId.some((event) => event.type === "CUSTOM"));
+  assert.ok(!missingId.some((event) => event.type === "CUSTOM" && event.name === "agenda_receipt"));
   assert.equal(changes, 1);
   const moved = (await readRun(await runInput("agenda-move", "AGENDA-FIXTURE move")))
-    .filter((event) => event.type === "CUSTOM");
+    .filter((event) => event.type === "CUSTOM" && event.name === "agenda_receipt");
   assert.equal(moved.length, 1);
   const moveReceipt = moved[0]!.value;
   assert.equal(moveReceipt.itemId, item.id);
@@ -111,12 +111,12 @@ test("Agenda delegates with only its fixed tools and persists one receipt per sa
   assert.equal(new Date(moveReceipt.when!).getTime() - new Date(receipt.when!).getTime(), 7 * 60 * 60_000);
   assert.equal(changes, 2);
   const failed = await readRun(await runInput("agenda-failed-reply", "AGENDA-FIXTURE 工具后失败"));
-  const retained = failed.find((event) => event.type === "CUSTOM");
+  const retained = failed.find((event) => event.type === "CUSTOM" && event.name === "agenda_receipt");
   assert.ok(retained);
   assert.equal(failed.at(-1)?.type, "RUN_ERROR");
   assert.equal(changes, 3);
   const split = (await readRun(await runInput("agenda-two-tools", "AGENDA-FIXTURE split")))
-    .filter((event) => event.type === "CUSTOM");
+    .filter((event) => event.type === "CUSTOM" && event.name === "agenda_receipt");
   assert.equal(split.length, 1);
   assert.equal(split[0]!.value.kind, "reminder_created");
   assert.ok(split[0]!.value.when);

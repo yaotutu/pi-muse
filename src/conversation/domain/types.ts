@@ -1,4 +1,5 @@
 import type { AgendaReceipt } from "../../shared/agenda-receipt.js";
+import type { BusinessReference, BusinessReferenceUpdate } from "../../shared/business-reference.js";
 import type {
   ConversationAttachment,
   ConversationAttachmentInput,
@@ -33,6 +34,7 @@ export type ConversationTurn = {
 export type ConversationResult = {
   runId: string;
   status: "completed" | "failed" | "aborted";
+  references?: BusinessReference[];
 };
 export type ConversationRecords = {
   turns: ConversationTurn[];
@@ -52,6 +54,7 @@ export type HistoryMessage =
       role: "assistant";
       content: string;
       agendaReceipt?: AgendaReceipt;
+      references?: BusinessReference[];
       toolCalls?: {
         id: string;
         type: "function";
@@ -107,5 +110,6 @@ export type ConversationEvent =
   | { type: "run_finished"; sessionId?: string; runId: string }
   | { type: "run_error"; code: string; message: string }
   | { type: "agenda_receipt"; receipt: AgendaReceipt }
+  | { type: "business_references"; update: BusinessReferenceUpdate }
   | { type: "history_snapshot"; messages: ConversationHistory }
   | { type: "text_end"; assistantId: string };

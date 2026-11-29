@@ -293,7 +293,7 @@ export const createService = async (rawConfig: Config, options: { sharedSkillsDi
             listener({ id: approval.id, pending: approval.status === "pending" });
           }
         }),
-        openSession: async ({ runId, status, userText, recordAgendaReceipt }) => {
+        openSession: async ({ runId, status, userText, recordAgendaReceipt, recordBusinessReferences }) => {
           await touchSession(sessionId);
           const execution = createPiExecution(
             await openPi({
@@ -302,6 +302,7 @@ export const createService = async (rawConfig: Config, options: { sharedSkillsDi
               runId,
               userText,
               recordAgendaReceipt,
+              recordBusinessReferences,
               status,
               presentation,
               modelRuntime,

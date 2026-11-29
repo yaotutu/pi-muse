@@ -25,9 +25,11 @@ This guide explains the 「日程」 (Agenda) capability: one set of **items** c
 6. Open an item to change its title, notes, schedule, and deadline, and to 标记完成 (Mark complete) or 重新打开 (Reopen). The pin icon at the end of a list row pins or unpins the item.
 7. The list is ordered by schedule time, falling back to the deadline, earliest first; items with neither come last.
 
-## Record Items in Chat {#use-in-chat}
+## View and Record Items in Chat {#use-in-chat}
 
 The main assistant routes explicit agenda requests to the Agenda Assistant. Each call runs in a clean in-memory session with no inherited chat history, and its tool set is fixed to five tools: item search, create, update, reminder management, and the current-time query.
+
+Ask “What's on my agenda today?” and the reply shows linked item names when your server and Android client support chat references. You can open both completed and unfinished items. Tap a name to read the latest details, then go back to pick up where you left off in the chat. The links are still available when you reopen the conversation.
 
 - 「提醒我交电费」 (Remind me to pay the electricity bill): creates an unfinished item. Without a date it asks no follow-up question and adds no reminder.
 - 「周五提醒我交电费」 (Remind me on Friday to pay the electricity bill): the assistant first checks the server's date and time zone, then stores a reminder. When you give a date without a time, the server uses 09:00. Follow up with “Move it to four in the afternoon” to update that same Friday reminder.

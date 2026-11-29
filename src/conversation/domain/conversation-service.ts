@@ -1,3 +1,5 @@
+import type { BusinessReferenceCandidate, BusinessReferenceUpdate } from "../../shared/business-reference.js";
+import { bindBusinessReferences } from "./business-references.js";
 import type { AgendaReceipt } from "../../shared/agenda-receipt.js";
 import { isMeaningfulExecutionRun, type SessionStatus, type StatusRun, type RunOutcome } from "./session-status.js";
 import { ConversationError, rejectConversation } from "./errors.js";
@@ -37,6 +39,7 @@ type ActiveRun = {
   textBuffer: string;
   started: boolean;
   historyNotified: boolean;
+  referenceUpdate?: BusinessReferenceUpdate;
 };
 // 会话只管理唯一的运行锁和生命周期；执行与历史由组合入口注入，不持有 SDK/store。
 export function createConversation(
@@ -334,6 +337,8 @@ export function createConversation(
     let toolReturned = false;
     const checkpoint = historyPort.checkpoint();
     let turnRecorded = false;
+    const candidates: BusinessReferenceCandidate[] = [];
+    let candidatesOverflow = false;
     const agendaReceipts: AgendaReceipt[] = [];
     const recordAgendaReceipt = (receipt: AgendaReceipt) => {
       // 创建后在本轮追加提醒时，只展示最终保存结果，沿用首条回执的 ID。
@@ -392,6 +397,11 @@ export function createConversation(
             runId: running.runId, status: running.status, userText: turn.text,
             // 等 SDK 完成或退出本轮之后再把回执加入聊天历史。
             recordAgendaReceipt,
+            recordBusinessReferences: (batch) => {
+              // 超限时整轮回退为正文，避免遗漏同名记录后错误生成引用。
+              if (candidates.length + batch.length > 1000) candidatesOverflow = true;
+              if (!candidatesOverflow) candidates.push(...batch);
+            },
           });
           if (running.reason)
             throw new ConversationError(running.reason, "Response cancelled");
@@ -436,10 +446,20 @@ export function createConversation(
             );
           status = "completed";
           endText();
+          const reply = candidates.length && !candidatesOverflow
+            ? history().findLast((message) => message.role === "assistant" && message.id === turn.assistantId)
+            : undefined;
+          const references = reply && reply.content.length <= MAX_STREAM_TEXT_BUFFER
+            ? bindBusinessReferences(reply.content, candidates) : [];
           historyPort.appendResult({
             runId: input.runId,
             status,
+            ...(references.length ? { references } : {}),
           } satisfies ConversationResult);
+          if (reply && references.length) {
+            running.referenceUpdate = { messageId: reply.id, content: reply.content, references };
+            emitEvent({ type: "business_references", update: running.referenceUpdate });
+          }
           flushAgendaReceipts();
           await finishStatus(running, currentSessionId, "succeeded");
         }
@@ -523,6 +543,7 @@ export function createConversation(
     if (running.textBuffer.length > 0) {
       emit({ type: "text_delta", delta: running.textBuffer });
     }
+    if (running.referenceUpdate) emit({ type: "business_references", update: running.referenceUpdate });
     running.subscribers.add(emit);
     return {
       done: running.done,

@@ -134,6 +134,7 @@ export type SubagentChatRunContext = {
   signal?: AbortSignal;
   onProgress?: (text: string) => void;
   recordAgendaReceipt?: (receipt: AgendaReceipt) => void;
+  recordBusinessReferences?: import("../../../shared/business-reference.js").RecordBusinessReferences;
   /** 由 session-factory 绑定的版本校验人工审批写入器，仅在聊天路由态下提供。 */
   writeWorkspaceFile?: (
     path: string,

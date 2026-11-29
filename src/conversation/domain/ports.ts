@@ -59,7 +59,13 @@ export type ConversationDependencies = {
     runId: string,
     listener: (change: { id: string; pending: boolean }) => void,
   ) => () => void;
-  openSession: (context: { runId: string; status?: StatusRun; userText?: string; recordAgendaReceipt?: (receipt: AgendaReceipt) => void }) => Promise<ConversationExecution>;
+  openSession: (context: {
+    runId: string;
+    status?: StatusRun;
+    userText?: string;
+    recordAgendaReceipt?: (receipt: AgendaReceipt) => void;
+    recordBusinessReferences?: import("../../shared/business-reference.js").RecordBusinessReferences;
+  }) => Promise<ConversationExecution>;
   /** PI 无关的消息业务层；负责 metadata/feedback 投影与独立反馈存储。 */
   messages: MessageFeedbackSession;
 };

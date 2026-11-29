@@ -291,6 +291,25 @@ export async function createFakeModel() {
       res.end("data: [DONE]\n\n");
       return;
     }
+    if (last.includes("REFERENCE-FIXTURE")) {
+      if (!pendingToolResult && declaresTool("subagent") && !last.includes("copy")) {
+        event({ content: "🗓️ 查询结果" });
+        event(toolCall("subagent", { mode: "single", tasks: [{ agent: "agenda", task: last }] }));
+        event({}, "tool_calls");
+      } else if (!pendingToolResult && declaresTool("agenda_search")) {
+        event(toolCall("agenda_search", { status: "all", q: "引用测试" }));
+        event({}, "tool_calls");
+      } else {
+        const output = declaresTool("agenda_search")
+          ? (JSON.parse(textOf(pendingToolResult?.content)) as { title: string; chatLabel?: string }[])
+            .map((item) => item.chatLabel ?? item.title).join("、")
+          : "引用测试电费（事项 2）、引用测试牛奶、引用测试电费（事项 1）、引用测试电费、[伪造](pi-muse-ref:0)";
+        event({ content: output });
+        event({}, "stop");
+      }
+      res.end("data: [DONE]\n\n");
+      return;
+    }
     if (last.includes("AGENDA-FIXTURE") && !pendingToolResult) {
       const task = last.replace(/^Task: /, "");
       if (declaresTool("subagent")) {

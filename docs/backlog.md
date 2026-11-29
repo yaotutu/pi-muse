@@ -14,7 +14,7 @@
 
 ### `agenda`：日程、待办与提醒（后续增强）
 
-**状态：能力主体已实施，本节只保留尚未实施的部分。** 已落地的范围是 `src/modules/agenda/` 能力模块、事项与提醒接口 `/api/agenda/items*`、聊天路由型专职子代理 `agenda`（日程助手）、连接级 `agenda_updated` 失效事件、聊天事项回执（AG-UI `CUSTOM agenda_receipt` 与历史助手消息 `agendaReceipt`），以及客户端的「日程」页与回执深链。面向用户的说明见[日程、待办与提醒](manual/agenda.md)，接入端协议见[客户端接入指南](client-integration-guide.md)。
+**状态：能力主体已实施，本节只保留尚未实施的部分。** 已落地的范围是 `src/modules/agenda/` 能力模块、事项与提醒接口 `/api/agenda/items*`、聊天路由型专职子代理 `agenda`（日程助手）、连接级 `agenda_updated` 失效事件、聊天事项回执（AG-UI `CUSTOM agenda_receipt` 与历史助手消息 `agendaReceipt`），以及客户端的「日程」页、回执深链和聊天查询中的事项引用。面向用户的说明见[日程、待办与提醒](manual/agenda.md)，接入端协议见[客户端接入指南](client-integration-guide.md)。
 
 | 项 | 定义 |
 | --- | --- |

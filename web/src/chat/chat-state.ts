@@ -161,6 +161,13 @@ export class StreamAggregator {
         break;
       }
       case "CUSTOM": {
+        if (event.name === "business_references") {
+          // 联调台没有日程视图，仍用权威正文更新已有消息。
+          const { messageId, content } = event.value;
+          const reply = this.messages.find((message) => message.role === "assistant" && message.id === messageId);
+          if (reply) reply.text = content;
+          break;
+        }
         const receipt = event.value;
         if (!this.messages.some((message) => message.id === receipt.id)) {
           this.messages.push({ id: receipt.id, role: "assistant", text: "", toolCalls: [], agendaReceipt: receipt });

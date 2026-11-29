@@ -41,6 +41,9 @@ export const createEventProjector = (
       case "agenda_receipt":
         emit({ type: EventType.CUSTOM, name: "agenda_receipt", value: event.receipt } as BaseEvent);
         break;
+      case "business_references":
+        emit({ type: EventType.CUSTOM, name: "business_references", value: event.update } as BaseEvent);
+        break;
       case "history_snapshot":
         emit({ type: EventType.MESSAGES_SNAPSHOT, messages: presentation ? presentation.presentHistory(event.messages) : event.messages });
         break;

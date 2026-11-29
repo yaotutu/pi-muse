@@ -549,6 +549,23 @@ test("docs: notification stream documents the client sync protocol and keeps eve
   assert.ok(Object.hasOwn(conv.responses["200"].content["application/json"].schema.properties, "lastRun"));
 });
 
+test("docs: chat references are exposed by both chat streams and conversation history", () => {
+  const { paths } = runOperations();
+  const run = paths["/api/conversation/run"]!.post!;
+  const stream = paths["/api/conversation/stream"]!.get!;
+  for (const operation of [run, stream]) {
+    const custom = operation.responses["200"]?.["x-sse-events"]?.CUSTOM;
+    assert.match(JSON.stringify(custom), /business_references/);
+    assert.match(JSON.stringify(custom), /agenda_receipt/);
+  }
+  const history = responseSchema(paths["/api/conversation"]!.get!);
+  const message = history.properties?.messages?.items;
+  const references = message?.properties?.references;
+  assert.equal(references?.type, "array");
+  assert.ok(!message?.required?.includes("references"), "old messages may omit references");
+  assert.deepEqual(Object.keys(references.items?.properties ?? {}).sort(), ["end", "id", "kind", "start", "text"]);
+});
+
 test("docs: /api/events SSE schema carries bounded runtime, presence and invalidation events", () => {
   const doc = buildOpenApiDocument();
   const op = (doc.paths as Record<string, Record<string, Record<string, unknown>>>)["/api/events"]?.get;

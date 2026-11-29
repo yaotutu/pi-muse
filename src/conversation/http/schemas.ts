@@ -1,3 +1,4 @@
+import { BUSINESS_REFERENCE_KINDS, referencesMatchContent } from "../../shared/business-reference.js";
 import { AGENDA_RECEIPT_KINDS } from "../../shared/agenda-receipt.js";
 import { z } from "zod";
 import { isSessionId } from "../domain/session-id.js";
@@ -118,6 +119,21 @@ export const agendaReceiptSchema = z.strictObject({
   id: z.string(), itemId: z.string(), title: z.string(),
   kind: z.enum(AGENDA_RECEIPT_KINDS), when: z.string().optional(), timeZone: z.string().optional(),
 }).describe("已保存事项的操作回执；卡片按 id 去重，查看或修改按 itemId 读取事项。");
+const businessReference = z.strictObject({
+  kind: z.enum(BUSINESS_REFERENCE_KINDS).describe("业务对象类型"),
+  id: z.uuid().describe("业务记录的稳定 ID"),
+  text: z.string().min(1).describe("对应的原文"),
+  start: z.number().int().nonnegative().describe("正文中的 UTF-16 起始位置，包含"),
+  end: z.number().int().positive().describe("正文中的 UTF-16 结束位置，排除"),
+});
+const businessReferences = z.array(businessReference).min(1).max(100);
+export const businessReferenceUpdateSchema = z.strictObject({
+  messageId: z.string().describe("对应的助手消息 ID"),
+  content: z.string().describe("绑定引用的完整权威正文，替换流中已渲染的文本"),
+  references: businessReferences,
+}).refine(({ content, references }) => referencesMatchContent(content, references), {
+  path: ["references"], message: "Reference spans must match assistant content",
+});
 export const chatMessage = z.strictObject({
   id: z.string(),
   role: z.enum(["user", "assistant", "tool"]),
@@ -135,6 +151,7 @@ export const chatMessage = z.strictObject({
     )
     .optional(),
   agendaReceipt: agendaReceiptSchema.optional().describe("仅服务端生成的事项回执消息；不是助手正文。"),
+  references: businessReferences.optional().describe("已绑定到助手正文的业务对象引用，按起点排序。"),
   toolCallId: z.string().optional().describe("role=tool 时对应的调用 ID"),
   isError: z.boolean().optional().describe("仅 role=tool；true 表示工具执行失败，不可反馈"),
   attachments: z.array(conversationAttachment).optional().describe("仅 role=user；按提交顺序返回元数据，文本正文不回灌到普通气泡"),
@@ -143,6 +160,9 @@ export const chatMessage = z.strictObject({
 }).superRefine((message, context) => {
   if (message.role !== "assistant" && message.agendaReceipt)
     context.addIssue({ code: "custom", message: "agendaReceipt is only valid on assistant messages" });
+  if (message.references && (message.role !== "assistant" || message.agendaReceipt ||
+      !referencesMatchContent(message.content ?? "", message.references)))
+    context.addIssue({ code: "custom", path: ["references"], message: "Reference spans must match assistant content" });
   if (message.role !== "user" && message.attachments)
     context.addIssue({ code: "custom", message: "attachments are only valid on user messages" });
   if (message.attachments?.some((attachment) => attachment.kind !== "image" && attachment.image))

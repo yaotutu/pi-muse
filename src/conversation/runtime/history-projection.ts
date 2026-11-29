@@ -11,6 +11,7 @@ import {
   type ConversationResult,
   type ConversationTurn,
 } from "../domain/types.js";
+import { referencesMatchContent, type BusinessReference } from "../../shared/business-reference.js";
 import type { ConversationAttachmentView } from "../domain/attachments.js";
 import type { MessageExecutionFact } from "../messages/types.js";
 import type { DreamMessage } from "../../modules/dream/domain/types.js";
@@ -117,6 +118,7 @@ export const projectConversationHistory = (
         id: string;
         role: "assistant";
         content: string;
+        references?: BusinessReference[];
         toolCalls?: NonNullable<
           Extract<HistoryMessage, { role: "assistant" }>["toolCalls"]
         >;
@@ -127,6 +129,13 @@ export const projectConversationHistory = (
     if (entry.type === "custom" && entry.customType === TURN_ENTRY_TYPE) {
       turn = entry.data as ConversationTurn;
       merged = undefined;
+    }
+    if (entry.type === "custom" && entry.customType === RESULT_ENTRY_TYPE && merged && turn) {
+      const result = entry.data as ConversationResult;
+      if (result.runId === turn.runId && merged.id === turn.assistantId && result.status === "completed" &&
+        result.references?.length && referencesMatchContent(merged.content, result.references)) {
+        merged.references = result.references;
+      }
     }
     if (entry.type !== "message" || omitted.has(entry.id)) continue;
     const { message } = entry;

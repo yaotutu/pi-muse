@@ -48,6 +48,7 @@ import { createStatusObserver } from "../../conversation/runtime/status-observer
  */
 export type PiDeps = {
   recordAgendaReceipt?: (receipt: import("../../shared/agenda-receipt.js").AgendaReceipt) => void;
+  recordBusinessReferences?: import("../../shared/business-reference.js").RecordBusinessReferences;
   config: Config;
   layout: DataLayout;
   /** 组合层预构建的 runtime（provider/key 已注册）；每轮重建只浪费 I/O。 */
@@ -275,6 +276,7 @@ export async function openPi(deps: PiDeps) {
             signal,
             onProgress: (text) => update({ agent: agent.id, task, output: text }),
             recordAgendaReceipt: deps.recordAgendaReceipt,
+            recordBusinessReferences: deps.recordBusinessReferences,
             writeWorkspaceFile: writable
               ? async (path, content, toolCallId, writeSignal, toolContext) => {
                   const res = await writable.execute(

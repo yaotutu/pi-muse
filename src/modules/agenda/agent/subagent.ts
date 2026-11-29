@@ -95,7 +95,10 @@ const agendaTool = <S extends z.ZodType>(
   });
 };
 
-const createTools = (agenda: AgendaService, record?: SubagentChatRunContext["recordAgendaReceipt"]) => {
+const createTools = (
+  agenda: AgendaService,
+  context?: Pick<SubagentChatRunContext, "recordAgendaReceipt" | "recordBusinessReferences">,
+) => {
   const saved = (
     item: AgendaItem | undefined,
     kind: AgendaReceipt["kind"],
@@ -103,12 +106,27 @@ const createTools = (agenda: AgendaService, record?: SubagentChatRunContext["rec
     timeZone = agenda.timeZone,
   ) => {
     if (!item) throw new AgendaError("NOT_FOUND", "The agenda item or reminder no longer exists");
-    record?.({ id: randomUUID(), itemId: item.id, title: item.title, kind, ...(when ? { when, timeZone } : {}) });
+    context?.recordAgendaReceipt?.({ id: randomUUID(), itemId: item.id, title: item.title, kind, ...(when ? { when, timeZone } : {}) });
     return item;
   };
   return [
     currentTimeTool,
-    agendaTool("agenda_search", "Find matching saved agenda items by title or notes, including older items. Omit q to browse. Default status is open.", agendaItemsQuerySchema, (query) => agenda.list(query)),
+    agendaTool("agenda_search", "Find matching saved agenda items by title or notes, including older items. Omit q to browse. Default status is open.", agendaItemsQuerySchema, async (query) => {
+      const items = await agenda.list(query);
+      const titleCounts = new Map<string, number>();
+      const titleOccurrences = new Map<string, number>();
+      for (const { title } of items) titleCounts.set(title, (titleCounts.get(title) ?? 0) + 1);
+      const results = items.map((item) => {
+        if (titleCounts.get(item.title) === 1) return { item, label: undefined };
+        const occurrence = (titleOccurrences.get(item.title) ?? 0) + 1;
+        titleOccurrences.set(item.title, occurrence);
+        return { item, label: `${item.title}（事项 ${occurrence}）` };
+      });
+      context?.recordBusinessReferences?.(results.map(({ item, label }) => ({
+        kind: "agenda_item", id: item.id, title: item.title, label,
+      })));
+      return results.map(({ item, label }) => label ? { ...item, chatLabel: label } : item);
+    }),
     agendaTool("agenda_create", "Create one agenda item with independent optional schedule, due date and reminders. For a NEW dated reminder, include reminders in this call (example: reminders: [{kind: absolute, date: YYYY-MM-DD}]); a title alone creates an undated open item.", createInput, async ({ title, notes, reminders, ...times }) => {
       const item = await agenda.create({ title, notes, reminders, ...timeFields(times) });
       const firstReminder = item.reminders[0];
@@ -154,6 +172,7 @@ export const createAgendaSubagent = ({ agenda, config, layout, modelRuntime }: A
   routingHint: "Always delegate personal to-dos, appointments, deadlines, one-off personal reminders and explicit item completions to `agenda` before replying. " +
     "For example, ‘提醒我交电费’ is an undated to-do; delegate immediately without asking for a time. ‘周五提醒我交电费’ is a personal reminder; delegate immediately without asking for an hour. " +
     "‘周五下午三点看牙’ is an appointment, ‘最晚周五交’ is a deadline, and ‘电费交了’ explicitly completes a to-do. " +
+    "For agenda queries, preserve exact titles or returned disambiguating chat labels in the reply. " +
     "For follow-up edits, pass the target and timing from the conversation, along with the user's exact change and any known item ID. " +
     "Report the saved reminder time and app status without promising a push notification or future message. Ordinary life updates without an item action do not require a write.",
   triggers: ["chat"],
@@ -166,6 +185,6 @@ export const createAgendaSubagent = ({ agenda, config, layout, modelRuntime }: A
   runChatTask: (task, ctx) => runStatelessChatSubagent({ config, layout, modelRuntime }, {
     id: "agenda", task, ctx,
     systemPrompt: loadPrompt(promptPath),
-    tools: createTools(agenda, ctx.recordAgendaReceipt),
+    tools: createTools(agenda, ctx),
   }),
 });
