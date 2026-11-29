@@ -18,14 +18,14 @@ A goal itself does not execute a plan, create scheduled jobs, monitor pages, or 
 
 1. In any session chat, explicitly ask the model to act on goals, for example “Create a goal: clear the inbox weekly, with two milestones” or “Change goal ×× to paused”.
 2. The model executes through the `goal` tool; the tool result is authoritative. A verbal promise is not proof of creation or change — ask the model to list goals again to verify.
-3. Goals are global records: creating or changing one in any session affects all sessions. Switching sessions does not lose or duplicate goals.
+3. Provide a non-empty title when creating a goal. Each milestone you provide also needs a non-empty title. Changes made in any session update the same global record.
 
 Using the `goal` tool in chat is model execution and incurs model-call costs. When a write result is unknown, ask for a read-back of the list and verify before issuing the instruction again; do not repeat the same command in a loop.
 
 ## Visible Results {#visible-results}
 
 - A new goal is saved as a global goal with the initial status 「进行中」 (in progress).
-- 「进行中」 goals can be queried on demand through the `goal` tool and remain available to every session; paused, completed, and archived goals are no longer supplied as active.
+- The `goal` tool lists goals in every status and their milestone progress on demand.
 - Milestone checks change the progress and next unfinished milestone returned by the next query.
 - Setting a goal to 「已完成」 automatically checks every unfinished milestone. Conversely, checking every milestone does not automatically complete the goal; completion requires an explicit status change.
 
@@ -34,8 +34,8 @@ Using the `goal` tool in chat is model execution and incurs model-call costs. Wh
 | Symptom | Check | Action |
 | --- | --- | --- |
 | Cannot find a goals page | Current client navigation | The current client has no standalone goal-management entry. This is expected; existing goal data and server capabilities are retained and can be managed through the `/api/goals` endpoints. |
-| A goal does not influence answers | Whether its status is 「进行中」 | Only active goals are available to the `goal` tool. Completed or archived goals are no longer supplied. |
-| You want to change goal details | Whether the goal already exists | Current source cannot edit an existing goal's title, description, category, or milestone text, nor add or remove individual milestones. Create the corrected goal, verify it, then handle the old one through whatever entry your installed version actually provides. |
+| A goal is missing from a reply | Whether the assistant queried goals | Ask the assistant to list your goals. You can specify the status you want to see. |
+| You want to change a goal’s title, description, or category | Which entry point you are using | Use the goal update endpoint under `/api/goals`. The chat tool supports creating and listing goals, toggling milestones, and changing status. |
 | All milestones are checked but the goal is not completed | The goal status | Milestones never complete the goal automatically. Explicitly change its status to 「已完成」. |
 | The model claims creation but nothing changed | Tool receipts and read-back | Trust the goal list read back from the server. For an unknown result, verify first; do not resend automatically. |
 | Goals remain visible after switching sessions | Whether the goal is global | This is expected. Global goals affect all sessions, and deleting a session does not delete goals. |

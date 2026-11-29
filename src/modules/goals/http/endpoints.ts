@@ -18,7 +18,7 @@ export const goalsEndpoints: EndpointSpec[] = [
   {
     operationId: "createGoal",
     method: "post", path: "/api/goals", tag: "目标", summary: "创建目标（可含里程碑）",
-    hint: "新建目标，初始状态为 active；active 目标每轮注入对话（标题+进度+下一里程碑），助手规划类回答会引用。",
+    hint: "新建目标，初始状态为 active。标题及里程碑标题去除首尾空白后须非空。无效输入返回 400。目标为全局记录，助手按需通过 goal 工具读取。",
     auth: true, request: createGoalSchema, response: goalView,
   },
   {

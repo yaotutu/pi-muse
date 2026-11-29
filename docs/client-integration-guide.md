@@ -238,7 +238,7 @@ Pi Muse 是**单进程、单用户、单一助手身份、多会话上下文、�
   - 仅 `metadata.feedbackAvailable === true` 的 `user` 或 `assistant` 消息（含历史推送通知）可设置互斥 `like`/`dislike`、独立收藏 `saved` 或多条评论，并支持按 `saved` / `reaction` 条件检索列表（`tool` 消息与正在生成中的流式占位消息不可反馈）。
   - 请求必须带上当前 `piSessionId`；若会话已重置，服务端返回 `409`。
 - **长期目标、记忆与 Dream（`/api/goals*`、`/api/memories*`、`/api/dream*`，`rich-ui` / `webhook`）**：
-  - 均为实例全局管理。激活态目标（`active`）会摘要注入每轮对话；长期记忆上限 500 条（满额返回 `409`）按需被模型检索；Dream 每两小时整理一次对话并产出待决建议（`pending`），调用 `POST /api/dream/pending/:pendingId` 应用（`apply`）或丢弃（`dismiss`）时即使建议来自已删专题会话，也只写入全局目标，绝不借此重建已删会话。
+  - 均为实例全局管理。目标由助手通过 `goal` 工具按需查询；长期记忆上限 500 条（满额返回 `409`）按需被模型检索；Dream 每两小时整理一次对话并产出待决建议（`pending`），调用 `POST /api/dream/pending/:pendingId` 应用（`apply`）或丢弃（`dismiss`）时即使建议来自已删专题会话，也只写入全局目标，绝不借此重建已删会话。
 - **游标分页通用规范（全端适用）**：
   - 适用于执行记录（`/api/runs`）、审批历史（`/api/approvals`）、信息条目/run（`/api/information/items|runs`）和模型追踪（`/api/traces`）。
   - `cursor` / `nextCursor` 是绑定了当次过滤条件的不透明字符串，翻页时原样回传即可；**只要切换了任何过滤参数，必须清空旧 `cursor` 从第一页重新拉取**，否则会返回 `400`。此类分页不冻结快照，新增项出现在第一页。

@@ -51,16 +51,43 @@ test("registered goal tool and HTTP routes use the same goal service", async (t)
   });
   const tool = tools.find(({ name }) => name === "goal");
   assert.ok(tool);
-  const created = await request("/api/goals", { method: "POST", body: JSON.stringify({ title: "Test shared goal" }) });
+  const execute = (id: string, input: Record<string, unknown>) =>
+    tool.execute(id, input, undefined, undefined, {} as never);
+  for (const input of [{ title: "   " }, { title: "In range", milestones: [" "] }, { title: "x".repeat(161) }]) {
+    const rejected = await request("/api/goals", { method: "POST", body: JSON.stringify(input) });
+    assert.equal(rejected.status, 400);
+    assert.equal((await execute("goal-invalid", { action: "create", ...input })).isError, true);
+  }
+  assert.deepEqual(goalsResponse.parse(await (await request("/api/goals")).json()).goals, []);
+
+  const created = await request("/api/goals", {
+    method: "POST", body: JSON.stringify({ title: "Test shared goal", milestones: ["First", "Second"] }),
+  });
   assert.equal(created.status, 200);
   const goal = goalView.parse(await created.json());
-  const result = await tool.execute("goal-status", {
-    action: "status", goalId: goal.id, title: goal.title, status: "completed",
-  }, undefined, undefined, {} as never);
-  assert.ok(!result.isError);
-  const read = await request(`/api/goals/${goal.id}`);
-  assert.equal(read.status, 200);
-  assert.equal(goalView.parse(await read.json()).status, "completed");
+  const list = await execute("goal-list", { action: "list" });
+  const text = list.content.find((content) => content.type === "text")?.text ?? "";
+  const { goals: listed } = JSON.parse(text) as {
+    goals: { goalId: string; milestones: { milestoneId: string }[] }[];
+  };
+  assert.equal(listed.length, 1);
+  const { goalId, milestones } = listed[0]!;
+  const milestoneId = milestones[0]?.milestoneId;
+  assert.equal(goalId, goal.id);
+  assert.equal(milestoneId, goal.milestones[0]?.id);
+  const shortened = await execute("goal-check-short-id", { action: "check", goalId: goalId.slice(0, 8), milestoneId });
+  assert.equal(shortened.isError, true);
+  const toggle = await execute("goal-check", { action: "check", goalId, milestoneId });
+  assert.ok(!toggle.isError);
+  const read = async () => goalView.parse(await (await request(`/api/goals/${goal.id}`)).json());
+  const checked = await read();
+  assert.equal(checked.milestones[0]?.done, true);
+  assert.equal(checked.milestones[1]?.done, false);
+  assert.ok(!(await execute("goal-status", { action: "status", goalId, status: "completed" })).isError);
+  const completed = await read();
+  assert.equal(completed.status, "completed");
+  assert.ok(completed.milestones.every((milestone) => milestone.done));
+  assert.equal(completed.milestones[0]?.doneAt, checked.milestones[0]?.doneAt);
 });
 
 test("goals REST API: CRUD lifecycle, query parameters, sorting, status transitions, milestones and snapshot decoupling", async (t) => {

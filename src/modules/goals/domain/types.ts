@@ -3,7 +3,15 @@
  * 目标本身不执行任何东西；执行交给定时/后台任务（后续可关联），
  * 这里只维护诚实的状态与进度。
  */
-export type GoalStatus = "active" | "paused" | "completed" | "archived";
+export const goalStatuses = ["active", "paused", "completed", "archived"] as const;
+export type GoalStatus = typeof goalStatuses[number];
+
+export const goalLimits = {
+  title: 160,
+  description: 2000,
+  category: 40,
+  milestones: 30,
+} as const;
 
 export type Milestone = {
   id: string;

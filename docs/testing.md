@@ -59,13 +59,14 @@ node --import tsx tests/live/browser.ts --config <path> --allow-live [--keep-art
 node --import tsx tests/live/session-tool-scope.ts --config <path> --allow-live
 node --import tsx tests/live/session-prompt-scope.ts --config <path> --allow-live --scenario prompt
 node --import tsx tests/live/session-prompt-scope.ts --config <path> --allow-live --scenario dream
+node --import tsx tests/live/session-prompt-scope.ts --config <path> --allow-live --scenario goals
 node --import tsx tests/live/message-feedback.ts --allow-live --base-url <url> --token-file <path> --context-file <path> --phase record|verify
 pnpm check                     # typecheck + test + test:e2e + Web build + diff 检查
 ```
 
 运行现有 `skill-authoring.ts` 会建立临时实例，验证技能及参考文件创建、默认关闭、启用后下一轮普通读取、修改、拒绝与 Stop；它当前不写入所给配置对应的实例数据。该脚本的临时数据选择不是日常验收要求；也可以直接在开发实例执行这些操作，产品模型发起的写入仍保留完整预览和审批。
 
-会话边界专项同样使用隔离后端与真实模型透明代理：`session-tool-scope.ts` 验证聊天工具的任务/监控列表与控制限于当前会话，全局 REST 管理仍可聚合；`session-prompt-scope.ts` 的 `prompt` 场景核对实际工具、能力说明、身份保留、目标按需读取和子会话裁剪，`dream` 场景核对局部规则、全局记忆、待决新增及其他会话原始内容不变。不支持保留临时实例，不自动重试模型；失败须保留原因，不能只以模型自然语言自述验收。
+会话边界专项同样使用隔离后端与真实模型透明代理：`session-tool-scope.ts` 验证聊天工具的任务/监控列表与控制限于当前会话，全局 REST 管理仍可聚合；`session-prompt-scope.ts` 的 `prompt` 场景核对实际工具、能力说明、身份保留、目标按需读取和子会话裁剪，`dream` 场景核对局部规则、全局记忆、待决新增及其他会话原始内容不变。`goals` 场景验证真实模型查询目标、使用完整目标及里程碑 ID 更新记录，并以 HTTP 回读确认。不支持保留临时实例，不自动重试模型；失败须保留原因，不能只以模型自然语言自述验收。
 
 代码改动完成后运行 `pnpm check`，任一步失败都必须报告，不以跑过旧版本替代本次验证。仅文档改动可检查差异、引用和规则一致性，不必重复全量测试。真实模型和页面验收不包含在 `pnpm check` 中，按变更范围与授权另行执行。
 

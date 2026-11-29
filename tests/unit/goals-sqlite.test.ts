@@ -210,7 +210,7 @@ test("the goal service keeps its CRUD, status transition and milestone semantics
   assert.equal((await goals.get(created.id))!.milestones[0]!.done, true);
   assert.ok((await goals.get(created.id))!.milestones[0]!.doneAt, "checking a milestone records its completion time");
 
-  const completed = await goals.setStatus(created.id, "completed");
+  const completed = await goals.edit(created.id, { status: "completed" });
   assert.equal(completed!.status, "completed");
   assert.ok(completed!.milestones.every((milestone) => milestone.done), "completing a goal checks every milestone");
 

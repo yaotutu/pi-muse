@@ -1,7 +1,7 @@
 import { defineTool } from "@earendil-works/pi-coding-agent";
 import { Type } from "typebox";
-import type { GoalService } from "../domain/goal-service.js";
-import type { GoalStatus } from "../domain/types.js";
+import { GoalInputError, type GoalService } from "../domain/goal-service.js";
+import { goalStatuses } from "../domain/types.js";
 
 export const goalAgent = {
   skill: "goal",
@@ -14,14 +14,14 @@ export const goalAgent = {
  * 目标是用户的长期意图记录，不执行任何东西；模型据此回答规划类问题，
  * 执行靠定时/后台任务。里程碑标题由模型按用户意图拟定。
  */
-export const goalTool = (goals: Pick<GoalService, "create" | "list" | "toggleMilestone" | "setStatus" | "get">) =>
+export const goalTool = (goals: Pick<GoalService, "create" | "list" | "toggleMilestone" | "edit">) =>
   defineTool({
     name: goalAgent.tools[0],
     label: "Goals & milestones",
     description:
       "Manage the user's long-term goals with milestones. " +
       "create: title, optional description/category, milestones as an array of short titles. " +
-      "list: show all goals with progress. " +
+      "list: return goal records with progress, goalId, and each milestoneId. Copy these ID fields exactly for updates. " +
       "check: toggle one milestone by goalId+milestoneId (from list). " +
       "status: set a goal to active/paused/completed/archived. " +
       "Use only on explicit user requests about their goals.",
@@ -33,41 +33,37 @@ export const goalTool = (goals: Pick<GoalService, "create" | "list" | "toggleMil
           Type.Literal("check"),
           Type.Literal("status"),
         ]),
-        title: Type.String({
-          description:
-            "REQUIRED for every action (placeholder for list/check/status). For create: the goal title.",
-        }),
+        title: Type.Optional(Type.String({ description: "Goal title, required for create." })),
         description: Type.Optional(Type.String({ description: "Goal detail (create)." })),
         category: Type.Optional(Type.String({ description: "Short category like fitness/study." })),
         milestones: Type.Optional(
           Type.Array(Type.String(), { description: "Milestone titles (create)." }),
         ),
-        goalId: Type.Optional(Type.String({ description: "Goal id for check/status." })),
-        milestoneId: Type.Optional(Type.String({ description: "Milestone id for check." })),
-        status: Type.Optional(
-          Type.Union([
-            Type.Literal("active"),
-            Type.Literal("paused"),
-            Type.Literal("completed"),
-            Type.Literal("archived"),
-          ]),
-        ),
+        goalId: Type.Optional(Type.String({ description: "Full goal ID returned by list, for check/status." })),
+        milestoneId: Type.Optional(Type.String({ description: "Full milestone ID returned by list, for check." })),
+        status: Type.Optional(Type.Union(goalStatuses.map((status) => Type.Literal(status)))),
       },
       { additionalProperties: false },
     ),
     execute: async (_id, params) => {
       if (params.action === "create") {
-        const goal = await goals.create({
-          title: params.title,
-          description: params.description,
-          category: params.category,
-          milestones: params.milestones,
-        });
+        let goal;
+        try {
+          goal = await goals.create({
+            title: params.title ?? "",
+            description: params.description,
+            category: params.category,
+            milestones: params.milestones,
+          });
+        } catch (error) {
+          if (!(error instanceof GoalInputError)) throw error;
+          return { content: [{ type: "text", text: error.message }], details: { denied: true }, isError: true };
+        }
         return {
           content: [
             {
               type: "text",
-              text: `Goal created (id ${goal.id.slice(0, 8)}): "${goal.title}" with ${goal.milestones.length} milestone(s).`,
+              text: `Goal created (id ${goal.id}): "${goal.title}" with ${goal.milestones.length} milestone(s).`,
             },
           ],
           details: undefined,
@@ -75,13 +71,15 @@ export const goalTool = (goals: Pick<GoalService, "create" | "list" | "toggleMil
       }
       if (params.action === "list") {
         const list = await goals.list();
-        const lines = list.map((goal) => {
-          const done = goal.milestones.filter((x) => x.done).length;
-          const total = goal.milestones.length;
-          return `- ${goal.id.slice(0, 8)} [${goal.status}] ${goal.title}${total ? ` (${done}/${total})` : ""}${goal.milestones.map((m) => `\n    ${m.done ? "x" : " "} ${m.id.slice(0, 8)} ${m.title}`).join("")}`;
-        });
+        const records = list.map(({ id, title, status, milestones }) => ({
+          goalId: id,
+          title,
+          status,
+          completedMilestones: milestones.filter((milestone) => milestone.done).length,
+          milestones: milestones.map(({ id, title, done }) => ({ milestoneId: id, title, done })),
+        }));
         return {
-          content: [{ type: "text", text: lines.length ? lines.join("\n") : "No goals yet." }],
+          content: [{ type: "text", text: JSON.stringify({ goals: records }) }],
           details: undefined,
         };
       }
@@ -115,7 +113,7 @@ export const goalTool = (goals: Pick<GoalService, "create" | "list" | "toggleMil
           details: undefined,
           isError: true,
         };
-      const goal = await goals.setStatus(params.goalId, params.status as GoalStatus);
+      const goal = await goals.edit(params.goalId, { status: params.status });
       return {
         content: [
           { type: "text", text: goal ? `Goal "${goal.title}" is now ${goal.status}.` : "Goal not found." },

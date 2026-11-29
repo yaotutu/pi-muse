@@ -1,22 +1,25 @@
 import { z } from "zod";
+import { goalLimits, goalStatuses } from "../domain/types.js";
+
+const title = z.string().trim().min(1).max(goalLimits.title);
 
 export const goalsQuerySchema = z.strictObject({
-  status: z.enum(["active", "paused", "completed", "archived"]).optional().describe("按状态过滤"),
-  category: z.string().trim().min(1).max(40).optional().describe("按分类过滤"),
+  status: z.enum(goalStatuses).optional().describe("按状态过滤"),
+  category: z.string().trim().min(1).max(goalLimits.category).optional().describe("按分类过滤"),
   sort: z.enum(["updatedAt", "createdAt"]).optional().describe("排序字段，默认 updatedAt"),
   order: z.enum(["asc", "desc"]).optional().describe("排序方向，默认 desc"),
 });
 export const createGoalSchema = z.object({
-  title: z.string().trim().min(1).max(160).describe("目标标题"),
-  description: z.string().max(2000).optional(),
-  category: z.string().max(40).optional().describe("分类如 fitness/study，默认 general"),
-  milestones: z.array(z.string().trim().min(1).max(160)).max(30).optional().describe("里程碑标题列表"),
+  title: title.describe("目标标题"),
+  description: z.string().max(goalLimits.description).optional(),
+  category: z.string().max(goalLimits.category).optional().describe("分类如 fitness/study，默认 general"),
+  milestones: z.array(title).max(goalLimits.milestones).optional().describe("里程碑标题列表"),
 });
 export const updateGoalSchema = z.object({
-  title: z.string().trim().min(1).max(160).optional(),
-  description: z.string().max(2000).optional(),
-  category: z.string().max(40).optional(),
-  status: z.enum(["active", "paused", "completed", "archived"]).optional().describe(
+  title: title.optional(),
+  description: z.string().max(goalLimits.description).optional(),
+  category: z.string().max(goalLimits.category).optional(),
+  status: z.enum(goalStatuses).optional().describe(
     "completed 会自动勾掉全部里程碑；重新激活不回退勾选记录",
   ),
 });
@@ -26,7 +29,7 @@ export const goalView = z.object({
   title: z.string(),
   description: z.string(),
   category: z.string(),
-  status: z.enum(["active", "paused", "completed", "archived"]),
+  status: z.enum(goalStatuses),
   milestones: z.array(
     z.object({
       id: z.string(),

@@ -6,7 +6,7 @@ import { once } from "node:events";
 import { serve } from "@hono/node-server";
 import type { SseEvent } from "../../src/conversation/http/sse-events-contract.js";
 
-type Scenario = "prompt" | "dream";
+type Scenario = "prompt" | "dream" | "goals";
 type Options = { configPath: string; scenario: Scenario };
 
 const identitySentinel = "LIVE_AGENT_PROMPT_IDENTITY_SENTINEL_9d31";
@@ -33,8 +33,8 @@ const parseOptions = (argv: readonly string[]) => {
   }
   if (!allowLive) throw new Error("Refusing model calls without --allow-live");
   if (!values.configPath) throw new Error("Missing --config <path>");
-  if (values.scenario !== "prompt" && values.scenario !== "dream")
-    throw new Error("Missing or invalid --scenario prompt|dream");
+  if (values.scenario !== "prompt" && values.scenario !== "dream" && values.scenario !== "goals")
+    throw new Error("Missing or invalid --scenario prompt|dream|goals");
   return { configPath: values.configPath, scenario: values.scenario as Scenario } satisfies Options;
 };
 
@@ -48,7 +48,7 @@ const execute = async ({ configPath, scenario }: Options) => {
   const { createTestClient } = await import("../support/http-client.js");
 
   const raw = JSON.parse(await readFile(configPath, "utf8")) as { model?: unknown };
-  const model = createConfig({ model: raw.model });
+  const model = createConfig({ server: { host: "127.0.0.1" }, model: raw.model });
   if (!model.configured || !model.baseUrl || !model.modelId)
     throw new Error("Model configuration is required");
 
@@ -61,9 +61,11 @@ const execute = async ({ configPath, scenario }: Options) => {
   try {
     root = await mkdtemp(join(tmpdir(), "pi-muse-agent-prompt-scope-"));
     const dataDir = join(root, "data");
-    await mkdir(join(dataDir, "profile"), { recursive: true, mode: 0o700 });
-    if (scenario === "prompt")
-      await writeFile(join(dataDir, "workspace", "assistant", "USER.md"), identitySentinel, { mode: 0o600 });
+    if (scenario === "prompt") {
+      const assistantDir = join(dataDir, "workspace", "assistant");
+      await mkdir(assistantDir, { recursive: true, mode: 0o700 });
+      await writeFile(join(assistantDir, "USER.md"), identitySentinel, { mode: 0o600 });
+    }
     proxy = await createLiveModel({ baseUrl: model.baseUrl, apiKey: model.apiKey });
     const config = createConfig({
       server: { host: "127.0.0.1", accessKey: "live-agent-prompt-scope-access" },
@@ -104,7 +106,30 @@ const execute = async ({ configPath, scenario }: Options) => {
     const client = createTestClient(() => baseUrl, token, 320_000);
     const version = (await client.json("/api/health")).serviceVersion;
 
-    if (scenario === "prompt") {
+    if (scenario === "goals") {
+      const { id: sessionId } = await client.createSession("live-goal-updates", ["goal"]);
+      const milestoneTitle = "Verify recorded goal progress";
+      const goal = await client.json("/api/goals", {
+        title: goalSentinel, milestones: [milestoneTitle],
+      }, "POST") as { id: string; milestones: { id: string }[] };
+      const run = await client.startRun(
+        `请查询我的目标，找到「${goalSentinel}」，并把它的「${milestoneTitle}」里程碑勾为完成。只操作这一条里程碑。`,
+        sessionId,
+      );
+      terminalEvent(await run.done);
+      const calls = proxy.traces.flatMap((trace) => trace.calls)
+        .filter((call) => call.name === "goal")
+        .map((call) => JSON.parse(call.arguments) as { action?: string; goalId?: string; milestoneId?: string });
+      assert.ok(calls.some((call) => call.action === "list"));
+      const updates = calls.filter((call) => call.action === "check");
+      assert.equal(updates.length, 1);
+      assert.equal(updates[0]?.goalId, goal.id);
+      assert.equal(updates[0]?.milestoneId, goal.milestones[0]?.id);
+      const updated = await client.json(`/api/goals/${goal.id}`) as { status: string; milestones: { done: boolean }[] };
+      assert.equal(updated.status, "active");
+      assert.equal(updated.milestones[0]?.done, true);
+      process.stdout.write("[PASS] goal-tool round trip uses the saved goal and milestone IDs\n");
+    } else if (scenario === "prompt") {
       const openAgent = (await client.createSession("live-prompt-open", [
         "cron", "monitor", "goal", "memory", "web", "write", "skill-creator", "browser",
       ])).id;
@@ -200,7 +225,7 @@ const execute = async ({ configPath, scenario }: Options) => {
 
       const beforeGoalQuery = proxy.traces.length;
       const goalRun = await client.startRun(
-        `请只调用一次goal工具，严格使用参数：{"action":"list","title":"-"}。然后只在工具结果包含${goalSentinel}时回复LIVE_GOAL_QUERY_OK，否则回复LIVE_GOAL_QUERY_MISSING。不要重试。`,
+        `请只调用一次goal工具，严格使用参数：{"action":"list"}。然后只在工具结果包含${goalSentinel}时回复LIVE_GOAL_QUERY_OK，否则回复LIVE_GOAL_QUERY_MISSING。不要重试。`,
         openAgent,
       );
       terminalEvent(await goalRun.done);

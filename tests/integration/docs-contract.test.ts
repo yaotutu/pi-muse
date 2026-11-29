@@ -798,6 +798,7 @@ test("docs: goals endpoints declare list, get, create, patch, toggle and delete 
   const create = paths["/api/goals"]?.post;
   assert.ok(create);
   assert.match(create.description ?? "", /active/);
+  assert.match(create.description ?? "", /非空.*无效输入返回 400.*助手按需通过 goal 工具读取/);
 
   const patch = paths["/api/goals/{id}"]?.patch;
   assert.ok(patch);
