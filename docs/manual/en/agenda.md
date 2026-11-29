@@ -20,9 +20,9 @@ This guide explains the 「日程」 (Agenda) capability: one set of **items** c
 ## Use Agenda in the Client {#use-in-client}
 
 1. Open 日程 (Agenda). It starts in week view showing the current week (Monday to Sunday) with today selected. In a wide window the calendar stays on the left and the item list on the right; in portrait and narrow windows they stack, with the calendar above the list. Both read the same server-side data.
-2. Above the calendar, 「日」/「周」/「月」 (Day/Week/Month) is a single-select view switch. The three views share one selected date, so switching views never changes the selected day. After the switch, the previous and next buttons move by that view's period: day view moves by day, week view by week, month view by month.
-3. Use the previous and next buttons to step to the previous or next period, and 「今天」 (Today) to return to today and select it again.
-4. Month view is a grid of the current month, with a separate list of items for the selected day.
+2. Use the toolbar to switch between 「日」/「周」/「月」 (Day/Week/Month). The same row has 「未安排」 (Unscheduled) and search. All three views share one selected date, and the calendar arrows move by day, week, or month depending on the view.
+3. Pull down from the top of the item list to refresh the items and calendar markers.
+4. The entire month grid is visible at once, including months that span six rows. The list shows items for the selected day.
 5. Day view is the list for one day: all-day entries first (such as schedules with a date only), then that day's time points ordered by time.
 6. Week view is the whole week grouped by day, each group carrying its date heading. Tapping a day in the calendar scrolls the list to that day's group.
 7. Besides the Gregorian date, each cell shows the lunar date and the major traditional festivals. Mainland China statutory holidays are marked 「休」 (holiday) and 「班」 (workday) from official yearly data bundled in the client: the bundle covers 2025 through 2027. Years outside that range show no 「休」/「班」 mark but still show the lunar date and traditional festivals.
