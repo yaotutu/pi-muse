@@ -86,7 +86,7 @@ Skill 是给助手的用法指南。模型在工具描述和参数定义之外�
 | 代码 | 主目录 |
 | --- | --- |
 | 日程、待办与提醒 | `src/modules/agenda/` |
-| 目标、定时执行、网页监控、记忆 | `src/modules/{goals,jobs,monitors,memory}/` |
+| 定时执行、记忆 | `src/modules/{jobs,memory}/` |
 | 短信、习惯、Dream、浏览器 | `src/modules/{information,habits,dream,browser}/` |
 | 助手身份、形象、天气、网页查询 | `src/modules/{identity,companions,weather,web}/` |
 | 聊天、会话、历史、运行状态和 AG-UI | `src/conversation/` |

@@ -22,7 +22,7 @@ Settings groups these entries under 「应用与连接」 (App and connection) a
 | 短信同步 (SMS sync) | [Sync new SMS or import SMS history](conversations-and-agents.md#background-services), where supported by the device |
 | 应用更新 (App updates) | [Check for and install Android updates](#android-updates) |
 
-The client has no management page for assistant profile, goals, long-term memory, Dream, or assistant companions; that content stays on the server, with entries described in [Assistant and User Profile](#assistant-and-user-profile) and [Assistant companions](#assistant-companions).
+The client has no management page for assistant profile, long-term memory, Dream, or assistant companions; that content stays on the server, with entries described in [Assistant and User Profile](#assistant-and-user-profile) and [Assistant companions](#assistant-companions).
 
 ## Manage MCP servers {#manage-mcp-servers}
 

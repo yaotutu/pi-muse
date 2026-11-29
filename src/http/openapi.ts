@@ -40,17 +40,10 @@ const describePathParam = (path: string, name: string): string => {
     }
     return "待处理审批项唯一标识（如 apv_...）";
   }
-  if (name === "mid") {
-    if (path.includes("/milestones/")) {
-      return "目标里程碑唯一标识（如 ms_1）";
-    }
-    return "记忆条目唯一标识（如 m_001）";
-  }
+  if (name === "mid") return "记忆条目唯一标识（如 m_001）";
   if (name === "id") {
     if (path.includes("/jobs/")) return "定时任务唯一标识（如 job_...）";
-    if (path.includes("/monitors/")) return "网页监控唯一标识（如 mon_...）";
     if (path.includes("/memories/")) return "记忆条目唯一标识（如 m_...）";
-    if (path.includes("/goals/")) return "长期目标唯一标识（如 goal_...）";
     if (path.includes("/approvals/")) return "审批项唯一标识（如 apv_...）";
     if (path.includes("/information/items/")) return "信息原始条目唯一标识（info_...）";
     if (path.includes("/information/runs/")) return "信息处理 run 唯一标识（inforun_...）";

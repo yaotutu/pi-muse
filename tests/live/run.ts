@@ -60,7 +60,7 @@ const execute = async (options: { configPath: string; keepArtifacts: boolean }) 
     const config = createConfig({
       server: { host: "127.0.0.1", accessKey: "live-isolated-access" },
       model: { baseUrl: proxy.baseUrl, id: model.modelId, apiKey: "proxy-placeholder", contextWindow: model.contextWindow, maxTokens: model.maxTokens },
-      runtime: { dataDir, runTimeoutMs: 180_000, schedulerIntervalMs: 60_000, monitorScanIntervalMs: 60_000 },
+      runtime: { dataDir, runTimeoutMs: 180_000, schedulerIntervalMs: 60_000 },
       tools: { weather: { enabled: false }, web: { allowPrivateTargets: true, timeoutMs: 60_000 }, presentation: { default: "summary" } },
     });
     const startService = async () => {
@@ -211,7 +211,7 @@ const execute = async (options: { configPath: string; keepArtifacts: boolean }) 
     }
 
     scenario = "permissions-and-old-queue";
-    assert.ok(proxy.traces.filter((row) => row.child).every((row) => !row.toolNames.some((name) => ["bash", "subagent", "delegate_task", "schedule", "monitor", "instructions"].includes(name))));
+    assert.ok(proxy.traces.filter((row) => row.child).every((row) => !row.toolNames.some((name) => ["bash", "subagent", "delegate_task", "schedule", "instructions"].includes(name))));
     assert.ok((await readdir(join(dataDir, "sessions"))).every((name) => !name.startsWith("subagent-"))); await absent(join(dataDir, "tasks.json"));
     assert.equal((await client.request("/api/agent/tasks", { prompt: "must not execute" })).status, 501);
     assert.equal(Object.hasOwn(await client.json("/api/identity"), "worker"), false); record(scenario);

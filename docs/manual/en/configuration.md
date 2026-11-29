@@ -94,7 +94,6 @@ Every section and field may be omitted as needed; omitted values use built-in de
 | `model.maxTokens` | `16384` | Maximum model output. |
 | `runtime.runTimeoutMs` | `600000` | Execution budget for one chat turn, in milliseconds (10 minutes by default). Timing pauses while manual approval is pending and resumes with the remaining budget after all pending approvals finish; it does not receive a fresh full budget, and timeouts settle `SessionStatus.status` as `failed`. Approvals still expire according to their own TTL, explicit Stop cancels immediately, and client disconnection does not cancel server execution. This does not change jobs-trigger timeout semantics. |
 | `runtime.schedulerIntervalMs` | `30000` | Scheduled-task scan interval. |
-| `runtime.monitorScanIntervalMs` | `60000` | Webpage-monitor scan interval. |
 | `runtime.dataDir` | Directory containing the configuration file | Relative paths are resolved against the configuration file's directory. An absolute path is recommended but not required. |
 | `tools.writable.enabled` | `true` | Whether to register `write` / `edit` and allow `skills.save`. Workspace (`workspace/`) files and domain instructions save directly without blocking approval; `skills.save` still requires manual approval. `skills.list/read` remains available when disabled. |
 | `tools.writable.actionTimeoutMs` | `86400000` | Validity period for approval-gated actions (such as `skills.save` or confirmation proposals), in milliseconds (default 24 hours, max 7 days). |
@@ -119,7 +118,7 @@ Every section and field may be omitted as needed; omitted values use built-in de
 | `tools.browser.allowPrivateTargets` | `false` | Allows loopback and private-network pages only for local integration/testing; the default keeps the public HTTP(S) boundary. |
 | `tools.browser.timeoutMs` | `30000` | Timeout for tab navigation and element operations. |
 | `tools.presentation.default` | `hidden` | Tool presentation policy for the client's live stream and history projection: `hidden` hides tool calls, while `summary` sends only a controlled summary. |
-| `tools.presentation.overrides` | `{}` | Overrides the default policy by tool name. Names follow the explicit registry in `src/agent/tools/index.ts`: `currentTime`, `database`, `instructions`, `memory`, `memory_search`, `schedule`, `subagent`, `goal`, `monitor`, `read`, `grep`, `find`, `ls`, `write`, `edit`, `skills`, `search_web`, `web_fetch`, `get_weather`, and `browser`. |
+| `tools.presentation.overrides` | `{}` | Overrides the default policy by tool name. Names follow the explicit registry in `src/agent/tools/index.ts`: `currentTime`, `database`, `instructions`, `memory`, `memory_search`, `schedule`, `subagent`, `read`, `grep`, `find`, `ls`, `write`, `edit`, `skills`, `search_web`, `web_fetch`, `get_weather`, and `browser`. |
 | `traces.enabled` | `true` | Enables local model-call traces in `runtime/traces/`. Treat trace files as sensitive. |
 | `traces.maxTotalBytes` | `1073741824` | Total trace retention limit in bytes (1 GiB by default, minimum 16 MiB). |
 
@@ -142,8 +141,7 @@ DATA_DIR/
     <sessionId>/                    history/
   state/
     assistant/                      memory.md, identity.json, skill-overrides.json, mcp-overrides.json
-    main.sqlite                     Jobs, goals, approvals, SMS state, Dream state, message feedback, shared user habits
-    monitors.json                   Webpage monitors
+    main.sqlite                     Jobs, approvals, SMS state, Dream state, message feedback, shared user habits
   assets/                           companions/, skills/
   mcp.json                          Optional standard MCP server configuration (mcpServers)
   runtime/                        auth/, pi/, browser/, traces/, android-updates/

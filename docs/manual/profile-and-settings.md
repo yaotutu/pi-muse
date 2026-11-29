@@ -22,7 +22,7 @@
 | 短信同步 | [同步新短信或导入历史短信](conversations-and-agents.md#background-services)，取决于设备支持 |
 | 应用更新 | [检查并安装 Android 更新](#android-updates) |
 
-客户端当前没有助手资料、目标、长期记忆、Dream 和助手形象的管理页；这些内容保留在服务端，入口见[助手与用户资料](#assistant-and-user-profile)和[助手形象](#assistant-companions)。
+客户端当前没有助手资料、长期记忆、Dream 和助手形象的管理页；这些内容保留在服务端，入口见[助手与用户资料](#assistant-and-user-profile)和[助手形象](#assistant-companions)。
 
 ## 管理 MCP 服务 {#manage-mcp-servers}
 

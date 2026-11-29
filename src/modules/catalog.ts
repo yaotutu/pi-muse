@@ -2,20 +2,18 @@ import { capability as agenda } from "./agenda/index.js";
 import { capability as browser } from "./browser/index.js";
 import { capability as companions } from "./companions/index.js";
 import { capability as dream } from "./dream/index.js";
-import { capability as goals } from "./goals/index.js";
 import { capability as habits } from "./habits/index.js";
 import { capability as identity } from "./identity/index.js";
 import { capability as information } from "./information/index.js";
 import { capability as jobs } from "./jobs/index.js";
 import { capability as memory } from "./memory/index.js";
-import { capability as monitors } from "./monitors/index.js";
 import { capability as weather } from "./weather/index.js";
 import { capability as web } from "./web/index.js";
 import type { Capability, CapabilityBackground } from "./contract.js";
 
 /** 新能力只登记一次。宿主从这里取得 HTTP、模型工具、Skill、角色和迁移入口。 */
 export const capabilities = {
-  memory, jobs, monitors, goals, weather, web, information, browser,
+  memory, jobs, weather, web, information, browser,
   companions, habits, dream, identity, agenda,
 } as const;
 

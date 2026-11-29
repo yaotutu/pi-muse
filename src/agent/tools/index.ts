@@ -1,9 +1,7 @@
 import { capabilityList } from "../../modules/catalog.js";
 import type { MemoryService } from "../../modules/memory/domain/memory-service.js";
 import type { JobService } from "../../modules/jobs/domain/job-service.js";
-import type { GoalService } from "../../modules/goals/domain/goal-service.js";
 import type { ActionService } from "../../approvals/domain/action-service.js";
-import type { MonitorService } from "../../modules/monitors/domain/monitor-service.js";
 import type { WebService } from "../../modules/web/domain/types.js";
 import type { WeatherService } from "../../modules/weather/domain/types.js";
 import type { BrowserService } from "../../modules/browser/domain/browser-service.js";
@@ -30,11 +28,9 @@ export type ToolDependencies = {
   approvalObserver?: RunApprovalObserver;
   skillsService?: import("../skills/domain/service.js").SkillsService;
   writableEnabled?: boolean;
-  goals?: GoalService;
   recordBusinessReferences?: import("../../shared/business-reference.js").RecordBusinessReferences;
   actions?: ActionService;
   actionTimeoutMs?: number;
-  monitors?: MonitorService;
   web?: WebService;
   weather?: WeatherService;
   browser?: BrowserService;

@@ -54,11 +54,11 @@ The client has no manual workspace edit screen; manual writes go through the ser
 
 Reset and delete are destructive requests. A network error does not prove that the server did not execute them. The client keeps an unconfirmed notice and does not retry automatically. Refresh the session list and check the new session ID or whether the session disappeared before continuing.
 
-Reset clears chat history and feedback and cancels unresolved approvals. Deleting a session permanently removes its history and feedback and either deletes or moves its jobs and monitors as you choose, while shared workspace files, instructions, and skill switches are retained. For the complete impact, see [Conversations and sessions](conversations-and-agents.md#reset-and-delete-sessions).
+Reset clears chat history and feedback and cancels unresolved approvals. Deleting a session permanently removes its history and feedback and either deletes or moves its scheduled jobs as you choose, while shared workspace files, instructions, and skill switches are retained. For the complete impact, see [Conversations and sessions](conversations-and-agents.md#reset-and-delete-sessions).
 
-## Tasks, Monitors, or Goals Are Missing {#missing-tasks-monitors-or-goals}
+## Scheduled Tasks Are Missing {#missing-scheduled-tasks}
 
-Check the current session and the page's agent and status filters, then refresh the list. A failed read of an old list does not mean its items were deleted. An assistant promising to create an item is not proof of success; verify the list and details read back from the server. For task and monitor creation and control, see [Tasks and webpage monitors](tasks-and-monitors.md); for goals and milestones, see [Goals and milestones](goals.md). Check an unknown result before creating duplicates.
+Check the current session and the page's agent and status filters, then refresh the list. A failed read of an old list does not mean its items were deleted. An assistant promising to create an item is not proof of success; verify the list and details read back from the server. See [Scheduled tasks](scheduled-tasks.md) for creation and controls. Check an unknown result before creating duplicates.
 
 ## Memory or Dream Did Not Change as Expected {#memory-or-dream-not-updated}
 

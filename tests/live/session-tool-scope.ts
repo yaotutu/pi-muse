@@ -7,9 +7,7 @@ import { once } from "node:events";
 import { serve } from "@hono/node-server";
 import { parseLiveOptions } from "./options.js";
 import { jobsResponse } from "../../src/modules/jobs/http/schemas.js";
-import { monitorsResponse } from "../../src/modules/monitors/http/schemas.js";
 import { scheduleTool } from "../../src/modules/jobs/agent/schedule.js";
-import { monitorTool } from "../../src/modules/monitors/agent/monitor.js";
 
 const execute = async (options: { configPath: string }) => {
   const { createService } = await import("../support/test-service.js");
@@ -29,9 +27,7 @@ const execute = async (options: { configPath: string }) => {
   type ToolArguments = {
     action?: string;
     prompt?: string;
-    url?: string;
     jobId?: string;
-    monitorId?: string;
   };
 
   try {
@@ -54,7 +50,6 @@ const execute = async (options: { configPath: string }) => {
         dataDir,
         runTimeoutMs: 180_000,
         schedulerIntervalMs: 3_600_000,
-        monitorScanIntervalMs: 3_600_000,
       },
       tools: { presentation: { default: "summary" } },
     });
@@ -75,23 +70,13 @@ const execute = async (options: { configPath: string }) => {
     const token = ((await login.json()) as { token: string }).token;
     const client = createTestClient(() => baseUrl, token, 240_000);
 
-    const agentA = (await client.createSession("live-agent-tool-a", ["cron", "monitor"])).id;
+    const agentA = (await client.createSession("live-agent-tool-a", ["cron"])).id;
     const agentB = (await client.createSession("live-agent-tool-b")).id;
     await client.json("/api/assistant/instructions", { instructions: "Agent tool scope live test." }, "PUT");
 
     // B 的敏感标题与任务内容只在服务端状态和 REST 聚合中存在，不进入任何模型提示。
     const bJobPrompt = "LIVE_SCOPE_B_JOB_SECRET_CONTENT";
-    const bMonitorTitle = "LIVE_SCOPE_B_MONITOR_SECRET_TITLE";
     const bJob = await service.jobs.add(bJobPrompt, true, "12:34", agentB);
-    const bMonitor = await service.monitors.create({
-      originSessionId: agentB,
-      title: bMonitorTitle,
-      url: "https://example.com/live-agent-tool-b",
-      condition: "contains",
-      value: "live-agent-tool-b",
-      intervalMinutes: 5,
-    });
-
     const runOneTool = async (label: string, prompt: string, expected: { name: string; action: string }) => {
       const baseline = proxy!.traces.length;
       const run = await client.startRun(prompt, agentA);
@@ -100,6 +85,9 @@ const execute = async (options: { configPath: string }) => {
 
       const rows = proxy!.traces.slice(baseline);
       assert.ok(rows.length > 0, `${label} must call the real model`);
+      for (const row of rows) {
+        assert.ok(!row.toolNames.includes("goal") && !row.toolNames.includes("monitor"));
+      }
       const calls = rows.flatMap((row) => row.calls);
       assert.equal(calls.length, 1, `${label} must make exactly one tool call`);
       assert.equal(calls[0]?.name, expected.name, `${label} used the wrong tool`);
@@ -123,19 +111,6 @@ const execute = async (options: { configPath: string }) => {
     assert.ok(aJob);
     assert.match(createdJob.rawToolResults, new RegExp(`Scheduled \\(id ${aJob.id}\\)`));
 
-    const aMonitorTitle = "LIVE_SCOPE_A_MONITOR_TITLE";
-    const createdMonitor = await runOneTool(
-      "monitor-create-a",
-      `系统测试。请只调用一次 monitor 工具：action="create"，url="https://example.com/live-agent-tool-a"，condition="contains"，value="live-agent-tool-a"，title="${aMonitorTitle}"，intervalMinutes=5。不要调用其它工具，不要重试。`,
-      { name: "monitor", action: "create" },
-    );
-    assert.equal(createdMonitor.args.url, "https://example.com/live-agent-tool-a");
-    const aMonitor = (await service.monitors.list()).find(
-      (monitor) => monitor.originSessionId === agentA && monitor.title === aMonitorTitle,
-    );
-    assert.ok(aMonitor);
-    assert.match(createdMonitor.rawToolResults, new RegExp(`Monitor created \\(id ${aMonitor.id}\\)`));
-
     // 列表必须先于任何 B ID 出现在聊天上下文中，证明 B 内容不是靠提示隐藏。
     const scheduleList = await runOneTool(
       "schedule-list-a",
@@ -145,15 +120,6 @@ const execute = async (options: { configPath: string }) => {
     assert.match(scheduleList.rawToolResults, new RegExp(`- ${aJob.id} daily 11:11.*${aJobPrompt}`));
     assert.ok(!scheduleList.rawToolResults.includes(bJob.id));
     assert.ok(!scheduleList.rawToolResults.includes(bJobPrompt));
-
-    const monitorList = await runOneTool(
-      "monitor-list-a",
-      `系统测试。请只调用一次 monitor 工具：action="list"。不要调用其它工具，不要重试。`,
-      { name: "monitor", action: "list" },
-    );
-    assert.match(monitorList.rawToolResults, new RegExp(`- ${aMonitor.id} \\[active\\] ${aMonitorTitle}`));
-    assert.ok(!monitorList.rawToolResults.includes(bMonitor.id));
-    assert.ok(!monitorList.rawToolResults.includes(bMonitorTitle));
 
     // 持有完整外智能体 ID 也不能通过列表隐藏以外的第二套入口控制。
     const beforeCrossCancel = await service.jobs.get(bJob.id);
@@ -168,17 +134,6 @@ const execute = async (options: { configPath: string }) => {
     assert.equal(afterCrossCancel?.enabled, beforeCrossCancel?.enabled);
     assert.equal(afterCrossCancel?.controlState, beforeCrossCancel?.controlState);
 
-    for (const action of ["pause", "resume", "stop"] as const) {
-      const crossControl = await runOneTool(
-        `monitor-${action}-b`,
-        `系统测试。请只调用一次 monitor 工具：action="${action}"，monitorId="${bMonitor.id}"。不要调用其它工具，不要重试。`,
-        { name: "monitor", action },
-      );
-      assert.equal(crossControl.args.monitorId, bMonitor.id);
-      assert.ok(crossControl.rawToolResults.includes("Monitor not found"));
-      assert.equal((await service.monitors.get(bMonitor.id))?.status, "active");
-    }
-
     const ownCancel = await runOneTool(
       "schedule-cancel-a",
       `系统测试。请只调用一次 schedule 工具：action="cancel"，prompt="cancel"，at="cancel"，jobId="${aJob.id}"。不要调用其它工具，不要重试。`,
@@ -187,15 +142,6 @@ const execute = async (options: { configPath: string }) => {
     assert.equal(ownCancel.args.jobId, aJob.id);
     assert.ok(ownCancel.rawToolResults.includes("Cancelled."));
     assert.equal((await service.jobs.get(aJob.id))?.controlState, "cancelled");
-
-    const ownPause = await runOneTool(
-      "monitor-pause-a",
-      `系统测试。请只调用一次 monitor 工具：action="pause"，monitorId="${aMonitor.id}"。不要调用其它工具，不要重试。`,
-      { name: "monitor", action: "pause" },
-    );
-    assert.equal(ownPause.args.monitorId, aMonitor.id);
-    assert.ok(ownPause.rawToolResults.includes("Monitor paused."));
-    assert.equal((await service.monitors.get(aMonitor.id))?.status, "paused");
 
     const scheduleMissing = await scheduleTool(service.jobs, agentA).execute(
       "direct-missing-job",
@@ -207,24 +153,10 @@ const execute = async (options: { configPath: string }) => {
     const scheduleMissingText = scheduleMissing.content[0]?.type === "text" ? scheduleMissing.content[0].text : "";
     assert.equal(scheduleMissingText, "No such job.");
 
-    const monitorMissing = await monitorTool(service.monitors, agentA).execute(
-      "direct-missing-monitor",
-      { action: "pause", monitorId: "missing-monitor-id" },
-      undefined,
-      undefined,
-      {} as never,
-    );
-    const monitorMissingText = monitorMissing.content[0]?.type === "text" ? monitorMissing.content[0].text : "";
-    assert.equal(monitorMissingText, "Monitor not found");
-
     const globalJobs = jobsResponse.parse(await client.json("/api/jobs")).jobs;
     assert.ok(globalJobs.some((job) => job.id === aJob.id && job.originSessionId === agentA));
     assert.ok(globalJobs.some((job) => job.id === bJob.id && job.originSessionId === agentB));
-    const globalMonitors = monitorsResponse.parse(await client.json("/api/monitors")).monitors;
-    assert.ok(globalMonitors.some((monitor) => monitor.id === aMonitor.id && monitor.originSessionId === agentA));
-    assert.ok(globalMonitors.some((monitor) => monitor.id === bMonitor.id && monitor.originSessionId === agentB));
-
-    process.stdout.write(`[PASS] agent-tool-scope: modelRequests=${proxy.traces.length}, agents=2, jobs=2, monitors=2\n`);
+    process.stdout.write(`[PASS] agent-tool-scope: modelRequests=${proxy.traces.length}, agents=2, jobs=2\n`);
   } catch (error) {
     failure = error;
     throw error;

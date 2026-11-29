@@ -34,7 +34,7 @@ const fixture = async (t: TestContext) => {
       schemaVersion: 1,
       server: { host: "127.0.0.1" },
       model: { baseUrl: model.baseUrl, id: "test-model", apiKey: "fake-habit-key" },
-      runtime: { dataDir, runTimeoutMs: 10_000, schedulerIntervalMs: 60_000, monitorScanIntervalMs: 60_000 },
+      runtime: { dataDir, runTimeoutMs: 10_000, schedulerIntervalMs: 60_000 },
     }),
   );
   t.after(async () => {

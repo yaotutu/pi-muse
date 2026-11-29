@@ -78,7 +78,7 @@ const execute = async (options: { configPath: string; keepArtifacts: boolean }) 
         contextWindow: model.contextWindow,
         maxTokens: model.maxTokens,
       },
-      runtime: { dataDir, runTimeoutMs: 240_000, schedulerIntervalMs: 60_000, monitorScanIntervalMs: 60_000 },
+      runtime: { dataDir, runTimeoutMs: 240_000, schedulerIntervalMs: 60_000 },
       tools: { presentation: { default: "summary" } },
     });
     service = await createService(config);

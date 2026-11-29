@@ -14,8 +14,6 @@ export type DataLayout = {
   stateDir: string; smsInstructionsFile: string; agentDir: string; piAuthFile: string;
   /** 长期记忆是给人读写的纯文本；身份设置是配置 JSON。 */
   memoryMarkdownFile: string; identityFile: string;
-  /** 网页监控本次保持 JSON 文件，不迁数据库。 */
-  monitorsFile: string;
   mcpConfigFile: string;
   mainDatabaseFile: string;
   soulFile: string; userFile: string; bootstrapFile: string; authKeyFile: string;
@@ -42,7 +40,6 @@ export const createDataLayout = (dataDir: string): DataLayout => {
     sessionIndexFile: join(sessionsDir, "index.json"),
     agentDir: join(runtime, "pi"), piAuthFile: join(runtime, "auth", "pi.json"),
     memoryMarkdownFile: join(profileDir, "memory.md"), identityFile: join(profileDir, "identity.json"),
-    monitorsFile: join(stateDir, "monitors.json"),
     mcpConfigFile: join(root, "mcp.json"),
     mainDatabaseFile: join(stateDir, "main.sqlite"),
     soulFile: join(assistant, "SOUL.md"), userFile: join(assistant, "USER.md"),

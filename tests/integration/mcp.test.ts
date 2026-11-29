@@ -80,7 +80,7 @@ rl.on("line", (line) => {
       schemaVersion: 1,
       server: { accessKey: "mcp-int-secret" },
       model: { baseUrl: model.baseUrl, id: "test-model", apiKey: "k" },
-      runtime: { dataDir, runTimeoutMs: 5000, schedulerIntervalMs: 60000, monitorScanIntervalMs: 60000 },
+      runtime: { dataDir, runTimeoutMs: 5000, schedulerIntervalMs: 60000 },
     }),
   );
   const token = service.auth.login("mcp-int-secret")!;

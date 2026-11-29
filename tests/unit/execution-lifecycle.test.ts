@@ -5,9 +5,6 @@ import { createConversation } from "../../src/conversation/domain/conversation-s
 import type { ConversationHistoryPort, ConversationExecution } from "../../src/conversation/domain/ports.js";
 import type { ConversationNotification, ExecutionEvent } from "../../src/conversation/domain/types.js";
 import { createSessionHub } from "../../src/conversation/domain/conversation-hub.js";
-import { createMonitorService } from "../../src/modules/monitors/domain/monitor-service.js";
-import { createMonitorScheduler } from "../../src/modules/monitors/domain/monitor-scheduler.js";
-import type { MonitorRepository } from "../../src/modules/monitors/domain/types.js";
 import { createMessageFeedbackFixture } from "../support/message-session.js";
 
 const deferred = <T = void>() => {
@@ -20,17 +17,6 @@ const flush = () => new Promise<void>((resolve) => setImmediate(resolve));
 const until = async (condition: () => boolean) => {
   for (let i = 0; i < 100; i++) { if (condition()) return; await flush(); }
   assert.fail("condition did not settle");
-};
-const repository = <T>(): { read: () => Promise<T[]>; update: <R>(change: (items: T[]) => { items?: T[]; result: R }) => Promise<R> } => {
-  let items: T[] = [];
-  return {
-    read: async () => structuredClone(items),
-    update: async (change) => {
-      const changed = change(structuredClone(items));
-      if (changed.items) items = changed.items;
-      return structuredClone(changed.result);
-    },
-  };
 };
 const conversationFixture = async (t: TestContext) => {
   const facts: ConversationNotification[] = [];
@@ -141,13 +127,13 @@ test("busy conversation queues factual notification without another model turn a
   const { conversation, calls, done, facts, published } = await conversationFixture(t);
   const running = conversation.trigger("job", "job");
   await until(() => calls.includes("prompt"));
-  const delivered = conversation.notify("monitor changed", "notification-1");
+  const delivered = conversation.notify("saved notification", "notification-1");
   assert.equal(facts.length, 0);
   done.resolve();
   await running;
   assert.deepEqual(await delivered, { notificationId: "notification-1", piSessionId: "unit-session", messageId: "notification-1" });
-  await conversation.notify("monitor changed", "notification-1");
-  assert.deepEqual(facts, [{ id: "notification-1", text: "monitor changed" }]);
+  await conversation.notify("saved notification", "notification-1");
+  assert.deepEqual(facts, [{ id: "notification-1", text: "saved notification" }]);
   assert.deepEqual(published, [{ sessionId: "source", piSessionId: "unit-session" }]);
   assert.equal(calls.filter((call) => call === "prompt").length, 1);
 });
@@ -173,50 +159,4 @@ test("notification invalidation is published only after a successful append", as
   await conversation.notify("first delivery", "notification-once");
   assert.equal(appendCalls, 0);
   assert.equal(published.length, 1);
-});
-
-test("monitor close after an in-flight fetch never records a new check or dispatches", async (t) => {
-  t.mock.timers.enable({ apis: ["setInterval"] });
-  const monitors = createMonitorService(repository() as MonitorRepository);
-  const monitor = await monitors.create({ url: "https://example.com", condition: "change" });
-  const fetched = deferred<ReturnType<typeof fetchedPage>>();
-  let fetching = false;
-  const notifications: string[] = [];
-  const scheduler = createMonitorScheduler({ monitorScanIntervalMs: 10, web: { fetch: async () => { fetching = true; return fetched.promise; } } }, monitors, { notify: async (_text) => { notifications.push(_text); return { notificationId: "test-notification", piSessionId: "test-session", messageId: "test-message" }; } });
-  scheduler.start();
-  t.mock.timers.tick(10);
-  await until(() => fetching);
-  const closing = scheduler.close();
-  fetched.resolve(fetchedPage("changed"));
-  await closing;
-  assert.equal((await monitors.get(monitor.id))?.checks, 0);
-  assert.equal(notifications.length, 0);
-});
-
-test("monitor delivery failure preserves observed change for next scan without refetching or model execution", async (t) => {
-  t.mock.timers.enable({ apis: ["setInterval"] });
-  const monitors = createMonitorService(repository() as MonitorRepository);
-  const monitor = await monitors.create({ url: "https://example.com", condition: "contains", value: "yes" });
-  let fetches = 0;
-  let attempts = 0;
-  const notifications: string[] = [];
-  const scheduler = createMonitorScheduler({ monitorScanIntervalMs: 10, web: { fetch: async () => { fetches++; return fetchedPage("yes"); } } }, monitors, { notify: async (_text) => { if (++attempts === 1) throw new Error("disk busy"); notifications.push(_text); return { notificationId: "test-notification", piSessionId: "test-session", messageId: "test-message" }; } });
-  scheduler.start();
-  t.mock.timers.tick(10);
-  await until(() => attempts === 1 && !scheduler.isBusy());
-  assert.ok((await monitors.get(monitor.id))?.pendingNotification);
-  assert.equal((await monitors.get(monitor.id))?.lastNotifiedAt, undefined);
-  t.mock.timers.tick(10);
-  await until(() => attempts === 2 && !scheduler.isBusy());
-  assert.equal(fetches, 1);
-  assert.equal(notifications.length, 1);
-  assert.equal((await monitors.get(monitor.id))?.pendingNotification, undefined);
-  assert.ok((await monitors.get(monitor.id))?.lastNotifiedAt);
-  await scheduler.close();
-});
-
-/** 结构化业务抓取结果；调度测试无需模拟工具层的 JSON 文本编码。 */
-const fetchedPage = (text: string) => ({
-  url: "https://example.com/", finalUrl: "https://example.com/", status: 200,
-  extractor: "text", truncated: false, length: text.length, untrusted: true as const, text,
 });

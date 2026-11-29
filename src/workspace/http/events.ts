@@ -52,7 +52,7 @@ export const createWorkspaceEventRoutes = (events: WorkspaceEvents) => {
           const data = event.event === "session_status_updated" ? event.status
             : event.event === "session_presence_updated" ? event.presence
             : event.event === "conversation_updated" ? event.conversation
-            : event.event === "session_directory_updated" || event.event === "agenda_updated" || event.event === "goals_updated" || event.event === "schedules_updated" ? {}
+            : event.event === "session_directory_updated" || event.event === "agenda_updated" || event.event === "schedules_updated" ? {}
             : event.event === "subagent_updated" ? { subagentId: event.subagentId, scope: event.scope }
             : event.event === "browser_updated" ? { scope: event.scope, ...(event.handoff !== undefined ? { handoff: event.handoff } : {}) }
             : event.event === "approval_pending" ? presentApproval(event.approval) : presentApprovalResolution(event.approval);
@@ -63,7 +63,6 @@ export const createWorkspaceEventRoutes = (events: WorkspaceEvents) => {
             : event.event === "session_presence_updated" ? `presence:${event.presence.sessionId}`
             : event.event === "session_directory_updated" ? "session-directory"
             : event.event === "agenda_updated" ? "agenda"
-            : event.event === "goals_updated" ? "goals"
             : event.event === "schedules_updated" ? "schedules"
             : event.event === "subagent_updated" ? `subagent:${event.subagentId}:${event.scope}`
             : event.event === "browser_updated" ? `browser:${event.scope}` : "";

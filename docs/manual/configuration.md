@@ -94,7 +94,6 @@ chmod 600 .pi-muse/config.json
 | `model.maxTokens` | `16384` | 模型输出上限 |
 | `runtime.runTimeoutMs` | `600000` | 聊天轮运行预算（毫秒，默认 10 分钟）；等待人工审批期间暂停计时，所有待审批结束后按剩余预算继续，不重新获得完整预算；超时终态在状态快照中记为 `failed`。审批仍按自身 TTL 到期，显式 Stop 仍立即取消，客户端断线不取消服务端运行；不改变 jobs trigger 的超时语义 |
 | `runtime.schedulerIntervalMs` | `30000` | 定时任务扫描间隔 |
-| `runtime.monitorScanIntervalMs` | `60000` | 网页监控扫描间隔 |
 | `runtime.dataDir` | 配置文件所在目录 | 相对路径按配置文件所在目录解析；推荐绝对路径，但不强制 |
 | `tools.writable.enabled` | `true` | 是否注册 `write` / `edit`，并允许 `skills.save`；工作区 `workspace/` 内的文件与指令写入直接落盘不走阻塞审批，`skills.save` 仍走人工审批，`skills.list/read` 不受该开关影响 |
 | `tools.writable.actionTimeoutMs` | `86400000` | 需要人工确认的操作（如 `skills.save` 或审批提案）有效期（毫秒，默认 24 小时，最大 7 天）；过期不能提交 |
@@ -119,7 +118,7 @@ chmod 600 .pi-muse/config.json
 | `tools.browser.allowPrivateTargets` | `false` | 仅本机联调/测试时允许回环与私网页面；默认保持公网 HTTP(S) 边界 |
 | `tools.browser.timeoutMs` | `30000` | 标签导航和元素操作超时 |
 | `tools.presentation.default` | `hidden` | 客户端实时流与历史投影的工具展示策略：`hidden` 隐藏工具调用，`summary` 只发送受控摘要 |
-| `tools.presentation.overrides` | `{}` | 按工具名覆盖默认策略；名称以 `src/agent/tools/index.ts` 的显式注册表为准，包括 `currentTime`、`database`、`instructions`、`memory`、`memory_search`、`schedule`、`subagent`、`goal`、`monitor`、`read`、`grep`、`find`、`ls`、`write`、`edit`、`skills`、`search_web`、`web_fetch`、`get_weather`、`browser` |
+| `tools.presentation.overrides` | `{}` | 按工具名覆盖默认策略；名称以 `src/agent/tools/index.ts` 的显式注册表为准，包括 `currentTime`、`database`、`instructions`、`memory`、`memory_search`、`schedule`、`subagent`、`read`、`grep`、`find`、`ls`、`write`、`edit`、`skills`、`search_web`、`web_fetch`、`get_weather`、`browser` |
 | `traces.enabled` | `true` | 启用模型调用追踪，保存在本机 `runtime/traces/`。按敏感数据管理追踪记录。 |
 | `traces.maxTotalBytes` | `1073741824` | 追踪文件的总保留上限，单位为字节，默认 1 GiB，最小 16 MiB。 |
 
@@ -140,8 +139,7 @@ DATA_DIR/
     <sessionId>/                    history/
   state/
     assistant/                      memory.md、identity.json、skill-overrides.json、mcp-overrides.json
-    main.sqlite                     定时任务、目标、审批、短信状态、Dream 状态、消息反馈、通用用户习惯
-    monitors.json                   网页监控
+    main.sqlite                     定时任务、审批、短信状态、Dream 状态、消息反馈、通用用户习惯
   assets/                           companions/、skills/
   mcp.json                          可选的标准 MCP 服务配置（mcpServers）
   runtime/                          auth/、pi/、browser/、traces/、android-updates/

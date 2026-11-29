@@ -1,12 +1,9 @@
 import assert from "node:assert/strict";
-import { execFile } from "node:child_process";
 import { randomUUID } from "node:crypto";
-import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
-import { fileURLToPath } from "node:url";
-import { promisify } from "node:util";
 import test, { type TestContext } from "node:test";
 import type { ConversationInput } from "../../src/conversation/domain/types.js";
 import { createDataLayout } from "../../src/storage/data-layout.js";
@@ -15,8 +12,6 @@ import { createConfig } from "../../src/config/load-config.js";
 import { createFakeModel } from "../support/fake-model.js";
 
 type Service = Awaited<ReturnType<typeof createService>>;
-const execFileAsync = promisify(execFile);
-const projectRoot = fileURLToPath(new URL("../../", import.meta.url));
 
 /** 初始化前就登记回收：模型、服务、登录或断言任一步失败，都只清理本测试资源。 */
 const createFixture = async (t: TestContext) => {
@@ -35,7 +30,7 @@ const createFixture = async (t: TestContext) => {
   model = await createFakeModel();
   const configInput = {
     model: { baseUrl: model.baseUrl, id: "test-model", apiKey: "test-secret-model-key" },
-    runtime: { dataDir, runTimeoutMs: 30_000, schedulerIntervalMs: 60_000, monitorScanIntervalMs: 60_000 },
+    runtime: { dataDir, runTimeoutMs: 30_000, schedulerIntervalMs: 60_000 },
   };
   return {
     model, configInput, layout: createDataLayout(dataDir),
@@ -146,39 +141,4 @@ test("closed service rejects task creation and memory writes through its origina
   }
   assert.equal(await readOptional(h.layout.memoryMarkdownFile), before);
   assert.equal(h.model.requests.length, requestCount);
-});
-
-test("corrupt monitor document fails initialization without keeping a child process alive", async (t) => {
-  for (const domain of ["monitors"] as const) {
-    await t.test(domain, async (t) => {
-      const h = await createFixture(t);
-      const file = h.layout.monitorsFile;
-      const corrupt = "{invalid-json-preserve-original";
-      await mkdir(h.layout.stateDir, { recursive: true });
-      await writeFile(file, corrupt);
-      // 在子进程调用同一真实组合入口。不调用 process.exit：遗留调度 interval、worker
-      // 或会话资源会阻止自然退出，execFile 的超时会让回归测试明确失败并回收子进程。
-      const script = `
-        import assert from "node:assert/strict";
-        import { createService } from ${JSON.stringify(new URL("../support/test-service.ts", import.meta.url).href)};
-        import { createConfig } from ${JSON.stringify(new URL("../../src/config/load-config.ts", import.meta.url).href)};
-        let service;
-        try {
-          await assert.rejects(async () => {
-            service = await createService(createConfig(${JSON.stringify(h.configInput)}));
-          }, { name: "InvalidDocumentError", message: "Invalid ${domain} document; restore a valid backup before writing" });
-          console.log("INITIALIZATION_REJECTED");
-        } finally {
-          await service?.close();
-        }
-      `;
-      const child = await execFileAsync(process.execPath, ["--import", "tsx", "--input-type=module", "-e", script], {
-        cwd: projectRoot, timeout: 15_000, killSignal: "SIGKILL",
-        env: { ...process.env, COPILOTKIT_TELEMETRY_DISABLED: "true", DO_NOT_TRACK: "1" },
-      });
-      assert.match(child.stdout, /INITIALIZATION_REJECTED/);
-      assert.equal(await readFile(file, "utf8"), corrupt);
-      assert.equal(h.model.requests.length, 0);
-    });
-  }
 });

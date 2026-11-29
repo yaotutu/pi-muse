@@ -11,7 +11,6 @@ export type WorkspaceUpdate =
   | { event: "approval_pending" | "approval_updated"; approval: PendingAction }
   | { event: "session_directory_updated" }
   | { event: "agenda_updated" }
-  | { event: "goals_updated" }
   | { event: "schedules_updated" }
   | { event: "conversation_updated"; conversation: { sessionId: string; piSessionId: string } }
   | { event: "subagent_updated"; subagentId: string; scope: SubagentUpdateScope }
@@ -92,7 +91,6 @@ export const createWorkspaceEvents = (recency?: { initial: Record<string, string
     agendaChanged: () => {
       if (!closed) publish({ event: "agenda_updated" });
     },
-    goalsChanged: () => publish({ event: "goals_updated" }),
     schedulesChanged: () => publish({ event: "schedules_updated" }),
     /** 专职 Subagent 数据（条目、运行、习惯、偏好或设置）变更时的轻量失效信号。 */
     subagentChanged: (subagentId: string, scope: SubagentUpdateScope) => {

@@ -8,7 +8,6 @@ import test, { type TestContext } from "node:test";
 import { serve } from "@hono/node-server";
 import { createService, enableBuiltinSkills } from "../support/test-service.js";
 import { createConfig } from "../../src/config/load-config.js";
-import { createTools } from "../../src/agent/tools/index.js";
 import { createFakeModel } from "../support/fake-model.js";
 
 type Service = Awaited<ReturnType<typeof createService>>;
@@ -29,7 +28,7 @@ const fixture = async (t: TestContext, withModel = false) => {
   service = await createService(createConfig({
     server: { accessKey: "events-test-access" },
     ...(model ? { model: { baseUrl: model.baseUrl, id: "test-model", apiKey: "events-model-secret" } } : {}),
-    runtime: { dataDir, runTimeoutMs: 10_000, schedulerIntervalMs: 60_000, monitorScanIntervalMs: 60_000 },
+    runtime: { dataDir, runTimeoutMs: 10_000, schedulerIntervalMs: 60_000 },
   }));
   return { service, dataDir, headers: { Authorization: `Bearer ${service.auth.login("events-test-access")}` }, model };
 };
@@ -390,30 +389,6 @@ test("committed session directory changes invalidate other signed-in clients", {
   assert.deepEqual((await directory.json()).sessions.map((item: { id: string }) => item.id), ["main"]);
 });
 
-test("goal REST and tool writes notify the connection after commit", { timeout: 5000 }, async (t) => {
-  const { service, headers } = await fixture(t);
-  const stream = await connect(t, service, headers);
-  const expectChange = async () => assert.deepEqual(await stream.nextFrame(), {
-    event: "goals_updated", data: { instanceId: stream.ready.instanceId },
-  });
-  const created = await post(service, headers, "/api/goals", { title: "Goals invalidation", milestones: ["One"] });
-  assert.equal(created.status, 200);
-  await expectChange();
-  const { id, milestones } = await created.json();
-  const tool = createTools({ root: service.layout.workspaceDir, memory: service.memory, jobs: service.jobs, goals: service.goals })
-    .find(({ name }) => name === "goal");
-  assert.ok(tool);
-  const call = (args: Record<string, unknown>) => tool.execute("goal-update", args, undefined, undefined, {} as never);
-  await call({ action: "list" });
-  assert.equal((await call({ action: "check", goalId: id, milestoneId: "missing" })).isError, true);
-  service.workspaceEvents.agendaChanged();
-  assert.equal((await stream.nextFrame()).event, "agenda_updated", "reads and missing writes emit no goal invalidation");
-  assert.ok(!(await call({ action: "check", goalId: id, milestoneId: milestones[0].id })).isError);
-  await expectChange();
-  const detail = await service.app.request(`/api/goals/${id}`, { headers });
-  assert.equal((await detail.json()).milestones[0].done, true);
-});
-
 test("schedule changes publish invalidation while HTTP readback stays session-scoped", { timeout: 5000 }, async (t) => {
   const { service, headers } = await fixture(t);
   const { session } = await (await post(service, headers, "/api/sessions", { title: "Schedule scope" })).json();
@@ -423,20 +398,16 @@ test("schedule changes publish invalidation while HTTP readback stays session-sc
   });
   const job = await service.jobs.add("Read saved schedule", true, "08:30", session.id);
   await expectChange();
-  const monitor = await service.monitors.create({ url: "https://example.com/", condition: "change", originSessionId: session.id });
+  const get = (sessionId: string) => service.app.request(`/api/jobs?sessionId=${sessionId}`, { headers });
+  const owned = await (await get(session.id)).json();
+  const other = await (await get("main")).json();
+  assert.deepEqual(owned.jobs.map((item: { id: string }) => item.id), [job.id]);
+  assert.deepEqual(other.jobs, []);
+  const paused = await post(service, headers, `/api/jobs/${job.id}/control`, { action: "pause" });
+  assert.equal(paused.status, 200);
   await expectChange();
-  for (const [collection, id] of [["jobs", job.id], ["monitors", monitor.id]]) {
-    const get = async (sessionId: string) => service.app.request(`/api/${collection}?sessionId=${sessionId}`, { headers });
-    const owned = await (await get(session.id)).json();
-    const other = await (await get("main")).json();
-    assert.deepEqual(owned[collection!].map((item: { id: string }) => item.id), [id]);
-    assert.deepEqual(other[collection!], []);
-    const paused = await post(service, headers, `/api/${collection}/${id}/control`, { action: "pause" });
-    assert.equal(paused.status, 200);
-    await expectChange();
-    const after = await (await get(session.id)).json();
-    assert.equal(after[collection!][0].status, "paused");
-  }
+  const after = await (await get(session.id)).json();
+  assert.equal(after.jobs[0].status, "paused");
 });
 
 test("subagent mutations emit coalesced subagent_updated events on /api/events", async (t) => {

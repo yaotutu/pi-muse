@@ -30,7 +30,7 @@ Pi Muse 服务端面向 Flutter Android、Web、嵌入式设备、智能音箱�
 | --- | --- | --- |
 | **Must（硬边界 / 协议不变量）** | 违反会导致鉴权失败、数据错乱、状态覆盖或破坏安全隔离 | 1. **凭据安全（全端）**：只持久化服务地址与 Bearer Session Token；**严禁**持久化明文 `accessKey`，**严禁**将 Bearer Token 放入任何 URL query（图片、SSE、WS 均不可）。<br>2. **契约唯一权威（全端）**：精确路径、请求/响应字段、校验边界与错误码以运行实例 `GET /docs`、`GET /openapi.json` 及 `src/http/contracts/` 为准，不猜测、不另建手写规范。<br>3. **写入未明不重发（全端）**：除明确声明幂等的操作外，写入超时/断网必须先回读服务端权威状态，禁止静默自动重发。<br>4. **聊天提交不变量（对话端）**：`POST /api/conversation/run` 不回传全量历史，必须提交 `expectedRevision` 并正确处理 `409` 版本/删除冲突。<br>5. **身份与版本合并（涉及对应实体时）**：严格区分 `sessionId`、`piSessionId` 与 `instanceId`；运行状态仅在同 `instanceId` 内按 `(sessionId, runId, revision)` 合并，审批按 `(id, revision)` 跨实例合并。<br>6. **文件审批与手动确认（富交互 / 文件端）**：受控操作须由用户决定，文件差异预览须完整展示登记时的 `before`/`after` 原文；区分 `status: "approved"`（人的授权）与 `execution.status`（真实落盘结果）。手动文件写/建仅在向用户完整展示并确认后才传 `confirmed: true`，此确认仅适用于手动写入。<br>7. **不可信内容隔离（全端）**：外部网页、RSS、短信、文本附件以及工作区 `kind: "text"` 中的 SVG/HTML 一律按不可信纯文本处理，禁止直接当 HTML/脚本执行。 |
 | **Should（推荐工作模式）** | 服务端围绕这些模式设计；采用后体验与状态一致性最佳 | 1. **连接级单通知流（`rich-ui`）**：每个服务器连接只维持一条 `GET /api/events` SSE 长连接，由连接级分发至各模块。<br>2. **按 `ready` 整集重建（`rich-ui`）**：每次收到 `ready` 首帧，整体替换本地进行中运行、待审批与在线状态集合，不做断线前后并集。<br>3. **聊天流与界面解耦（`rich-ui` / 多会话端）**：切换会话或界面时保持在途聊天流挂载、独立保留每会话草稿；若轻量端不保活后台流，切出前提醒用户或显式调用 Stop。<br>4. **失效信号防竞态（订阅 `/api/events` 时）**：收到 `conversation_updated` 后标脏并重读 `GET /api/conversation`；正在流式输出时可延后至流结束后再刷，刷新请求进行中又收新事件须补刷。<br>5. **渐进接入（全端）**：先跑通对应端形态的最小闭环，再按需逐步扩展。 |
-| **May（接入端完全自主空间）** | 完全由各端自行决策，服务端不做任何约束 | 1. 硬件形态、操作系统、语言、固件或跨端框架（Flutter、Web、C/Rust/Python、脚本等）。<br>2. 信息架构、交互方式（触屏 UI、语音播报、命令行、纯后台无界面）。<br>3. 视觉主题、配色、动效、音频反馈与助手形象是否展示/如何展示。<br>4. 端侧状态管理方案、内存缓冲策略与本地草稿存储方式。<br>5. 纯端侧展示偏好（置顶分组、折叠、字号、播报语速等）。<br>6. 是否接入可选能力（目标、Dream、浏览器控制、形象包等）以及接入顺序。 |
+| **May（接入端完全自主空间）** | 完全由各端自行决策，服务端不做任何约束 | 1. 硬件形态、操作系统、语言、固件或跨端框架（Flutter、Web、C/Rust/Python、脚本等）。<br>2. 信息架构、交互方式（触屏 UI、语音播报、命令行、纯后台无界面）。<br>3. 视觉主题、配色、动效、音频反馈与助手形象是否展示/如何展示。<br>4. 端侧状态管理方案、内存缓冲策略与本地草稿存储方式。<br>5. 纯端侧展示偏好（置顶分组、折叠、字号、播报语速等）。<br>6. 是否接入可选能力（日程、Dream、浏览器控制、形象包等）以及接入顺序。 |
 
 ---
 
@@ -72,14 +72,14 @@ Pi Muse 服务端面向 Flutter Android、Web、嵌入式设备、智能音箱�
 Pi Muse 是**单进程、单用户、单一助手身份、多会话上下文、唯一扁平工作区**的个人助手核心：
 
 - 只有一个助手身份，**没有**多智能体切换、群组路由或按接入端/会话隔离的私有工作区目录。
-- 专题会话（`sessionId` 为 UUID）只隔离**聊天历史、运行状态与步骤记录、以及定时任务/监控/审批的来源归属**；助手设定、技能、记忆、文件工作区、短信、MCP 与浏览器是实例全局共享的。多形态接入端既可以共用 `main` 主会话，也可以各自创建或绑定独立的专题 `sessionId`（语音/传感器内容由端侧转为文本或结构化请求提交）。
+- 专题会话（`sessionId` 为 UUID）只隔离**聊天历史、运行状态与步骤记录、以及定时任务与审批的来源归属**；助手设定、技能、记忆、文件工作区、短信、MCP 与浏览器是实例全局共享的。多形态接入端既可以共用 `main` 主会话，也可以各自创建或绑定独立的专题 `sessionId`（语音/传感器内容由端侧转为文本或结构化请求提交）。
 
 ### 4.1 状态所有权对照表
 
 | 归属层 | 数据与状态 | 接入端职责 |
 | --- | --- | --- |
-| **服务端实例全局** | 模型配置、`SOUL.md` / `USER.md` / `AGENTS.md`、技能资产与开关、长期记忆、长期目标、Dream 状态与待决项、短信原始条/批处理、MCP 服务与启用范围、唯一 `workspace/` 文件、真实 Chrome 实例、自定义助手形象包 | 按需读取与调用对应写入 REST；**不保存**模型 Key，**不维护**第二份业务事实权威副本 |
-| **服务端公开会话级** | 会话元数据（标题/时间）、pi JSONL 聊天正文/附件/工具历史、运行步骤时间线、消息反馈（点赞/评论）、定时任务/监控/审批的归属 `sessionId` | 按 `sessionId` 读取权威历史与归属视图；不可擅自改写历史消息 |
+| **服务端实例全局** | 模型配置、`SOUL.md` / `USER.md` / `AGENTS.md`、技能资产与开关、长期记忆、Dream 状态与待决项、短信原始条/批处理、MCP 服务与启用范围、唯一 `workspace/` 文件、真实 Chrome 实例、自定义助手形象包 | 按需读取与调用对应写入 REST；**不保存**模型 Key，**不维护**第二份业务事实权威副本 |
+| **服务端公开会话级** | 会话元数据（标题/时间）、pi JSONL 聊天正文/附件/工具历史、运行步骤时间线、消息反馈（点赞/评论）、定时任务与审批的归属 `sessionId` | 按 `sessionId` 读取权威历史与归属视图；不可擅自改写历史消息 |
 | **服务端单次运行级** | 运行互斥锁、取消信号、内存运行状态投影（`session_status_updated`）、当轮临时审批授权 | 按 `(sessionId, runId)` 展示状态或提交 `stop` / `decision` |
 | **接入端本地自有** | 服务器 Base URL、Bearer Session Token、端侧设备配置、未发送草稿与待发附件、本地 UI/硬件偏好（主题/音量/播报/缓存） | 按服务器连接（`baseUrl` 维度）隔离存储；换服时彻底销毁连接级缓存 |
 
@@ -151,8 +151,7 @@ Pi Muse 是**单进程、单用户、单一助手身份、多会话上下文、�
      - 对当前展示中的会话：若该会话此刻正在跑聊天 SSE 流，先打“历史待刷新”脏标记，等本轮流收尾后再读 `GET /api/conversation`；否则立即读取。**如果一次 `GET /api/conversation` 请求尚未返回期间又到达新的 `conversation_updated`，必须在这次请求完成后立刻补读一轮**，避免漏掉新消息。
      - 对后台未激活会话：可仅保留脏标记，待切回该会话时再读取权威历史，节省请求。
      - 当返回的 `piSessionId` 与本地视图旧值不同（说明远端发生了 reset），丢弃旧消息缓存与旧反馈状态并替换为新历史。
-   - `schedules_updated` 仅携带 `{ instanceId }`。定时任务或网页监控提交变更后，请回读 `GET /api/jobs` 和 `GET /api/monitors`。会话面板保留 `sessionId` 参数，工作区汇总页读全局列表，收到 `ready` 后也应重新核对。
-   - `goals_updated` 仅携带 `{ instanceId }`。目标保存后发布，打开的目标列表和预览分别重读 `GET /api/goals` 或 `GET /api/goals/:id`。收到 `ready` 后同样核对已打开的目标视图。
+   - `schedules_updated` 仅携带 `{ instanceId }`。定时任务提交变更后，请回读 `GET /api/jobs`。会话面板保留 `sessionId` 参数，工作区汇总页读全局列表，收到 `ready` 后也应重新核对。
    - `agenda_updated`：仅携带 `{ instanceId }`。事项保存、修改或提醒触发后发布，**接入端必须重读 `GET /api/agenda/items`**，不要根据事件自行拼装条目状态；收到 `ready` 首帧后同样应重读一次，以补偿断线期间漏掉的事件。
 
 ### 5.2 单会话聊天流 `POST /api/conversation/run` 消费规范（`embedded-voice` / `rich-ui`）
@@ -165,7 +164,7 @@ Pi Muse 是**单进程、单用户、单一助手身份、多会话上下文、�
    - 正常序列：`RUN_STARTED` → 多组交替的 `TEXT_MESSAGE_START` / `TEXT_MESSAGE_CONTENT*` / `TEXT_MESSAGE_END` 与 `TOOL_CALL_START` / `TOOL_CALL_ARGS*` / `TOOL_CALL_END` / `TOOL_CALL_RESULT` → 终态二选一（`RUN_FINISHED` 或 `RUN_ERROR`）。同成功 `runId` 幂等重放路径会发出 `MESSAGES_SNAPSHOT`。
    - **富交互端**：`TOOL_CALL_START.toolCallName` 用于工具卡片匹配渲染；受控/隐藏策略下的工具可能不发送增量参数甚至整组工具事件，且 `TOOL_CALL_RESULT.content` 已由服务端脱敏/摘要，直接按契约渲染即可。
    - **事项回执**：日程子代理保存成功后，本轮会在终态前额外推送一条 `CUSTOM` 事件（`name: "agenda_receipt"`），`value` 是回执快照。同一份回执也会写进 发起操作的会话历史助手消息的 `agendaReceipt` 字段，两处按回执 `id` 去重，只展示一张卡片；卡片上的时间是保存当时的快照，查看或修改事项一律按 `itemId` 回读权威状态。
-   - **聊天业务引用**：`CUSTOM business_references` 携带对应助手消息的完整正文和已确认引用。按消息 ID 对齐，用事件正文更新流式文本，再以 UTF-16 位置绑定入口。实时流结束或重连后，从权威历史恢复同一引用。`agenda_item` 和 `goal` 分别用事项和目标详情接口回读。图形客户端按受支持的对象类型和 ID，在当前连接权限下回读记录并在聊天上方预览，用户选择查看详情时打开对应业务视图。无对应视图或无有效引用时保留正文，语音端可直接使用正文。接入约束见[聊天业务引用](capability-development.md#聊天业务引用)。
+   - **聊天业务引用**：`CUSTOM business_references` 携带对应助手消息的完整正文和已确认引用。按消息 ID 对齐，用事件正文更新流式文本，再以 UTF-16 位置绑定入口。实时流结束或重连后，从权威历史恢复同一引用。`agenda_item` 使用事项详情接口回读。图形客户端按受支持的对象类型和 ID，在当前连接权限下回读记录并在聊天上方预览，用户选择查看详情时打开对应业务视图。无对应视图或无有效引用时保留正文，语音端可直接使用正文。接入约束见[聊天业务引用](capability-development.md#聊天业务引用)。
    - **语音 / 嵌入式端**：流式读取只关注 `TEXT_MESSAGE_CONTENT.delta`（可按句分段送入端侧 TTS 降低首字延迟）、`RUN_FINISHED` 和 `RUN_ERROR` 即可；忽略工具增量细节即可安全工作。
    - **重要**：本流只包含主助手执行输出，子代理（`subagent`）和底层模型思维过程不会把内部原始流嵌套进来。
 3. **停止（Stop）与收尾**：
@@ -183,9 +182,9 @@ Pi Muse 是**单进程、单用户、单一助手身份、多会话上下文、�
 ### 6.1 会话生命周期（`/api/sessions*`，适合 `embedded-voice` / `rich-ui`）
 
 - `main` 会话首次启动即存在，标题固定为“默认会话”，排在列表第一位，**不可删除，可重置**；其余专题会话按 `updatedAt` 倒序排列，由服务端生成 UUID。
-- **重置（`POST /api/sessions/:sessionId/reset`）**：取消在途运行与待审批、清空 pi JSONL 与消息反馈，保留公开 `sessionId`、标题、定时任务/监控和全局助手设置，但 `piSessionId` 会换新；不可恢复，操作前应由用户明确确认。
+- **重置（`POST /api/sessions/:sessionId/reset`）**：取消在途运行与待审批、清空 pi JSONL 与消息反馈，保留公开 `sessionId`、标题、定时任务和全局助手设置，但 `piSessionId` 会换新；不可恢复，操作前应由用户明确确认。
 - **两步删除专题会话**：
-  1. 先调用 `GET /api/sessions/:sessionId/schedules` 获取该会话名下全部定时任务/监控清单及 `scheduleRevision`。
+  1. 先调用 `GET /api/sessions/:sessionId/schedules` 获取该会话名下全部定时任务清单及 `scheduleRevision`。
   2. 让用户明确选择 `scheduleDisposition`（`"delete"` 一并删除，或 `"move-to-main"` 保留并迁移到 `main`），再携 `scheduleRevision` 调用 `DELETE /api/sessions/:sessionId`。
   3. 若返回 `409 SESSION_SCHEDULES_CHANGED`（预览期间清单变化）或 `409 SESSION_JOB_RUNNING`（选择保留但原会话任务仍在跑），刷新清单或等待运行结束后再确认。
 
@@ -233,14 +232,14 @@ Pi Muse 是**单进程、单用户、单一助手身份、多会话上下文、�
 
 ### 6.6 其他可选领域与通用规则
 
-- **定时任务与网页监控（`/api/jobs*`、`/api/monitors*`，`rich-ui` / `webhook`）**：
+- **定时任务（`/api/jobs*`，`rich-ui` / `webhook`）**：
   - 绑定创建时的 `originSessionId`（省略默认 `main`），支持暂停/恢复/取消/重试/修改。
   - **时区规范**：当 `daily === true` 时，`at` 必须为严格 24 小时制两位 `HH:mm`（如 `"09:00"`），服务端按 `GET /api/health.timeZone` 解释，客户端在同地区使用可直接填本地时刻无需自行换算；当 `daily === false` 时，`at` 需为带时区偏移的 ISO 8601 时间戳（如 `"2026-10-22T09:00:00+08:00"`）。`nextRunAt` 统一返回带 `Z` 的 UTC ISO 8601。
 - **消息反馈（`/api/sessions/:sessionId/messages/:messageId/feedback*` 与 `/api/sessions/:sessionId/messages/feedback`，`rich-ui`）**：
   - 仅 `metadata.feedbackAvailable === true` 的 `user` 或 `assistant` 消息（含历史推送通知）可设置互斥 `like`/`dislike`、独立收藏 `saved` 或多条评论，并支持按 `saved` / `reaction` 条件检索列表（`tool` 消息与正在生成中的流式占位消息不可反馈）。
   - 请求必须带上当前 `piSessionId`；若会话已重置，服务端返回 `409`。
-- **长期目标、记忆与 Dream（`/api/goals*`、`/api/memories*`、`/api/dream*`，`rich-ui` / `webhook`）**：
-  - 均为实例全局管理。目标由助手通过 `goal` 工具按需查询；长期记忆上限 500 条（满额返回 `409`）按需被模型检索；Dream 每两小时整理一次对话并产出待决建议（`pending`），调用 `POST /api/dream/pending/:pendingId` 应用（`apply`）或丢弃（`dismiss`）时即使建议来自已删专题会话，也只写入全局目标，绝不借此重建已删会话。
+- **长期记忆与 Dream（`/api/memories*`、`/api/dream*`，`rich-ui` / `webhook`）**：
+  - 均为实例全局管理。长期记忆上限 500 条（满额返回 `409`）按需被模型检索；Dream 每两小时整理一次对话并产出待决建议（`pending`），调用 `POST /api/dream/pending/:pendingId` 应用（`apply`）或丢弃（`dismiss`）时即使建议来自已删专题会话，也只写入全局目标，绝不借此重建已删会话。
 - **游标分页通用规范（全端适用）**：
   - 适用于执行记录（`/api/runs`）、审批历史（`/api/approvals`）、信息条目/run（`/api/information/items|runs`）和模型追踪（`/api/traces`）。
   - `cursor` / `nextCursor` 是绑定了当次过滤条件的不透明字符串，翻页时原样回传即可；**只要切换了任何过滤参数，必须清空旧 `cursor` 从第一页重新拉取**，否则会返回 `400`。此类分页不冻结快照，新增项出现在第一页。

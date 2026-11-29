@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { addMemory, createGoal, decideApproval, editMemory, forgetMemory, getSessionSnapshot, getGoal, getMemory, getToken, listGoals, listMemories, listMessageFeedback, listPendingApprovals, login, removeGoal, runConversation, setMessageReaction, setMessageSaved, subscribeAuth, toggleGoalMilestone, updateGoal } from "../../web/src/lib/api.js";
+import { addMemory, decideApproval, editMemory, forgetMemory, getSessionSnapshot, getMemory, getToken, listMemories, listMessageFeedback, listPendingApprovals, login, runConversation, setMessageReaction, setMessageSaved, subscribeAuth } from "../../web/src/lib/api.js";
 
 /** 只替换浏览器边界，复用真实 API 客户端；认证失效必须发布到 React 订阅而非只删缓存。 */
 test("login rejects wrong keys normally and API 401 immediately invalidates the shared authentication state", async (t) => {
@@ -143,70 +143,6 @@ test("memory client uses dedicated /api/memories routes with query params, patch
   // 6. 错误处理
   status = 404;
   await assert.rejects(getMemory("missing"), /无法加载记忆详情/);
-});
-
-test("goals client uses dedicated /api/goals routes with filtering, patch, toggle and delete", async (t) => {
-  const oldStorage = Object.getOwnPropertyDescriptor(globalThis, "localStorage");
-  Object.defineProperty(globalThis, "localStorage", { configurable: true, value: { getItem: () => "test-token" } });
-  t.after(() => {
-    if (oldStorage) Object.defineProperty(globalThis, "localStorage", oldStorage); else Reflect.deleteProperty(globalThis, "localStorage");
-  });
-  const goal = {
-    id: "g-1", title: "Run 10km", description: "Training", category: "fitness", status: "active" as const,
-    milestones: [{ id: "m-1", title: "Run 5km", done: false }],
-    createdAt: "2026-10-20T00:00:00.000Z", updatedAt: "2026-10-20T00:00:00.000Z",
-  };
-  const requests: Array<{ path: string; init?: RequestInit }> = [];
-  let body: unknown = { goals: [goal] };
-  let status = 200;
-  t.mock.method(globalThis, "fetch", async (path: string | URL | Request, init?: RequestInit) => {
-    requests.push({ path: String(path), init });
-    return new Response(JSON.stringify(body), { status });
-  });
-
-  // 1. listGoals with query
-  const list = await listGoals({ status: "active", category: "fitness" });
-  assert.deepEqual(list, [goal]);
-  assert.equal(requests[0].path, "/api/goals?status=active&category=fitness");
-
-  // 2. getGoal
-  body = goal;
-  const item = await getGoal("g-1");
-  assert.deepEqual(item, goal);
-  assert.equal(requests[1].path, "/api/goals/g-1");
-
-  // 3. createGoal
-  body = goal;
-  const created = await createGoal({ title: "Run 10km", milestones: ["Run 5km"] });
-  assert.deepEqual(created, goal);
-  assert.equal(requests[2].path, "/api/goals");
-  assert.equal(requests[2].init?.method, "POST");
-
-  // 4. updateGoal & setGoalStatus
-  const updatedGoal = { ...goal, status: "completed" as const };
-  body = updatedGoal;
-  const updated = await updateGoal("g-1", { status: "completed" });
-  assert.deepEqual(updated, updatedGoal);
-  assert.equal(requests[3].path, "/api/goals/g-1");
-  assert.equal(requests[3].init?.method, "PATCH");
-
-  // 5. toggleGoalMilestone
-  const toggledGoal = { ...goal, milestones: [{ ...goal.milestones[0], done: true }] };
-  body = toggledGoal;
-  const toggled = await toggleGoalMilestone("g-1", "m-1");
-  assert.deepEqual(toggled, toggledGoal);
-  assert.equal(requests[4].path, "/api/goals/g-1/milestones/m-1/toggle");
-  assert.equal(requests[4].init?.method, "POST");
-
-  // 6. removeGoal
-  body = { ok: true, id: "g-1" };
-  await removeGoal("g-1");
-  assert.equal(requests[5].path, "/api/goals/g-1");
-  assert.equal(requests[5].init?.method, "DELETE");
-
-  // 7. 错误处理
-  status = 404;
-  await assert.rejects(getGoal("missing"), /无法加载目标详情/);
 });
 
 test("message feedback client sends reaction, saved and filtered list requests", async (t) => {

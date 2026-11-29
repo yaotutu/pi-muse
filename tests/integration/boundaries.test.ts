@@ -270,15 +270,9 @@ test("app: offline health, authentication and text-only HTTP boundaries", async 
         assert.equal(Object.hasOwn(agent, "tasks"), false);
         assert.equal(Object.hasOwn(agent, "monitors"), false);
         assert.equal(Object.hasOwn(agent, "memories"), false);
-        const goalsResponse = await authorized("/api/goals");
-        assert.equal(goalsResponse.status, 200);
-        assert.deepEqual(await goalsResponse.json(), { goals: [] });
         const memoriesResponse = await authorized("/api/memories");
         assert.equal(memoriesResponse.status, 200);
         assert.deepEqual(await memoriesResponse.json(), { memories: [] });
-        const monitorsResponse = await authorized("/api/monitors");
-        assert.equal(monitorsResponse.status, 200);
-        assert.deepEqual(await monitorsResponse.json(), { monitors: [] });
         const jobsResponse = await authorized("/api/jobs");
         assert.equal(jobsResponse.status, 200);
         assert.deepEqual(await jobsResponse.json(), { jobs: [] });
@@ -297,6 +291,8 @@ test("app: offline health, authentication and text-only HTTP boundaries", async 
           ["/api/files", "GET"],
           ["/api/notifications", "GET"],
           ["/api/agent/monitors", "POST"],
+          ["/api/monitors", "GET"],
+          ["/api/goals", "GET"],
           ["/api/agent/memories", "GET"],
           ["/api/agent/memories", "POST"],
           ["/api/agent/goals", "POST"],

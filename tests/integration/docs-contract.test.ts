@@ -245,7 +245,6 @@ test("docs: run execution endpoints are read-only JSON operations and legacy /ap
   const workspaceEvents = paths["/api/events"]?.get?.responses["200"]?.["x-sse-events"];
   assert.deepEqual(Object.keys(workspaceEvents ?? {}).sort(), [
     "agenda_updated",
-    "goals_updated",
     "schedules_updated",
     "browser_updated",
     "session_presence_updated",
@@ -348,7 +347,7 @@ test("docs: /api/runs enforces auth, strict query validation, and session-bound 
       schemaVersion: 1,
       server: {},
       model: { baseUrl: model.baseUrl, id: "test-model", apiKey: "k" },
-      runtime: { dataDir, runTimeoutMs: 3000, schedulerIntervalMs: 60000, monitorScanIntervalMs: 60000 },
+      runtime: { dataDir, runTimeoutMs: 3000, schedulerIntervalMs: 60000 },
     }),
   );
 
@@ -389,16 +388,7 @@ test("docs: source routing, deletion, safe errors and deployed code identity are
   assert.match(doc.info.description, /dirty=true[\s\S]*sourceHash/);
   type Operation = { description: string };
   const description = (path: string, method: string) => (doc.paths[path][method] as Operation).description;
-  // 后台任务创建 API 已下线，注册表中只剩监控：仅断言监控的来源/删除约定。
-  for (const path of ["/api/monitors"]) {
-    const text = description(path, "post");
-    assert.match(text, /仅省略/);
-    assert.match(text, /已有会话/);
-    assert.match(text, /(409 SESSION_DELETING|409 THREAD_DELETING)/);
-    assert.match(text, /不自动重试/);
-    assert.match(text, /选择保留时才迁移到主会话/);
-    assert.doesNotMatch(text, /通知进主聊天流|结果以 📡 进主聊天流/);
-  }
+  assert.ok(!Object.keys(doc.paths).some((path) => /^\/api\/(goals|monitors)(?:\/|$)/.test(path)));
   const controlText = description("/api/jobs/{id}/control", "post");
   assert.match(controlText, /pause/);
   assert.match(controlText, /不中止正在执行的一轮/);
@@ -518,7 +508,7 @@ test("docs: notification stream documents the client sync protocol and keeps eve
     /不会取消聊天/, /服务关闭[\s\S]*结束活跃流/,
     /HTTP 401[\s\S]*重新登录/, /HTTP 503/, /HTTP 429/, /不是聊天增量/, /不负责锁屏系统推送/,
     /8MiB/, /12MiB/, /断流/,
-    /本轮不发送记忆（memory）变化通知/, /不新增 jobs\/goals/,
+    /记忆（memory）通过查询接口读取/,
   ]) assert.match(description, rule, `Missing client protocol rule in generated docs: ${rule}`);
   // 旧失效通知协议已下线：不能再出现空 data 或旧事件名。
   assert.doesNotMatch(description, /data: \{\}/);
@@ -526,7 +516,6 @@ test("docs: notification stream documents the client sync protocol and keeps eve
   assert.ok(operation.security?.length);
   assert.deepEqual(Object.keys(operation.responses["200"]["x-sse-events"]).sort(), [
     "agenda_updated",
-    "goals_updated",
     "schedules_updated",
     "browser_updated",
     "session_presence_updated",
@@ -583,7 +572,6 @@ test("docs: /api/events SSE schema carries bounded runtime, presence and invalid
   assert.ok(table, "必须声明 x-sse-events 事件契约");
   assert.deepEqual(Object.keys(table).sort(), [
     "agenda_updated",
-    "goals_updated",
     "schedules_updated",
     "browser_updated",
     "session_presence_updated",
@@ -776,45 +764,9 @@ test("docs: snapshot points approvals at the SSE stream and keeps the existing r
   assert.match(snapshot.description, /GET \/api\/events/);
   assert.match(snapshot.description, /ready\.pendingApprovals/);
   assert.doesNotMatch(snapshot.description, /GET \/api\/actions\/pending/);
-  // 快照仅保留 identity，goals/memories/jobs/monitors 已迁移为独立端点。
+  // 快照仅保留 identity，memories/jobs 已迁移为独立端点。
   const schema = responseSchema(snapshot as never);
   assert.deepEqual(Object.keys(schema.properties ?? {}).sort(), ["identity"].sort());
-});
-
-test("docs: goals endpoints declare list, get, create, patch, toggle and delete operations", () => {
-  const doc = buildOpenApiDocument();
-  type Operation = {
-    summary?: string;
-    description?: string;
-    security?: unknown[];
-    requestBody?: { required: boolean; content: Record<string, { schema: JsonSchema }> };
-    responses: Record<string, { description?: string; content?: Record<string, { schema?: JsonSchema }> }>;
-  };
-  const paths = doc.paths as unknown as Record<string, Record<string, Operation>>;
-
-  const list = paths["/api/goals"]?.get;
-  assert.ok(list);
-  assert.deepEqual(list.security, [{ bearerAuth: [] }]);
-  assert.match(list.description ?? "", /长期目标[\s\S]*全量返回目标列表，不分页/);
-  assert.doesNotMatch(list.description ?? "", /goals\.json/);
-
-  const get = paths["/api/goals/{id}"]?.get;
-  assert.ok(get);
-
-  const create = paths["/api/goals"]?.post;
-  assert.ok(create);
-  assert.match(create.description ?? "", /active/);
-  assert.match(create.description ?? "", /非空.*无效输入返回 400.*助手按需通过 goal 工具读取/);
-
-  const patch = paths["/api/goals/{id}"]?.patch;
-  assert.ok(patch);
-  assert.match(patch.description ?? "", /completed/);
-
-  const toggle = paths["/api/goals/{id}/milestones/{mid}/toggle"]?.post;
-  assert.ok(toggle);
-
-  const del = paths["/api/goals/{id}"]?.delete;
-  assert.ok(del);
 });
 
 test("docs: memory and Dream endpoints pin layering, capacity, prompt inheritance and pending confirmation rules", () => {
@@ -874,7 +826,7 @@ test("docs: /openapi.json and /docs are served without auth", async (t) => {
       schemaVersion: 1,
       server: {},
       model: { baseUrl: model.baseUrl, id: "test-model", apiKey: "k" },
-      runtime: { dataDir, runTimeoutMs: 3000, schedulerIntervalMs: 60000, monitorScanIntervalMs: 60000 },
+      runtime: { dataDir, runTimeoutMs: 3000, schedulerIntervalMs: 60000 },
     }),
   );
   const service = await serviceRef;
@@ -922,7 +874,7 @@ test("docs: live GET responses parse against registry schemas (no drift)", async
       schemaVersion: 1,
       server: {},
       model: { baseUrl: model.baseUrl, id: "test-model", apiKey: "k" },
-      runtime: { dataDir, runTimeoutMs: 3000, schedulerIntervalMs: 60000, monitorScanIntervalMs: 60000 },
+      runtime: { dataDir, runTimeoutMs: 3000, schedulerIntervalMs: 60000 },
     }),
   );
   const headers = { Authorization: `Bearer ${service.auth.login()}` };
@@ -999,7 +951,7 @@ test("docs: every served route is registered and every registration is served (n
       schemaVersion: 1,
       server: {},
       model: { baseUrl: model.baseUrl, id: "test-model", apiKey: "k" },
-      runtime: { dataDir, runTimeoutMs: 3000, schedulerIntervalMs: 60000, monitorScanIntervalMs: 60000 },
+      runtime: { dataDir, runTimeoutMs: 3000, schedulerIntervalMs: 60000 },
     }),
   );
   const describeRoutes = (app: Hono) => app.routes

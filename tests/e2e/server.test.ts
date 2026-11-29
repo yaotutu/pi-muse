@@ -184,7 +184,7 @@ test("e2e: chat contexts are isolated, files are global and deleted sessions nev
   terminalSuccess(await client.run("hello owner",owner.id));
   assert.doesNotMatch(JSON.stringify(await client.history(other.id)),/hello owner/);
   const removed=await client.deleteSession(owner.id);
-  assert.deepEqual(removed,{ok:true,removed:{sessions:1,jobs:0,monitors:0},moved:{jobs:0,monitors:0}});
+  assert.deepEqual(removed,{ok:true,removed:{sessions:1,jobs:0},moved:{jobs:0}});
   assert.deepEqual(await client.history(owner.id),{sessionId:owner.id,piSessionId:null,messages:[],revision:"empty",lastRun:null});
   assert.deepEqual(await client.json("/api/conversation/stop",{sessionId:owner.id,runId:"late"}),{stopped:false});
   assert.ok(!(await client.json("/api/sessions")).sessions.some((s:{id:string})=>s.id===owner.id));
@@ -259,7 +259,7 @@ test("e2e: workspace named SSE pushes ready state and real run status without me
   await readHistoryInvalidation();
   const spec = await client.json("/openapi.json");
   assert.deepEqual(Object.keys(spec.paths["/api/events"].get.responses["200"]["x-sse-events"]).sort(),
-    ["session_presence_updated", "session_status_updated", "approval_pending", "approval_updated", "conversation_updated", "session_directory_updated", "subagent_updated", "browser_updated", "agenda_updated", "goals_updated", "schedules_updated", "ready"].sort());
+    ["session_presence_updated", "session_status_updated", "approval_pending", "approval_updated", "conversation_updated", "session_directory_updated", "subagent_updated", "browser_updated", "agenda_updated", "schedules_updated", "ready"].sort());
   // 结束服务应关闭长连接，客户端读到 EOF。
   await service.stop();
   // 运行终态后还可能有最新的空闲头像帧；必须校验后排空，而非把它误认成额外业务操作。

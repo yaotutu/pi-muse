@@ -36,7 +36,6 @@ const modelSchema = z.object({
 const runtimeSchema = z.object({
   dataDir: z.string().optional(),
   runTimeoutMs: positiveInt(3_600_000, 600_000),
-  monitorScanIntervalMs: positiveInt(3_600_000, 60_000),
   schedulerIntervalMs: positiveInt(3_600_000, 30_000),
 }).strict();
 const webSearchProvider = z.enum([
@@ -63,7 +62,7 @@ const webSchema = z.object({
   maxContentChars: positiveInt(200_000, 50_000),
   searchResults: positiveInt(10, 5),
   userAgent: z.string().optional(),
-  // 默认拒绝回环/私网目标；本机联调（如本地页面监控验收）显式打开。
+  // 默认拒绝回环/私网目标；本机联调时显式打开。
   allowPrivateTargets: z.boolean().default(false),
   proxy: z.string().optional(),
   search: webSearchSchema.prefault({}),
@@ -291,7 +290,6 @@ export const createConfig = (
     apiKey: text(file.model.apiKey),
     dataDir,
     runTimeoutMs: file.runtime.runTimeoutMs,
-    monitorScanIntervalMs: file.runtime.monitorScanIntervalMs,
     schedulerIntervalMs: file.runtime.schedulerIntervalMs,
     allowedOrigins: (file.server.allowedOrigins ?? [
       "http://localhost:15173",

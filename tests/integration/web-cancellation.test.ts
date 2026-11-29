@@ -63,7 +63,7 @@ test("foreground Stop aborts an in-flight web_fetch socket and releases the pare
     service = await createService(createConfig({
       server: { host: "127.0.0.1" },
       model: { baseUrl: `http://127.0.0.1:${providerAddress.port}/v1`, id: "test-model", apiKey: "test-only" },
-      runtime: { dataDir, runTimeoutMs: 12_000, schedulerIntervalMs: 60_000, monitorScanIntervalMs: 60_000 },
+      runtime: { dataDir, runTimeoutMs: 12_000, schedulerIntervalMs: 60_000 },
       tools: { web: { allowPrivateTargets: true, timeoutMs: 30_000 } },
     }));
     await enableBuiltinSkills(service, ["web"]);

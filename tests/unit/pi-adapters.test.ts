@@ -199,8 +199,6 @@ test("system prompt business guidance follows the final tool allowlist", async (
     "For maintaining Pi Muse product skills",
     "memory_search",
     "schedule",
-    "monitor",
-    "goal",
     "get_weather",
     "search_web",
     "web_fetch",
@@ -212,7 +210,7 @@ test("system prompt business guidance follows the final tool allowlist", async (
     memory,
     allowedToolNames: [
       "database", "write", "edit", "instructions", "skills", "memory", "memory_search",
-      "schedule", "monitor", "goal", "get_weather", "search_web", "web_fetch",
+      "schedule", "get_weather", "search_web", "web_fetch",
       "browser",
     ],
   });
@@ -224,8 +222,6 @@ test("system prompt business guidance follows the final tool allowlist", async (
     "Skill assets are stored once",
     "memory_search to look",
     "Use schedule",
-    "Use monitor",
-    "global personal goals",
     "Use get_weather",
     "search_web and web_fetch",
     "unified `browser` tool",

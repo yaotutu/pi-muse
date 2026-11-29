@@ -26,7 +26,7 @@ if (!configPath || !process.argv.includes('--allow-live')) {
     const config = createConfig({
       server: { host: '127.0.0.1', accessKey: 'job-fire-access' },
       model: { baseUrl: proxy.baseUrl, id: model.modelId, apiKey: 'proxy-placeholder', contextWindow: model.contextWindow, maxTokens: model.maxTokens },
-      runtime: { dataDir, runTimeoutMs: 180_000, schedulerIntervalMs: 1_000, monitorScanIntervalMs: 3_600_000 },
+      runtime: { dataDir, runTimeoutMs: 180_000, schedulerIntervalMs: 1_000 },
       tools: { presentation: { default: 'summary' }, web: { enabled: false }, browser: { enabled: false } },
     });
     const service = await createService(config, { sharedSkillsDir: join(dataDir, 'empty-shared-skills') });

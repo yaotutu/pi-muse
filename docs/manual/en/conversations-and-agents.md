@@ -16,7 +16,7 @@ Tap 「会话详情」 (Session details, `...`) in the top right of the chat to 
 
 - **执行记录** (Execution records): a continuous timeline of every execution step in the current session with sanitized summaries. Plain text answers are not recorded here.
 - **审批** (Approvals): pending confirmations in one place (default 24-hour approval window; approving resumes the original task in place) together with past decisions, which show both the decision and the execution receipt.
-- **定时任务** (Schedules): scheduled jobs and web monitors that belong to the current session.
+- **定时任务** (Schedules): scheduled jobs that belong to the current session.
 
 Use Back to return to the conversation; the draft and any in-progress reply are kept. While a run is active, a compact single-line bar above the composer shows only the latest active action and clears automatically when the reply completes normally; tapping it also opens 「会话详情」.
 
@@ -94,8 +94,8 @@ Tap 「更多操作」 (More actions) next to a session in the side drawer and c
 
 ### Delete a conversation {#delete-session}
 
-Scheduled jobs and web monitors deliver results to their owning conversation. Tap 「更多操作」 (More actions) next to a session in the side drawer and choose 「删除」 (Delete); the confirmation lists the scheduled jobs and web monitors associated with that session. You can choose 「一并删除任务和监控」 (delete them too) or keep them and move them to the default session. Moving retains schedules and their run records. Old messages are removed with the conversation. If a job is still running in the conversation, wait for it to finish before moving its schedules. Deleting the active session returns you to the default session.
+Scheduled jobs deliver results to their owning conversation. Tap 「更多操作」 (More actions) next to a session in the side drawer and choose 「删除」 (Delete); the confirmation lists the scheduled jobs associated with that session. You can choose 「一并删除定时任务」 (delete them too) or keep them and move them to the default session. Moving retains schedules and their run records. Old messages are removed with the conversation. If a job is still running in the conversation, wait for it to finish before moving its schedules. Deleting the active session returns you to the default session.
 
 ### Reset chat history {#reset-current-session}
 
-Reset is a server capability: it cancels the current run and its approvals, clears chat history and feedback, and rotates the internal chat identity. The public session ID, shared settings, jobs, and web monitors are retained. The client currently has no reset entry; call `POST /api/sessions/:sessionId/reset` when needed. If the result is unknown, read back session state before acting again.
+Reset is a server capability: it cancels the current run and its approvals, clears chat history and feedback, and rotates the internal chat identity. The public session ID, shared settings, and jobs are retained. The client currently has no reset entry; call `POST /api/sessions/:sessionId/reset` when needed. If the result is unknown, read back session state before acting again.

@@ -11,7 +11,7 @@ import {
   type ConversationResult,
   type ConversationTurn,
 } from "../domain/types.js";
-import { referencesMatchContent, type BusinessReference } from "../../shared/business-reference.js";
+import { BUSINESS_REFERENCE_KINDS, referencesMatchContent, type BusinessReference } from "../../shared/business-reference.js";
 import type { ConversationAttachmentView } from "../domain/attachments.js";
 import type { MessageExecutionFact } from "../messages/types.js";
 import type { DreamMessage } from "../../modules/dream/domain/types.js";
@@ -132,9 +132,10 @@ export const projectConversationHistory = (
     }
     if (entry.type === "custom" && entry.customType === RESULT_ENTRY_TYPE && merged && turn) {
       const result = entry.data as ConversationResult;
-      if (result.runId === turn.runId && merged.id === turn.assistantId && result.status === "completed" &&
-        result.references?.length && referencesMatchContent(merged.content, result.references)) {
-        merged.references = result.references;
+      if (result.runId === turn.runId && merged.id === turn.assistantId && result.status === "completed") {
+        // 历史记录可包含已下线的引用类型，保留正文和仍受支持的引用。
+        const references = result.references?.filter((reference) => BUSINESS_REFERENCE_KINDS.includes(reference.kind));
+        if (references?.length && referencesMatchContent(merged.content, references)) merged.references = references;
       }
     }
     if (entry.type !== "message" || omitted.has(entry.id)) continue;

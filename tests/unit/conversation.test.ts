@@ -57,6 +57,22 @@ test("history projection merges assistant segments with stable IDs and tool link
   assert.deepEqual(branch, before);
 });
 
+test("history keeps text and active links when a saved reference type has been retired", () => {
+  const manager = SessionManager.inMemory();
+  const content = "Old goal; agenda item";
+  const agenda = { kind: "agenda_item", id: "item", text: "agenda item", start: 10, end: content.length };
+  manager.appendCustomEntry(TURN_ENTRY_TYPE, turn);
+  manager.appendMessage({ role: "user", content: turn.text, timestamp: 1 });
+  manager.appendMessage(assistant([{ type: "text", text: content }]));
+  manager.appendCustomEntry(RESULT_ENTRY_TYPE, {
+    runId: turn.runId, status: "completed",
+    references: [{ kind: "goal", id: "old-goal", text: "Old goal", start: 0, end: 8 }, agenda],
+  });
+  assert.deepEqual(projectConversationHistory(manager.getBranch()), [
+    user, { id: turn.assistantId, role: "assistant", content, references: [agenda] },
+  ]);
+});
+
 test("history projection respects omissions and retains old turns across compaction entries", () => {
   const manager = SessionManager.inMemory();
   manager.appendCustomEntry(TURN_ENTRY_TYPE, turn);

@@ -59,14 +59,13 @@ node --import tsx tests/live/browser.ts --config <path> --allow-live [--keep-art
 node --import tsx tests/live/session-tool-scope.ts --config <path> --allow-live
 node --import tsx tests/live/session-prompt-scope.ts --config <path> --allow-live --scenario prompt
 node --import tsx tests/live/session-prompt-scope.ts --config <path> --allow-live --scenario dream
-node --import tsx tests/live/session-prompt-scope.ts --config <path> --allow-live --scenario goals
 node --import tsx tests/live/message-feedback.ts --allow-live --base-url <url> --token-file <path> --context-file <path> --phase record|verify
 pnpm check                     # typecheck + test + test:e2e + Web build + diff 检查
 ```
 
 运行现有 `skill-authoring.ts` 会建立临时实例，验证技能及参考文件创建、默认关闭、启用后下一轮普通读取、修改、拒绝与 Stop；它当前不写入所给配置对应的实例数据。该脚本的临时数据选择不是日常验收要求；也可以直接在开发实例执行这些操作，产品模型发起的写入仍保留完整预览和审批。
 
-会话边界专项同样使用隔离后端与真实模型透明代理：`session-tool-scope.ts` 验证聊天工具的任务/监控列表与控制限于当前会话，全局 REST 管理仍可聚合；`session-prompt-scope.ts` 的 `prompt` 场景核对实际工具、能力说明、身份保留、目标按需读取和子会话裁剪，`dream` 场景核对局部规则、全局记忆、待决新增及其他会话原始内容不变。`goals` 场景验证真实模型查询目标、使用完整目标及里程碑 ID 更新记录，并以 HTTP 回读确认。不支持保留临时实例，不自动重试模型；失败须保留原因，不能只以模型自然语言自述验收。
+会话边界专项同样使用隔离后端与真实模型透明代理：`session-tool-scope.ts` 验证聊天工具的定时任务列表与控制限于当前会话，全局 REST 管理仍可聚合；`session-prompt-scope.ts` 的 `prompt` 场景核对实际工具、能力说明、身份保留和子会话裁剪，`dream` 场景核对局部规则、全局记忆、待决新增及其他会话原始内容不变。不支持保留临时实例，不自动重试模型；失败须保留原因，不能只以模型自然语言自述验收。
 
 代码改动完成后运行 `pnpm check`，任一步失败都必须报告，不以跑过旧版本替代本次验证。仅文档改动可检查差异、引用和规则一致性，不必重复全量测试。真实模型和页面验收不包含在 `pnpm check` 中，按变更范围与授权另行执行。
 
@@ -145,7 +144,7 @@ pnpm check                     # typecheck + test + test:e2e + Web build + diff 
 - **初始化失败清理**（`tests/e2e/startup.test.ts`）：invalid-config、corrupt-document、occupied-port 三类各自 code 1、不写坏文件、不留 scheduler 周期，25 秒内自然退出。
 - **聊天鉴权与重启**（`tests/e2e/server.test.ts`）：错误 accessKey 为 401，health/OpenAPI 的版本身份一致，文档提供 Scalar；token、历史与消息关联重启不变。
 - **工具流**：currentTime / memory / instructions 实际调用与历史/状态检查。
-- **子代理 single / parallel / chain**：child 请求实际重叠，chain 第二步含上一步结果；子工具不含 bash/subagent/schedule/monitor/instructions/delegate_task；无 tasks.json、无子会话持久历史，关闭技能后不再触发。
+- **子代理 single / parallel / chain**：child 请求实际重叠，chain 第二步含上一步结果；子工具不含 bash/subagent/schedule/instructions/delegate_task；无 tasks.json、无子会话持久历史，关闭技能后不再触发。
 - **approve / deny / cancel**：子代理文件审批绑定父 session/run，approve 后字节一致，deny/cancel 不落盘；cancel 的父 SSE 为 RUN_ERROR，后续同 agent 可 RUN_FINISHED。
 - **慢 Web 与子模型 Stop**：父 Stop 后 RUN_ERROR，provider 及真实 HTTP socket 关闭，不等待 transport 超时；稳定 E2E fixture 持续挂起，live 使用 55 秒慢 fixture，后续轮可用。
 - **隔离与删除不复活**：扁平工作区跨会话共用，聊天正文与会话指令不泄露；删除后 GET 空历史、迟到 Stop false、目录不存在。
@@ -174,7 +173,6 @@ pnpm check                     # typecheck + test + test:e2e + Web build + diff 
 | 以 `⏰` 开头 | 直接 `JOB-RAN ...`，用于定时 trigger |
 | 含 `设定规则` | instructions 写本会话规则 |
 | 含 `写入` / `改一下草稿` | write draft.md / edit marker；不绕过真实审批 |
-| 含 `建个目标` | goal 创建带两个里程碑的目标 |
 | 含 `子代理` | subagent；`只读子代理` 选 `browser`，否则选 `sms`；写入/挂起/读取按分支传给子任务 |
 | 精确 `fail-once` | 同一 fake provider 的首次返回 401；不代表生产自动重试 |
 | 精确 `freeze` 或 `Task: freeze` | 挂起直到连接关闭 |

@@ -13,17 +13,13 @@ import { mainSqliteModules } from "../../src/storage/sqlite-registry.js";
 import { createJobRepository } from "../../src/modules/jobs/storage/job-repository.js";
 
 // 重置路由新增真实通信生命周期依赖；不再用缺字段的路由替身检查函数调用顺序。
-test("session reset preserves schedules and pending notifications", async (t) => {
+test("session reset preserves scheduled jobs", async (t) => {
   const root = await mkdtemp(join(tmpdir(), "pi-muse-reset-http-"));
   t.after(() => rm(root, { recursive: true, force: true }));
   await mkdir(join(root, "state"));
   await mkdir(join(root, "sessions"));
   const createdAt = new Date().toISOString();
   const at = new Date(Date.now() + 86400000).toISOString();
-  await writeFile(join(root, "state", "monitors.json"), JSON.stringify(["00000000-0000-4000-8000-000000000001", "main"].map((originSessionId) => ({
-    id: `monitor-${originSessionId}`, title: "Reset fixture", url: "https://example.com/", condition: "change", intervalMinutes: 30,
-    status: "paused", createdAt, originSessionId, checks: 1, pendingNotification: { id: `notification-${originSessionId}`, summary: "Old pending delivery" },
-  }))));
   const db = await openSqliteDatabase(join(root, "state", "main.sqlite"));
   await db.serialize(() => ensureSqliteModules(db, mainSqliteModules));
   const jobRepo = createJobRepository(db);
@@ -53,12 +49,9 @@ test("session reset preserves schedules and pending notifications", async (t) =>
     assert.equal(response.status, 200); return response.json();
   };
   for (const sessionId of ["00000000-0000-4000-8000-000000000001", "main"]) {
-    const pending = (await service.monitors.get(`monitor-${sessionId}`))?.pendingNotification;
     const result = await request(`/api/sessions/${sessionId}/reset`, {});
     assert.equal(result.session.id, sessionId);
     assert.equal(result.removed, undefined);
-    assert.ok(pending);
-    assert.deepEqual((await service.monitors.get(`monitor-${sessionId}`))?.pendingNotification, pending);
     assert.ok(await service.jobs.get(`job-${sessionId}`));
   }
 });

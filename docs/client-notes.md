@@ -36,19 +36,14 @@
 
 ## 变更与须知记录
 
-### 2026-11-29 — 定时任务与网页监控同步
+### 2026-11-29 — 下线目标和网页监控
 
-- **影响端形态**　`rich-ui`
-- **类型**　`feature`
-- **契约入口**　`/docs` 的 `/api/events`、`GET /api/jobs` 与 `GET /api/monitors`。
-- 收到 `schedules_updated` 或重连后的 `ready` 时，已打开的列表回读对应接口。会话面板继续传当前 `sessionId`。
-
-### 2026-11-29 — 聊天目标引用与目标变更通知
-
-- **影响端形态**　`rich-ui`
-- **类型**　`feature`
-- **契约入口**　`/docs` 的「会话」「目标」分组和 `/api/events`。
-- 聊天和历史的业务引用新增 `goal` 类型。已有目标视图的客户端按引用 ID 读取 `GET /api/goals/:id`；其他客户端显示正文。收到 `goals_updated` 或重连后的 `ready` 时，已打开的目标视图回读目标接口。
+- **影响端形态**　`all`
+- **类型**　`breaking`
+- **契约入口**　`/docs` 的「会话」「任务」分组与 `GET /api/events`。
+- 目标和网页监控的 API 返回 `404`。会话计划清单与删除结果只返回定时任务信息。旧聊天保留目标名称正文，客户端可去掉目标链接和 `goals_updated` 订阅。
+- 定时任务继续使用 `GET /api/jobs`。收到 `schedules_updated` 或重连后的 `ready` 时，已打开的任务列表重新读取，按会话查看时带当前 `sessionId`。依赖旧监控接口的客户端须先升级，以免任务列表加载失败。
+- 服务端升级前，从实例配置移除 `runtime.monitorScanIntervalMs` 及 `tools.presentation.overrides` 中的 `goal` 和 `monitor`（如有）。已有目标表和监控文件留在原处。
 
 ### 2026-11-29 — 聊天可以引用日程事项
 

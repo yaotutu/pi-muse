@@ -23,7 +23,7 @@ test("traces: authenticated read-only contracts, pagination, filters, corruption
   let service: Awaited<ReturnType<typeof createService>> | undefined;
   t.after(async () => { await service?.close(); await rm(dataDir, { recursive: true, force: true }); });
   service = await createService(createConfig({
-    traces: { enabled: false }, runtime: { dataDir, schedulerIntervalMs: 60000, monitorScanIntervalMs: 60000 },
+    traces: { enabled: false }, runtime: { dataDir, schedulerIntervalMs: 60000 },
   }));
   const app = service.app;
   const headers = { Authorization: `Bearer ${service.auth.login()}` };

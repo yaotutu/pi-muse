@@ -8,7 +8,7 @@ import { tmpdir } from "node:os";
 import test from "node:test";
 import { builtServiceEntry } from "../support/service-process.js";
 
-for (const failure of ["invalid-config", "corrupt-document", "occupied-port", "corrupt-main-sqlite"] as const) {
+for (const failure of ["invalid-config", "occupied-port", "corrupt-main-sqlite"] as const) {
   test(`e2e: built entry ${failure} fails naturally without leaked processes or overwritten documents`, { timeout: 40_000 }, async (t) => {
     const cwd = await mkdtemp(join(tmpdir(), "pi-muse-e2e-failure-"));
     t.after(() => rm(cwd, { recursive: true, force: true }));
@@ -20,8 +20,6 @@ for (const failure of ["invalid-config", "corrupt-document", "occupied-port", "c
     const address = portHolder.address(); assert.ok(address && typeof address !== "string");
     const config = { server: { host: "127.0.0.1", port: address.port, accessKey: "failure-fixture" }, runtime: { dataDir: "." } };
     await writeFile(join(directory, "config.json"), failure === "invalid-config" ? "{invalid-json" : JSON.stringify(config), { mode: 0o600 });
-    const corrupt = "{invalid-monitors-must-survive";
-    if (failure === "corrupt-document") await writeFile(join(directory, "state", "monitors.json"), corrupt);
     const corruptMainDatabase = "this is not a sqlite database at all........";
     if (failure === "corrupt-main-sqlite") await writeFile(join(directory, "state", "main.sqlite"), corruptMainDatabase);
     const process = spawn(globalThis.process.execPath, [builtServiceEntry], {
@@ -41,11 +39,7 @@ for (const failure of ["invalid-config", "corrupt-document", "occupied-port", "c
     assert.equal(code, 1);
     assert.ok(!output.includes("pi-muse listening"));
     if (failure === "invalid-config") assert.match(output, /Invalid JSON/);
-    if (failure === "corrupt-document") {
-      assert.match(output, /Invalid monitors document/);
-      assert.equal(await readFile(join(directory, "state", "monitors.json"), "utf8"), corrupt);
-    }
-        if (failure === "occupied-port") assert.match(output, /pi-muse cannot start|Port .* held|already in use/);
+    if (failure === "occupied-port") assert.match(output, /pi-muse cannot start|Port .* held|already in use/);
     if (failure === "corrupt-main-sqlite") {
       assert.match(output, /file is not a database/);
       assert.equal(await readFile(join(directory, "state", "main.sqlite"), "utf8"), corruptMainDatabase);

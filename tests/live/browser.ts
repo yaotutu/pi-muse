@@ -96,7 +96,6 @@ const execute = async (options: LiveOptions) => {
         dataDir,
         runTimeoutMs: 240_000,
         schedulerIntervalMs: 3_600_000,
-        monitorScanIntervalMs: 3_600_000,
       },
       tools: {
         presentation: { default: "summary" },

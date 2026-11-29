@@ -454,7 +454,6 @@ test("HTTP construction does not own or implicitly restart the scheduler", async
   // 两个调度器都要在 mock timers 激活前真实关闭；否则 close 时的
   // clearInterval 被 mock 拦截，真实 interval 泄漏挂起进程。
   await service.scheduler.close();
-  await service.monitorScheduler.close();
   t.mock.timers.enable({ apis: ["setInterval"] });
   const scans = t.mock.method(service.jobs, "list");
   const main = await service.conversationHub.forSession("main");

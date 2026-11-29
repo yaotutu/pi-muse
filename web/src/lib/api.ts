@@ -2,10 +2,8 @@
 import type { IdentitySnapshotDto } from "../../../src/modules/identity/http/schemas.js";
 import type { ChatMessageDto, ConversationSnapshotDto, SessionDto } from "../../../src/conversation/http/schemas.js";
 import type { DreamOverviewDto } from "../../../src/modules/dream/http/schemas.js";
-import type { GoalDto, GoalsResponseDto } from "../../../src/modules/goals/http/schemas.js";
 import type { InstructionsDto } from "../../../src/agent/instructions/http/schemas.js";
 import type { MemoriesResponseDto, MemoryDto } from "../../../src/modules/memory/http/schemas.js";
-import type { MonitorItemDto } from "../../../src/modules/monitors/http/schemas.js";
 import type { JobDto, JobsResponseDto } from "../../../src/modules/jobs/http/schemas.js";
 import type { TraceDetailDto, TraceSummaryDto, TracesQueryDto, TracesResponseDto } from "../../../src/agent/traces/http/traces-contract.js";
 export type { TraceDetailDto, TraceSummaryDto, TracesQueryDto, TracesResponseDto };
@@ -51,8 +49,6 @@ export type {
 export type {
   JobDto,
   MemoryDto,
-  MonitorItemDto,
-  GoalDto,
   SessionDto,
   DreamOverviewDto,
 };
@@ -164,12 +160,11 @@ export const resetSession = async (
 export type SessionSchedules = {
   scheduleRevision: string;
   jobs: { id: string; title: string }[];
-  monitors: { id: string; title: string }[];
 };
 
 export const listSessionSchedules = async (sessionId: string): Promise<SessionSchedules> => {
   const response = await request(`/api/sessions/${encodeURIComponent(sessionId)}/schedules`);
-  if (!response.ok) throw new ApiError(response.status, "无法读取会话的任务和监控");
+  if (!response.ok) throw new ApiError(response.status, "无法读取会话的定时任务");
   return response.json();
 };
 
@@ -475,85 +470,6 @@ export const renameSession = async (sessionId: string, title: string): Promise<S
 };
 
 // ---------------------------------------------------------------------------
-// 目标与里程碑
-// ---------------------------------------------------------------------------
-export const listGoals = async (query?: {
-  status?: GoalDto["status"];
-  category?: string;
-}, signal?: AbortSignal): Promise<GoalDto[]> => {
-  const params = new URLSearchParams();
-  if (query?.status) params.set("status", query.status);
-  if (query?.category) params.set("category", query.category);
-  const suffix = params.size ? `?${params.toString()}` : "";
-  const response = await request(`/api/goals${suffix}`, { signal });
-  if (!response.ok) throw new ApiError(response.status, "无法加载目标列表");
-  return ((await response.json()) as GoalsResponseDto).goals;
-};
-
-export const getGoal = async (id: string, signal?: AbortSignal): Promise<GoalDto> => {
-  const response = await request(`/api/goals/${encodeURIComponent(id)}`, { signal });
-  if (!response.ok) throw new ApiError(response.status, "无法加载目标详情");
-  return response.json();
-};
-
-export const createGoal = async (input: {
-  title: string;
-  description?: string;
-  category?: string;
-  milestones?: string[];
-}): Promise<GoalDto> => {
-  const response = await request("/api/goals", {
-    method: "POST",
-    body: JSON.stringify(input),
-  });
-  if (!response.ok) throw new ApiError(response.status, "创建失败");
-  return response.json();
-};
-
-export const updateGoal = async (
-  id: string,
-  patch: {
-    title?: string;
-    description?: string;
-    category?: string;
-    status?: GoalDto["status"];
-  },
-): Promise<GoalDto> => {
-  const response = await request(`/api/goals/${encodeURIComponent(id)}`, {
-    method: "PATCH",
-    body: JSON.stringify(patch),
-  });
-  if (!response.ok) throw new ApiError(response.status, "更新失败");
-  return response.json();
-};
-
-export const setGoalStatus = async (
-  id: string,
-  status: GoalDto["status"],
-): Promise<GoalDto> => {
-  return updateGoal(id, { status });
-};
-
-export const toggleGoalMilestone = async (
-  goalId: string,
-  milestoneId: string,
-): Promise<GoalDto> => {
-  const response = await request(
-    `/api/goals/${encodeURIComponent(goalId)}/milestones/${encodeURIComponent(milestoneId)}/toggle`,
-    { method: "POST", body: "{}" },
-  );
-  if (!response.ok) throw new ApiError(response.status, "操作失败");
-  return response.json();
-};
-
-export const removeGoal = async (id: string): Promise<void> => {
-  const response = await request(`/api/goals/${encodeURIComponent(id)}`, {
-    method: "DELETE",
-  });
-  if (!response.ok) throw new ApiError(response.status, "删除失败");
-};
-
-// ---------------------------------------------------------------------------
 // 审批闸门（写操作的人工批准）
 // ---------------------------------------------------------------------------
 /**
@@ -589,61 +505,6 @@ export const listPendingApprovals = async (signal?: AbortSignal): Promise<Approv
   return pendingApprovalsResponse.parse(await response.json()).approvals;
 };
 
-// ---------------------------------------------------------------------------
-// 网页监控
-// ---------------------------------------------------------------------------
-export const listMonitors = async (query?: {
-  sessionId?: string;
-  sort?: "createdAt" | "lastCheckedAt" | "status";
-  order?: "asc" | "desc";
-}, signal?: AbortSignal): Promise<MonitorItemDto[]> => {
-  const params = new URLSearchParams();
-  if (query?.sessionId) params.set("sessionId", query.sessionId);
-  if (query?.sort) params.set("sort", query.sort);
-  if (query?.order) params.set("order", query.order);
-  const qs = params.toString();
-  const response = await request(`/api/monitors${qs ? `?${qs}` : ""}`, { signal });
-  if (!response.ok) throw new ApiError(response.status, "获取监控列表失败");
-  const data = await response.json();
-  return (data as { monitors: MonitorItemDto[] }).monitors;
-};
-
-export const createMonitor = async (input: {
-  url: string;
-  condition: "change" | "contains";
-  value?: string;
-  title?: string;
-  intervalMinutes?: number;
-  originSessionId?: string;
-}): Promise<MonitorItemDto> => {
-  const response = await request("/api/monitors", {
-    method: "POST",
-    body: JSON.stringify(input),
-  });
-  if (!response.ok) throw new ApiError(response.status, "创建失败");
-  return response.json();
-};
-
-export const controlMonitor = async (
-  id: string,
-  action: "pause" | "resume" | "stop",
-): Promise<MonitorItemDto> => {
-  const response = await request(`/api/monitors/${id}/control`, {
-    method: "POST",
-    body: JSON.stringify({ action }),
-  });
-  if (!response.ok) throw new ApiError(response.status, "操作失败");
-  return response.json();
-};
-
-export const deleteMonitor = async (id: string): Promise<{ ok: true; id: string }> => {
-  const response = await request(`/api/monitors/${id}`, {
-    method: "DELETE",
-  });
-  if (!response.ok) throw new ApiError(response.status, "删除失败");
-  return response.json();
-};
-
 export type WorkspaceEvent =
   | { type: "ready"; data: ReadyEventDto }
   | { type: "session_status_updated"; data: SessionStatusUpdatedEventDto }
@@ -651,7 +512,7 @@ export type WorkspaceEvent =
   | { type: "approval_updated"; data: ApprovalUpdatedEventDto }
   | { type: "session_directory_updated"; data: { instanceId: string } }
   | { type: "conversation_updated"; data: ConversationUpdatedEventDto }
-  | { type: "goals_updated" | "schedules_updated"; data: { instanceId: string } }
+  | { type: "schedules_updated"; data: { instanceId: string } }
   | { type: "subagent_updated"; data: SubagentUpdatedEventDto }
   | { type: "browser_updated"; data: BrowserUpdatedEventDto };
 
@@ -739,7 +600,6 @@ export const subscribeWorkspaceEvents = async (
             event = { type: "session_directory_updated", data: parsed.data };
             break;
           }
-          case "goals_updated":
           case "schedules_updated": {
             const parsed = workspaceEvents[name].safeParse(payload);
             if (!parsed.success) throw invalid();

@@ -80,7 +80,6 @@ async function fixture(overrides: Partial<ConfigFileInput> = {}, prepare?: (data
         dataDir,
         runTimeoutMs: 8000,
         schedulerIntervalMs: 2000,
-        monitorScanIntervalMs: 500,
         ...overrides.runtime,
       },
       ...("traces" in overrides ? { traces: overrides.traces } : {}),

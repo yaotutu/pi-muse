@@ -92,7 +92,6 @@ const execute = async (options: { configPath: string; keepArtifacts: boolean; ex
         dataDir,
         runTimeoutMs: 120_000,
         schedulerIntervalMs: 60_000,
-        monitorScanIntervalMs: 60_000,
       },
       tools: {
         writable: { actionTimeoutMs: 300_000 },

@@ -555,7 +555,7 @@ export const ChatView = ({
             <h2 className="text-base font-semibold text-stone-800">重置当前会话</h2>
             <p className="mt-2 text-xs leading-relaxed text-stone-500">
               重置将清空当前会话的聊天历史及其消息反馈（喜欢、不喜欢、收藏、评论与操作记录），并更新内部聊天身份。<br />
-              <strong>公开会话 ID、定时任务和网页监控保留。</strong>
+              <strong>公开会话 ID 和定时任务保留。</strong>
             </p>
 
             {running && (

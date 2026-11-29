@@ -21,9 +21,7 @@ import { loadEnabledProductSkills, type EnabledProductSkill } from "../skills/en
 import type { Config } from "../../config/load-config.js";
 import type { MemoryService } from "../../modules/memory/domain/memory-service.js";
 import type { JobService } from "../../modules/jobs/domain/job-service.js";
-import type { GoalService } from "../../modules/goals/domain/goal-service.js";
 import type { ActionService } from "../../approvals/domain/action-service.js";
-import type { MonitorService } from "../../modules/monitors/domain/monitor-service.js";
 import type { WebService } from "../../modules/web/domain/types.js";
 import type { WeatherService } from "../../modules/weather/domain/types.js";
 import type { BrowserService } from "../../modules/browser/domain/browser-service.js";
@@ -43,8 +41,7 @@ import type { StatusRun } from "../../conversation/domain/session-status.js";
 import { createStatusObserver } from "../../conversation/runtime/status-observer.js";
 
 /**
- * pi 装配的依赖集合。全部经由组合入口显式注入；可选能力（goals/actions/
- * monitors/web/weather/subagents）缺省时对应工具不声明，不留第二套装配路径。
+ * pi 装配的依赖集合。全部经由组合入口显式注入；可选能力（actions/web/weather/subagents）缺省时对应工具不声明，不留第二套装配路径。
  */
 export type PiDeps = {
   recordAgendaReceipt?: (receipt: import("../../shared/agenda-receipt.js").AgendaReceipt) => void;
@@ -60,10 +57,8 @@ export type PiDeps = {
   runId?: string;
   /** 当前轮次的用户输入文本，用于自动召回长会话记忆线索并注入提示词。 */
   userText?: string;
-  goals?: GoalService;
   actions?: ActionService;
   actionTimeoutMs?: number;
-  monitors?: MonitorService;
   web?: WebService;
   weather?: WeatherService;
   browser?: BrowserService;
@@ -180,7 +175,7 @@ const collectReadableSkillFiles = async (skills: readonly Skill[]): Promise<Read
 /** 装配持久化聊天会话；专职子代理路由统一委托给已注册的 SubagentRegistry。 */
 export async function openPi(deps: PiDeps) {
   const { config, layout, sessionManager, memory, jobs, modelRuntime } = deps;
-  const { goals, actions, actionTimeoutMs, monitors, web, weather, browser, skills } = deps;
+  const { actions, actionTimeoutMs, web, weather, browser, skills } = deps;
   if (!config.configured) throw new Error("MODEL_NOT_CONFIGURED");
   const cwd = layout.workspaceDir;
   const agentDir = layout.agentDir;
@@ -207,11 +202,9 @@ export async function openPi(deps: PiDeps) {
       : undefined,
     memory,
     jobs,
-    goals,
     recordBusinessReferences: deps.recordBusinessReferences,
     actions,
     actionTimeoutMs,
-    monitors,
     web,
     weather,
     browser,

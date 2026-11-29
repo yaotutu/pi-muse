@@ -2,7 +2,6 @@ import { createHash, randomUUID } from "node:crypto";
 import { isSessionId } from "../domain/session-id.js";
 import type { SessionHub } from "../domain/conversation-hub.js";
 import type { JobService } from "../../modules/jobs/domain/job-service.js";
-import type { MonitorService } from "../../modules/monitors/domain/monitor-service.js";
 import type { ActionService } from "../../approvals/domain/action-service.js";
 import type { MessageFeedbackRepository } from "../messages/types.js";
 import { MAIN_SESSION_ID, SessionError, type ScheduleDisposition, type SessionDeletion, type SessionRecord, type SessionRepository, type SessionSchedules, type SessionStorage, type StoredSessionRecord } from "./types.js";
@@ -19,17 +18,16 @@ export type SessionService = {
   isScheduleBlocked(scheduleId: string): boolean;
 };
 type SessionRemoval = {
-  removed: { sessions: number; jobs: number; monitors: number };
-  moved: { jobs: number; monitors: number };
+  removed: { sessions: number; jobs: number };
+  moved: { jobs: number };
 };
 type Dependencies = {
   repository: SessionRepository; storage: SessionStorage; hub: SessionHub;
-  jobs: JobService; monitors: MonitorService; actions: ActionService; feedback: MessageFeedbackRepository;
+  jobs: JobService; actions: ActionService; feedback: MessageFeedbackRepository;
   pauseMain: () => { stopped: Promise<void>; resume(): void };
   forgetPresence: (sessionId: string) => void;
   publishHistoryChange: (identity: { sessionId: string; piSessionId: string }) => void;
   isJobRunning: (sessionId: string) => boolean;
-  settleMonitorDeliveries: (sessionId: string) => Promise<void>;
 };
 const validate = (id: string) => { if (!isSessionId(id)) throw new SessionError(400, "INVALID_SESSION_ID", "Invalid sessionId"); };
 const titleOf = (title: string) => {
@@ -50,39 +48,34 @@ export const createSessionService = (deps: Dependencies): SessionService => {
   };
   const blockedSchedules = new Set<string>();
   const setBlocked = ({ schedules }: SessionDeletion, blocked: boolean) => {
-    for (const { id } of [...schedules.jobs, ...schedules.monitors]) {
+    for (const { id } of schedules.jobs) {
       if (blocked) blockedSchedules.add(id);
       else blockedSchedules.delete(id);
     }
   };
   const readSchedules = async (id: string): Promise<SessionSchedules> => {
-    const [allJobs, allMonitors] = await Promise.all([deps.jobs.list(), deps.monitors.list()]);
+    const allJobs = await deps.jobs.list();
     const belongs = (item: { originSessionId?: string }) => (item.originSessionId ?? MAIN_SESSION_ID) === id;
     const byId = (a: { id: string }, b: { id: string }) => a.id.localeCompare(b.id);
     const jobs = allJobs.filter(belongs).map(({ id, prompt }) => ({ id, title: prompt.slice(0, 80) })).sort(byId);
-    const monitors = allMonitors.filter(belongs).map(({ id, title }) => ({ id, title })).sort(byId);
-    const scheduleRevision = createHash("sha256").update(JSON.stringify({ jobs, monitors })).digest("hex");
-    return { jobs, monitors, scheduleRevision };
+    const scheduleRevision = createHash("sha256").update(JSON.stringify({ jobs })).digest("hex");
+    return { jobs, scheduleRevision };
   };
   const completeDeletion = async (id: string, deletion: SessionDeletion): Promise<SessionRemoval> => {
-    // 先释放旧会话内排队的监控投递，再转移仍处于待投递状态的通知。
-    await deps.settleMonitorDeliveries(id);
     await deps.actions.cancelBySessionId(id);
     const { scheduleDisposition, schedules } = deletion;
     if (scheduleDisposition === "move-to-main") {
       await deps.jobs.moveByOriginSessionId(id, MAIN_SESSION_ID);
-      await deps.monitors.moveByOriginSessionId(id, MAIN_SESSION_ID);
     } else {
       await deps.jobs.removeByOriginSessionId(id);
-      await deps.monitors.removeByOriginSessionId(id);
     }
     await deps.feedback.removeSession(id);
     await deps.storage.remove(id);
     await deps.repository.update((sessions) => ({ sessions: sessions.filter((s) => s.id !== id), result: undefined }));
     setBlocked(deletion, false);
     deps.forgetPresence(id);
-    const counts = { jobs: schedules.jobs.length, monitors: schedules.monitors.length };
-    const none = { jobs: 0, monitors: 0 };
+    const counts = { jobs: schedules.jobs.length };
+    const none = { jobs: 0 };
     return {
       removed: { sessions: 1, ...(scheduleDisposition === "delete" ? counts : none) },
       moved: scheduleDisposition === "move-to-main" ? counts : none,

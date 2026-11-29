@@ -9,14 +9,11 @@ export type CallTrace = {
     subagentRole: boolean;
     domainAgents: boolean;
     globalIdentitySentinel: boolean;
-    activeGoalSentinel: boolean;
     longTermMemory: boolean;
     write: boolean;
     instructions: boolean;
     skills: boolean;
     schedule: boolean;
-    monitor: boolean;
-    goal: boolean;
     web: boolean;
     weather: boolean;
     browser: boolean;
@@ -73,14 +70,11 @@ export const createLiveModel = async (model: { baseUrl: string; apiKey?: string 
             subagentRole: systemText.includes("## Subagent role"),
             domainAgents: systemText.includes("## Background domain agents"),
             globalIdentitySentinel: normalizedSystemText.includes("LIVE_AGENT_PROMPT_IDENTITY_SENTINEL"),
-            activeGoalSentinel: normalizedSystemText.includes("LIVE_AGENT_PROMPT_GOAL_SENTINEL"),
             longTermMemory: normalizedSystemText.includes("## Long-term memory"),
             write: normalizedSystemText.includes("write/edit directly create or modify"),
             instructions: normalizedSystemText.includes("instructions reads or replaces"),
             skills: normalizedSystemText.includes("use the skills tool"),
             schedule: normalizedSystemText.includes("Use schedule to create"),
-            monitor: normalizedSystemText.includes("Use monitor to create"),
-            goal: normalizedSystemText.includes("global personal goals"),
             web: normalizedSystemText.includes("search_web and web_fetch"),
             weather: normalizedSystemText.includes("Use get_weather"),
             browser: normalizedSystemText.includes("unified `browser` tool"),

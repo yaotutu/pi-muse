@@ -21,7 +21,7 @@ test("prompt loader reads global and owner-local source prompts", () => {
   const root = resolve(import.meta.dirname, "../../src");
   const files = walkMarkdown(root, root).filter((path) => path.includes("/prompts/"));
   assert.ok(files.includes("agent/prompts/templates/base.md"));
-  assert.ok(files.includes("modules/goals/agent/prompts/goal.md"));
+  assert.ok(files.includes("modules/jobs/agent/prompts/schedule.md"));
   for (const path of files) {
     assert.equal(loadPrompt(path), readFileSync(join(root, path), "utf8").trimEnd());
   }

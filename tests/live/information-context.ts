@@ -51,7 +51,6 @@ const execute = async (options: { configPath: string }) => {
         dataDir,
         runTimeoutMs: 180_000,
         schedulerIntervalMs: 60_000,
-        monitorScanIntervalMs: 60_000,
       },
       tools: { presentation: { default: "summary" }, web: { enabled: false }, browser: { enabled: false } },
     });

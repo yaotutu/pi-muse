@@ -41,7 +41,7 @@ async function execute(options: LiveOptions) {
     service = await createService(createConfig({
       server: { host: "127.0.0.1", accessKey: "shared-skills-live-isolated-access" },
       model: { baseUrl: proxy.baseUrl, id: model.modelId, apiKey: "live-proxy-placeholder", contextWindow: model.contextWindow, maxTokens: model.maxTokens },
-      runtime: { dataDir, runTimeoutMs: 180000, schedulerIntervalMs: 60000, monitorScanIntervalMs: 60000 },
+      runtime: { dataDir, runTimeoutMs: 180000, schedulerIntervalMs: 60000 },
     }), { sharedSkillsDir: sharedDir });
     http = serve({ fetch: service.app.fetch, hostname: "127.0.0.1", port: 0 });
     if (!http.listening) await once(http, "listening");

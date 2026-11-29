@@ -28,7 +28,6 @@
 | 库 | 表 | 归属 |
 | --- | --- | --- |
 | `main.sqlite` | `jobs` | 定时任务 |
-| `main.sqlite` | `goals`、`goal_milestones` | 目标 |
 | `main.sqlite` | `actions` | 审批记录与执行回执 |
 | `main.sqlite` | `sms_state`、`sms_items`、`sms_runs`、`sms_run_items`、`sms_decisions` | 短信管线（模块 `v4`：直接 SQL 查询/事务读写与游标分页，建有 `(queue, status, position)`、`(accepted_at DESC, id DESC)`、`(started_at DESC, id DESC)`、`(item_id, run_id)` 索引，并有界清理终态历史同时保留待处理/运行中/失败条目） |
 | `main.sqlite` | `habit_domains`、`habit_items`、`habit_signals` | 通用用户习惯引擎（消费游标、长期行为习惯条文及按 `seq` 保序的未消化反馈热缓冲） |
@@ -53,7 +52,6 @@
 | `src/agent/prompts/templates/` 与各业务的提示词目录 | Markdown | 系统提示词模板，构建产物沿用相同相对路径 |
 | `state/assistant/memory.md` | Markdown | 长期记忆条目，带稳定 id 供按 id 修改/删除 |
 | `state/assistant/identity.json` | JSON | 身份设置，属于配置 |
-| `state/monitors.json` | JSON | 网页监控本次不迁数据库 |
 | `sessions/index.json`、`sessions/<id>/history/`、`state/assistant/skill-overrides.json` | JSON / JSONL | 会话元数据、对话历史与全局技能开关 |
 | `workspace/**`、`assets/{skills,companions}/**`、`runtime/{browser,traces,android-updates}/**` | 文件 | 工作区文档、扩展资产、运行时缓存与诊断 |
 | `config.json`、`runtime/auth/auth.key`、`runtime/auth/pi.json` | 配置/密钥 | 不入普通数据库 |

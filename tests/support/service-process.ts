@@ -80,7 +80,7 @@ export const createServiceProcess = async (t: TestContext, options: ServiceProce
     const config = {
       server: { host: "127.0.0.1", port, accessKey },
       model: { baseUrl: options.modelBaseUrl, id: "e2e-model", apiKey: "isolated-fake-model-key" },
-      runtime: { dataDir: ".", runTimeoutMs: options.runTimeoutMs ?? 30_000, schedulerIntervalMs: 60_000, monitorScanIntervalMs: 60_000 },
+      runtime: { dataDir: ".", runTimeoutMs: options.runTimeoutMs ?? 30_000, schedulerIntervalMs: 60_000 },
       tools: {
         writable: { actionTimeoutMs: options.actionTimeoutMs ?? 300_000 },
         web: { allowPrivateTargets: true, timeoutMs: options.webTimeoutMs ?? 30_000 }, weather: { enabled: false },

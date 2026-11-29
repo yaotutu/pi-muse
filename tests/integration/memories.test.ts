@@ -26,7 +26,6 @@ const createFixture = async (t: TestContext) => {
         dataDir,
         runTimeoutMs: 5000,
         schedulerIntervalMs: 60000,
-        monitorScanIntervalMs: 60000,
       },
     }),
   );

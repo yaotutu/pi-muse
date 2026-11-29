@@ -34,7 +34,7 @@ const openService = async (t: TestContext, options: { modelBaseUrl?: string; exi
     ...(options.modelBaseUrl ? {
       model: { baseUrl: options.modelBaseUrl, id: "test-model", apiKey: "test-key" },
     } : {}),
-    runtime: { dataDir, runTimeoutMs: 15000, schedulerIntervalMs: 60000, monitorScanIntervalMs: 60000 },
+    runtime: { dataDir, runTimeoutMs: 15000, schedulerIntervalMs: 60000 },
   }));
   return {
     service: service!,

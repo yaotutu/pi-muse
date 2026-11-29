@@ -55,7 +55,7 @@ const execute = async (options: LiveOptions) => {
       baseUrl: proxy!.baseUrl, id: model.modelId, apiKey: "proxy-placeholder",
       contextWindow: model.contextWindow, maxTokens: model.maxTokens,
     },
-    runtime: { dataDir, runTimeoutMs: 180_000, schedulerIntervalMs: 3_600_000, monitorScanIntervalMs: 3_600_000 },
+    runtime: { dataDir, runTimeoutMs: 180_000, schedulerIntervalMs: 3_600_000 },
     tools: { presentation: { default: "summary" }, web: { enabled: false }, browser: { enabled: false } },
   });
   const start = async (dataDir: string) => {

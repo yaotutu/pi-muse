@@ -56,8 +56,8 @@ test("copying resources twice preserves owner-relative paths without copying Typ
   const initial = readdirSync(output, { recursive: true }).sort();
   runNode([resourceScript, output], projectRoot);
   assert.deepEqual(readdirSync(output, { recursive: true }).sort(), initial);
-  assert.ok(existsSync(join(output, "modules/goals/agent/skills/goal/SKILL.md")));
-  assert.ok(existsSync(join(output, "modules/goals/agent/prompts/goal.md")));
+  assert.ok(existsSync(join(output, "modules/jobs/agent/skills/cron/SKILL.md")));
+  assert.ok(existsSync(join(output, "modules/jobs/agent/prompts/schedule.md")));
   assert.ok(!existsSync(join(output, `${skillModule}.ts`)));
   assert.ok(!existsSync(join(output, "assets/skills")));
 });
@@ -96,7 +96,7 @@ test("compiled runtime loads the same skills and prompt from an isolated output 
   assert.deepEqual(readFileSync(compiled.builtinSkillsDefaultsFile), readFileSync(builtinSkillsDefaultsFile));
 
   const loader = pathToFileURL(resolve(output, "agent/prompts/loader.js")).href;
-  const prompt = "modules/goals/agent/prompts/goal.md";
+  const prompt = "modules/jobs/agent/prompts/schedule.md";
   const result = runNode([
     "--input-type=module", "-e",
     `import { loadPrompt } from ${JSON.stringify(loader)}; process.stdout.write(loadPrompt(${JSON.stringify(prompt)}));`,

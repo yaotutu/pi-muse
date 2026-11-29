@@ -38,7 +38,7 @@ const execute = async (options: { configPath: string; keepArtifacts: boolean }) 
     const config = createConfig({
       server: { host: "127.0.0.1", accessKey: "isolated-information-live" },
       model: { baseUrl: proxy.baseUrl, id: model.modelId, apiKey: "proxy-placeholder", contextWindow: model.contextWindow, maxTokens: model.maxTokens },
-      runtime: { dataDir, runTimeoutMs: 180_000, schedulerIntervalMs: 60_000, monitorScanIntervalMs: 60_000 },
+      runtime: { dataDir, runTimeoutMs: 180_000, schedulerIntervalMs: 60_000 },
       tools: { browser: { enabled: false }, web: { enabled: false }, presentation: { default: "summary" } },
     });
     const start = async () => {

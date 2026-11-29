@@ -82,7 +82,7 @@ export const createSessionHistory = async (
     omitTurn: (runId) => {
       const branch = manager.getBranch();
       for (const entry of branch.slice(turnIndex(branch, runId) + 1)) {
-        // 独立任务/监控事实不属于被重试的模型轮，不能跟随旧回复一并隐藏。
+        // 独立任务和通知不属于被重试的模型轮，不能跟随旧回复一并隐藏。
         if (entry.type === "message" &&
           (entry.message.role === "user" || entry.message.role === "assistant" || entry.message.role === "toolResult") &&
           !(entry.message.role === "assistant" && notificationIdOf(entry.message)))

@@ -277,20 +277,6 @@ export async function createFakeModel() {
       res.end("data: [DONE]\n\n");
       return;
     }
-    // 目标路径：触发词"目标" + 声明了 goal 工具（创建含两个里程碑的目标）。
-    if (declaresTool("goal") && /建个目标/.test(last) && !pendingToolResult) {
-      event({ role: "assistant" });
-      event(
-        toolCall("goal", {
-          action: "create",
-          title: "GOAL-TEST 年底前完成半马",
-          milestones: ["跑量到 30km/周", "完成一次 15km 长距离"],
-        }),
-      );
-      event({}, "tool_calls");
-      res.end("data: [DONE]\n\n");
-      return;
-    }
     if (last.includes("AGENDA-STATUS-FIXTURE")) {
       const child = declaresTool("agenda_search");
       if (!pendingToolResult) {
@@ -313,17 +299,6 @@ export async function createFakeModel() {
           output = `待完成：${query!.openItems.map(({ title }) => title).join("、")}\n已完成：${query!.completedItems.map(({ title }) => title).join("、")}`;
         }
         event({ content: output });
-        event({}, "stop");
-      }
-      res.end("data: [DONE]\n\n");
-      return;
-    }
-    if (last.includes("GOAL-LINK-FIXTURE") && declaresTool("goal")) {
-      if (!pendingToolResult && !last.includes("copy")) {
-        event(toolCall("goal", { action: "list" }));
-        event({}, "tool_calls");
-      } else {
-        event({ content: "🎯 引用测试目标（目标 2）、引用测试目标（目标 1）、引用测试目标" });
         event({}, "stop");
       }
       res.end("data: [DONE]\n\n");

@@ -51,7 +51,7 @@ async function fixture(t: TestContext) {
   service = await createService(createConfig({
     server: { host: "127.0.0.1", accessKey: "shared-skills-isolated-access" },
     model: { baseUrl: model.baseUrl, id: "test-model", apiKey: "fake-shared-skills-key", contextWindow: 128000 },
-    runtime: { dataDir, schedulerIntervalMs: 60000, monitorScanIntervalMs: 60000 },
+    runtime: { dataDir, schedulerIntervalMs: 60000 },
   }), { sharedSkillsDir: sharedDir });
   server = serve({ fetch: service.app.fetch, hostname: "127.0.0.1", port: 0 });
   if (!server.listening) await once(server, "listening");
@@ -80,10 +80,11 @@ test("shared skills HTTP: source-tagged catalog with shipped builtin defaults an
   const response = await h.request("/api/assistant/skills");
   assert.equal(response.status, 200);
   const catalog = skillsResponse.parse(await response.json());
-  assert.ok(catalog.skills.length >= 9);
+  const builtin = catalog.skills.filter((skill) => skill.source === "builtin");
+  assert.ok(builtin.some((skill) => skill.name === "cron"));
+  assert.ok(!builtin.some((skill) => skill.name === "goal" || skill.name === "monitor"));
   assert.ok(catalog.skills.every((skill) => skill.defaultEnabled === (skill.source === "builtin")), "仅内置清单默认开启");
   assert.ok(catalog.skills.every((skill) => skill.enabled === skill.defaultEnabled), "无手动选择时按默认值生效");
-  assert.ok(catalog.skills.filter((skill) => skill.source === "builtin").length >= 8);
   assert.equal(catalog.skills.find((skill) => skill.name === "same-name")?.source, "user");
   assert.equal(catalog.skills.find((skill) => skill.name === "web")?.source, "builtin");
   assert.equal(catalog.skills.find((skill) => skill.name === "general-note")?.id, "shared/general-note");

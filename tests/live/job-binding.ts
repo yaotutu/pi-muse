@@ -78,7 +78,6 @@ const execute = async (options: { configPath: string; keepArtifacts: boolean }) 
         dataDir,
         runTimeoutMs: 120_000,
         schedulerIntervalMs: 2_000, // 2s 扫描间隔便于近未来真实触发
-        monitorScanIntervalMs: 60_000,
       },
       tools: {
         presentation: { default: "summary" },

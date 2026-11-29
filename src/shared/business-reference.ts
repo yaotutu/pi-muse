@@ -1,4 +1,4 @@
-export const BUSINESS_REFERENCE_KINDS = ["agenda_item", "goal"] as const;
+export const BUSINESS_REFERENCE_KINDS = ["agenda_item"] as const;
 export type BusinessReferenceKind = typeof BUSINESS_REFERENCE_KINDS[number];
 
 /** 业务服务读取到的记录，作用域限于当前聊天运行。 */

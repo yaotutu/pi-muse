@@ -18,8 +18,7 @@
   },
   "runtime": {
     "runTimeoutMs": 120000,
-    "schedulerIntervalMs": 30000,
-    "monitorScanIntervalMs": 60000
+    "schedulerIntervalMs": 30000
   },
   "traces": {
     "enabled": true,

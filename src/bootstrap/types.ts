@@ -8,10 +8,7 @@ import type { IdentityService } from "../modules/identity/domain/identity-servic
 import type { DataLayout } from "../storage/data-layout.js";
 import type { Scheduler } from "../modules/jobs/domain/scheduler.js";
 import type { AgendaService } from "../modules/agenda/domain/service.js";
-import type { GoalService } from "../modules/goals/domain/goal-service.js";
 import type { ActionService } from "../approvals/domain/action-service.js";
-import type { MonitorService } from "../modules/monitors/domain/monitor-service.js";
-import type { MonitorScheduler } from "../modules/monitors/domain/monitor-scheduler.js";
 import type { SkillsService } from "../agent/skills/domain/service.js";
 import type { createAuth } from "../http/auth/token-service.js";
 import type { ToolPresentation } from "../conversation/ag-ui/tool-presentation.js";
@@ -43,11 +40,8 @@ export type ServiceContainer = {
   jobs: JobService;
   conversationHub: SessionHub;
   scheduler: Scheduler;
-  goals: GoalService;
   agenda: AgendaService;
   actions: ActionService;
-  monitors: MonitorService;
-  monitorScheduler: MonitorScheduler;
   skills: SkillsService;
   presentation: ToolPresentation;
   workspaceEvents: WorkspaceEvents;
@@ -70,5 +64,5 @@ export type ServiceContainer = {
 
 export type HttpDependencies = Pick<
   ServiceContainer,
-  "androidUpdates" | "companions" | "lifecycle" | "config" | "layout" | "auth" | "memory" | "identity" | "jobs" | "goals" | "agenda" | "actions" | "monitors" | "conversationHub" | "presentation" | "scheduler" | "skills" | "workspaceEvents" | "workspaceFiles" | "traces" | "dream" | "habits" | "information" | "subagents" | "mcp" | "sessions" | "browser" | "messageFeedbackRepository"
+  "androidUpdates" | "companions" | "lifecycle" | "config" | "layout" | "auth" | "memory" | "identity" | "jobs" | "agenda" | "actions" | "conversationHub" | "presentation" | "scheduler" | "skills" | "workspaceEvents" | "workspaceFiles" | "traces" | "dream" | "habits" | "information" | "subagents" | "mcp" | "sessions" | "browser" | "messageFeedbackRepository"
 >;

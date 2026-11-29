@@ -6,7 +6,6 @@ import { createHabitConsolidationRunner } from "../modules/habits/index.js";
 import { createIdentityRepository } from "../modules/identity/index.js";
 import { createInformationBriefingRunner, createInformationRunner } from "../modules/information/index.js";
 import { createMemoryRepository } from "../modules/memory/index.js";
-import { createMonitorRepository } from "../modules/monitors/index.js";
 import { createOpenMeteoTransport } from "../modules/weather/index.js";
 import { createHttpWebTransport } from "../modules/web/index.js";
 import { createAndroidReleaseMirror } from "../releases/android-release-mirror.js";
@@ -119,7 +118,7 @@ export const createService = async (rawConfig: Config, options: { sharedSkillsDi
   const workspaceEvents = createWorkspaceEvents(recency);
   const workspaceCommits = workspaceFileCommits;
 
-  // main.sqlite 统一管理定时任务、目标、审批、短信与 Dream 机器状态
+  // main.sqlite 统一管理定时任务、审批、短信与 Dream 机器状态
   const mainDatabase = await openSqliteDatabase(layout.mainDatabaseFile);
   await mainDatabase.serialize(() => ensureSqliteModules(mainDatabase, mainSqliteModules));
 
@@ -172,9 +171,7 @@ export const createService = async (rawConfig: Config, options: { sharedSkillsDi
     timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
     onChanged: workspaceEvents.agendaChanged,
   });
-  const goals = capabilities.goals.createService(capabilities.goals.sqlite.createRepository(mainDatabase, workspaceEvents.goalsChanged));
   const actions = createActionService(createActionRepository(mainDatabase), { onChange: (action) => workspaceEvents.approvalChanged(action) });
-  const monitors = capabilities.monitors.createService(createMonitorRepository(layout.monitorsFile, workspaceEvents.schedulesChanged));
   const skills = createSkillsService(createSkillRepository(layout, options.sharedSkillsDir));
   const messageFeedbackRepository = createMessageFeedbackRepository(mainDatabase);
   const habitsRepository = capabilities.habits.sqlite.createRepository(mainDatabase);
@@ -310,10 +307,8 @@ export const createService = async (rawConfig: Config, options: { sharedSkillsDi
               sessionManager: manager,
               memory,
               jobs: { ...jobs, add: (prompt, daily, at) => conversationHub.withSession(sessionId, () => jobs.add(prompt, daily, at, sessionId)) },
-              goals,
               actions,
               actionTimeoutMs: config.writable.actionTimeoutMs,
-              monitors: { ...monitors, create: (input) => conversationHub.withSession(sessionId, () => monitors.create({ ...input, originSessionId: sessionId })) },
               web,
               weather,
               browser,
@@ -418,7 +413,7 @@ export const createService = async (rawConfig: Config, options: { sharedSkillsDi
 
   // 先完整读取/校验并恢复各域，再启动任何执行源。初始化失败不会遗留 interval。
   try {
-    await Promise.all([memory.list(), identity.get(), goals.list(), actions.list(), monitors.list(), dreamRepository.reconcileOnStart(), habitsRepository.validateAll(), messageFeedbackRepository.validateAll(), informationRepository.validateAll(), informationRepository.reconcileOnStart()]);
+    await Promise.all([memory.list(), identity.get(), actions.list(), dreamRepository.reconcileOnStart(), habitsRepository.validateAll(), messageFeedbackRepository.validateAll(), informationRepository.validateAll(), informationRepository.reconcileOnStart()]);
     const hasSubagentSettings = await stat(layout.subagentSettingsFile).then(() => true, () => false);
     if (!hasSubagentSettings && (await informationRepository.getSettings()).enabled) {
       await subagents.syncEnabled("sms", true);
@@ -441,10 +436,6 @@ export const createService = async (rawConfig: Config, options: { sharedSkillsDi
   const scheduleBlocked = (sessionId: string, id: string): boolean =>
     conversationHub.isDeleting(sessionId) || sessions.isScheduleBlocked(id);
   const scheduler = capabilities.jobs.background(config, jobs, mainConversation, (sessionId) => conversationHub.findSession(sessionId), scheduleBlocked);
-  const monitorScheduler = capabilities.monitors.background(
-    { monitorScanIntervalMs: config.monitorScanIntervalMs, web }, monitors,
-    mainConversation, (sessionId) => conversationHub.findSession(sessionId), scheduleBlocked,
-  );
   let closed = false;
   let approvalExpiry: Promise<unknown> | undefined;
   const approvalTimer = setInterval(() => {
@@ -496,7 +487,6 @@ export const createService = async (rawConfig: Config, options: { sharedSkillsDi
   });
   const backgrounds = Object.values({
     jobs: scheduler,
-    monitors: monitorScheduler,
     dream: dreamScheduler,
     habits: habitsScheduler,
     information: informationScheduler,
@@ -505,17 +495,16 @@ export const createService = async (rawConfig: Config, options: { sharedSkillsDi
   const companions = capabilities.companions.createService(createCompanionStore(layout));
   const workspaceFiles = createWorkspaceFileService(createWorkspaceFileStore(layout, workspaceCommits));
   const sessions = createSessionService({ repository: sessionRepository, storage: sessionStorage, hub: conversationHub,
-    jobs, monitors, actions, feedback: messageFeedbackRepository, pauseMain: () => information!.pause(),
+    jobs, actions, feedback: messageFeedbackRepository, pauseMain: () => information!.pause(),
     forgetPresence: workspaceEvents.presence.forget, publishHistoryChange: workspaceEvents.conversationHistoryChanged,
-    isJobRunning: scheduler.isRunningFor,
-    settleMonitorDeliveries: monitorScheduler.settleDeliveriesFor });
+    isJobRunning: scheduler.isRunningFor });
   // 读取器不依赖记录开关：关闭新记录后，既有诊断仍可读取；缺目录为空集。
   const traces = createModelTraceReader(layout.tracesDir);
   const androidUpdates = createAndroidReleaseMirror(layout.androidUpdatesDir);
   const services = {
-    agenda, browser, companions, dream, goals, habits, identity, information, jobs, memory, monitors, weather, web,
+    agenda, browser, companions, dream, habits, identity, information, jobs, memory, weather, web,
   } satisfies CapabilityServices;
-  const dependencies = { ...services, androidUpdates, traces, config, layout, auth, actions, monitorScheduler, conversationHub, scheduler, presentation, lifecycle, skills, workspaceEvents, workspaceFiles, workspaceCommits, dreamScheduler, habitsScheduler, informationScheduler, subagents, mcp, database, sessions, messageFeedbackRepository };
+  const dependencies = { ...services, androidUpdates, traces, config, layout, auth, actions, conversationHub, scheduler, presentation, lifecycle, skills, workspaceEvents, workspaceFiles, workspaceCommits, dreamScheduler, habitsScheduler, informationScheduler, subagents, mcp, database, sessions, messageFeedbackRepository };
   const close = () => {
     if (closing) return closing;
     // 同步关门，所有执行源停止派发；并发取消会话，最后等待结果/HTTP 写入收尾。

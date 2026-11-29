@@ -12,7 +12,7 @@ import { companionResponse, companionsResponse, saveCompanionResponse, saveCompa
 const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC1lEQVR42mP8/x8AAwMCAO+/l9sAAAAASUVORK5CYII=", "base64");
 const start = async (t: TestContext) => {
   const root = await mkdtemp(join(tmpdir(), "pi-muse-companion-http-"));
-  const service = await createService(createConfig({ schemaVersion: 1, server: {}, model: { baseUrl: "http://127.0.0.1:1", id: "test-model", apiKey: "k" }, runtime: { dataDir: root, schedulerIntervalMs: 60000, monitorScanIntervalMs: 60000 } }));
+  const service = await createService(createConfig({ schemaVersion: 1, server: {}, model: { baseUrl: "http://127.0.0.1:1", id: "test-model", apiKey: "k" }, runtime: { dataDir: root, schedulerIntervalMs: 60000 } }));
   t.after(async () => { await service.close(); await rm(root, { recursive: true, force: true }); });
   const headers = { Authorization: `Bearer ${service.auth.login()}`, "Content-Type": "application/json" };
   const request = (path: string, method = "GET", body?: unknown) => service.app.request(`/api/companions${path}`, { method, headers, ...(body === undefined ? {} : { body: JSON.stringify(body) }) });

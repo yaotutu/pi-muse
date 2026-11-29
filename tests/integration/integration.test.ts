@@ -6,7 +6,6 @@ import { join } from "node:path";
 import { randomUUID } from "node:crypto";
 import { connect, type AddressInfo } from "node:net";
 import { serve } from "@hono/node-server";
-import { createServer } from "node:http";
 import { once } from "node:events";
 import { type BaseEvent, type Message } from "@ag-ui/core";
 import { sseEventSchema } from "../../src/conversation/http/sse-events-contract.js";
@@ -50,13 +49,11 @@ const expectedTools = [
   "edit",
   "find",
   "get_weather",
-  "goal",
   "grep",
   "instructions",
   "ls",
   "memory",
   "memory_search",
-  "monitor",
   "read",
   "schedule",
   "search_web",
@@ -65,7 +62,7 @@ const expectedTools = [
   "web_fetch",
   "write",
 ];
-const harnessSkills = ["memory", "web", "write", "cron", "monitor", "goal", "skill-creator", "browser"];
+const harnessSkills = ["memory", "web", "write", "cron", "skill-creator", "browser"];
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 async function until(predicate: () => boolean) {
   for (let i = 0; i < 200; i++) {
@@ -157,7 +154,6 @@ async function harness(
         dataDir,
         runTimeoutMs: timeout,
         schedulerIntervalMs: 2000,
-        monitorScanIntervalMs: 500,
         ...overrides.runtime,
       },
     });
@@ -1594,14 +1590,13 @@ test("subagent: parent delegates to an isolated child and receives its result wi
   const children = h.model.requests.filter((request) => request.messages.some((message) => message.role === "user" && JSON.stringify(message.content).includes("Task: Reply SUBAGENT-MARKER")));
   assert.equal(children.length, 1);
   const childTools = (children[0].tools as { function: { name: string } }[]).map((tool) => tool.function.name);
-  for (const name of ["subagent", "delegate_task", "bash", "schedule", "monitor", "instructions", "write", "edit", "skills"])
+  for (const name of ["subagent", "delegate_task", "bash", "schedule", "instructions", "write", "edit", "skills"])
     assert.ok(!childTools.includes(name), `child must not expose ${name}`);
   for (const name of ["sms_query", "sms_get_instructions", "sms_update_instructions", "currentTime"])
     assert.ok(childTools.includes(name), `sms subagent binds ${name}`);
   const childSystem = String(children[0].messages.find((message) => message.role === "system")?.content);
   for (const unavailableGuidance of [
     "Use schedule to create",
-    "Use monitor to create",
     "instructions reads or replaces",
   ]) assert.ok(!childSystem.includes(unavailableGuidance), `child prompt must not describe ${unavailableGuidance}`);
   assert.match(childSystem, /specialized SMS subagent/);
@@ -1624,7 +1619,7 @@ test("subagent: browser subagent is self-contained read-only workspace + browser
   const children = h.model.requests.filter((request) => request.messages.some((message) => message.role === "user" && JSON.stringify(message.content).includes("Task: ")));
   assert.ok(children.length >= 2, "child should perform a read tool round trip");
   const tools = declaredTools(children[0]);
-  for (const name of ["memory", "write", "edit", "search_web", "web_fetch", "subagent", "schedule", "monitor", "instructions", "skills", "bash"])
+  for (const name of ["memory", "write", "edit", "search_web", "web_fetch", "subagent", "schedule", "instructions", "skills", "bash"])
     assert.ok(!tools.includes(name), name);
   assert.ok(tools.includes("read"));
   assert.ok(tools.includes("browser"));
@@ -1662,67 +1657,6 @@ test("subagent: Stop interrupts the child provider and releases the parent run",
   assert.equal((await h.service().conversationHub.forSession("main")).isRunning(), false);
 });
 
-test("goal domain: chat tool create, REST CRUD, milestone toggle and on-demand prompt guidance", {
-  timeout: 30000,
-}, async (t) => {
-  const h = await harness();
-  t.after(h.close);
-  // 对话式创建：说"建个目标" → goal 工具写入含里程碑的目标。
-  const ev = await h.events(input([user("帮我建个目标")], "goal-run"));
-  assert.equal(ev.at(-1)?.type, "RUN_FINISHED");
-  const goalStart = ev.filter((x) => x.type === "TOOL_CALL_START").at(0)! as unknown as {
-    toolCallName: string;
-  };
-  assert.equal(goalStart.toolCallName, "goal");
-  let agent = await h.request("/api/identity").then((x) => x.json());
-  assert.equal(Object.hasOwn(agent, "goals"), false);
-  let goalsList = await h.request("/api/goals").then((x) => x.json());
-  assert.equal(goalsList.goals.length, 1);
-  const goal = goalsList.goals[0] as {
-    id: string;
-    status: string;
-    milestones: { id: string; title: string; done: boolean }[];
-  };
-  assert.equal(goal.status, "active");
-  assert.equal(goal.milestones.length, 2);
-  // 目标数据不再自动注入；启用 goal 工具时仅保留按需查询说明。
-  await h.events(input([...(await h.getHistory()), user("hello")], "goal-inject"));
-  const system = String(h.model.requests.at(-1)!.messages[0]?.content);
-  assert.ok(system.includes("global personal goals"));
-  assert.ok(!system.includes("## The user's active goals"));
-  assert.ok(!system.includes("半马"));
-  assert.ok(!system.includes("跑量到 30km/周"));
-  // REST：勾选里程碑 → 进度变化；completed 后按需查询说明仍在。
-  await h.request(`/api/goals/${goal.id}/milestones/${goal.milestones[0]!.id}/toggle`, {});
-  let currentGoal = await h.request(`/api/goals/${goal.id}`).then((x) => x.json());
-  assert.equal(currentGoal.milestones[0].done, true);
-  await h.request(`/api/goals/${goal.id}`, { status: "completed" }, "PATCH");
-  currentGoal = await h.request(`/api/goals/${goal.id}`).then((x) => x.json());
-  assert.equal(currentGoal.status, "completed");
-  assert.ok(currentGoal.milestones.every((m: { done: boolean }) => m.done));
-  await h.events(input([...(await h.getHistory()), user("again")], "goal-after"));
-  const completedSystem = String(h.model.requests.at(-1)!.messages[0]?.content);
-  assert.ok(completedSystem.includes("global personal goals"));
-  assert.ok(!completedSystem.includes("## The user's active goals"));
-  // 编辑 + 删除。
-  const edited = await h.request(`/api/goals/${goal.id}`, { title: "GOAL-TEST 改为全马" }, "PATCH");
-  assert.equal(edited.status, 200);
-  assert.equal(
-    (await h.request("/api/goals/missing", undefined, "DELETE")).status,
-    404,
-  );
-  assert.equal(
-    (await h.request(`/api/goals/${goal.id}`, undefined, "DELETE")).status,
-    200,
-  );
-  goalsList = await h.request("/api/goals").then((x) => x.json());
-  assert.equal(goalsList.goals.length, 0);
-  // 重启后 goals 持久。
-  await h.restart();
-  goalsList = await h.request("/api/goals").then((x) => x.json());
-  assert.equal(goalsList.goals.length, 0);
-});
-
 test("workspace write and edit apply directly without blocking approval", {
   timeout: 30000,
 }, async (t) => {
@@ -1745,110 +1679,6 @@ test("workspace write and edit apply directly without blocking approval", {
     await readFile(join((h.service().layout).workspaceDir, "draft.md"), "utf8"),
     /marker-edited/,
   );
-});
-
-test("monitors: full loop with real fetch — baseline, change notify, keyword hit, control", {
-  timeout: 30000,
-}, async (t) => {
-  // allowPrivateTargets 让 web 抓取允许本地测试页；快扫（500ms）驱动真实调度。
-  const h = await harness(5000, {
-    tools: { presentation: { default: "summary" }, web: { allowPrivateTargets: true } },
-    runtime: { monitorScanIntervalMs: 500 },
-  });
-  t.after(h.close);
-  let pageBody = "MONITOR-PAGE version-1";
-  const target = createServer((_req, res) => {
-    res.writeHead(200, { "content-type": "text/html" });
-    res.end(`<html><body>${pageBody}</body></html>`);
-  });
-  target.listen(0, "127.0.0.1");
-  await once(target, "listening");
-  const pageUrl = "http://127.0.0.1:" + (target.address() as AddressInfo).port + "/page";
-  t.after(() => new Promise<void>((resolve) => target.close(() => resolve())));
-
-  const rewind = async () => {
-    const monitors = JSON.parse(await readFile(h.service().layout.monitorsFile, "utf8"));
-    for (const monitor of monitors)
-      monitor.lastCheckedAt = new Date(Date.now() - 3600_000).toISOString();
-    await writeFile(h.service().layout.monitorsFile, JSON.stringify(monitors));
-  };
-
-  // change：首检建基线（真实抓取本地页）→ 内容变化 → 📡 通知主会话。
-  const change = await h
-    .request("/api/monitors", { url: pageUrl, condition: "change", title: "页面变化" })
-    .then((x) => x.json());
-  let notified = false;
-  for (let i = 0; i < 12 && !notified; i++) {
-    await sleep(1000);
-    notified = (await h.getHistory()).some(
-      (x) => x.role === "assistant" && String(x.content).startsWith("📡"),
-    );
-  }
-  assert.ok(!notified, "baseline check must not notify");
-  const baseline = (await h.request(`/api/monitors/${change.id}`).then((x) => x.json())) as { checks: number; error?: string };
-  assert.ok(baseline.checks >= 1);
-  assert.ok(!baseline.error, "local fetch should succeed");
-  pageBody = "MONITOR-PAGE version-2 CHANGED";
-  await rewind();
-  notified = false;
-  for (let i = 0; i < 14 && !notified; i++) {
-    await sleep(1000);
-    notified = (await h.getHistory()).some(
-      (x) => x.role === "assistant" && String(x.content).startsWith("📡") && String(x.content).includes("页面变化"),
-    );
-  }
-  assert.ok(notified, "change should notify main agent with 📡");
-
-  // contains：首查未命中建状态 → 命中 → 通知一次；持续命中不重复。
-  const containsRes = await h.request("/api/monitors", {
-    url: pageUrl, condition: "contains", value: "CHANGED", title: "关键词监控",
-  }).then((x) => x.json());
-  let keywordHit = false;
-  for (let i = 0; i < 14 && !keywordHit; i++) {
-    await sleep(1000);
-    const fresh = (await h.getHistory()).filter(
-      (x) => String(x.content).includes("关键词监控"),
-    );
-    keywordHit = fresh.length > 0;
-  }
-  assert.ok(keywordHit, "first keyword match should notify");
-  await rewind();
-  await sleep(2500);
-  // 通知只追加一条服务端事实，不伪造用户触发轮或再调用模型。
-  const dup = (await h.getHistory()).filter(
-    (x) => x.role === "assistant" && String(x.content).startsWith("📡") && String(x.content).includes("关键词监控"),
-  ).length;
-  assert.equal(dup, 1, "persistent match must not re-notify");
-
-  // 控制状态机。
-  assert.equal(
-    (await h.request(`/api/monitors/${change.id}/control`, { action: "pause" })).status,
-    200,
-  );
-  assert.equal(
-    (await h.request(`/api/monitors/${change.id}/control`, { action: "pause" })).status,
-    409,
-  );
-
-  // 独立列表查询与快照解耦验证
-  const snapshotRes = await h.request("/api/identity").then((x) => x.json());
-  assert.equal(Object.hasOwn(snapshotRes, "monitors"), false);
-
-  const listRes = await h.request("/api/monitors").then((x) => x.json());
-  assert.ok(Array.isArray(listRes.monitors));
-  assert.ok(listRes.monitors.length >= 2);
-
-  // PATCH 修改配置并重置基线
-  const patched = await h.request(`/api/monitors/${change.id}`, { title: "修改后的标题", url: pageUrl + "/changed" }, "PATCH").then((x) => x.json());
-  assert.equal(patched.title, "修改后的标题");
-  assert.equal(patched.lastFingerprint, undefined);
-
-  // DELETE 删除监控项与 404
-  const deleteRes = await h.request(`/api/monitors/${containsRes.id}`, undefined, "DELETE");
-  assert.equal(deleteRes.status, 200);
-  assert.deepEqual(await deleteRes.json(), { ok: true, id: containsRes.id });
-  assert.equal((await h.request(`/api/monitors/${containsRes.id}`)).status, 404);
-  assert.equal((await h.request(`/api/monitors/${containsRes.id}`, undefined, "DELETE")).status, 404);
 });
 
 

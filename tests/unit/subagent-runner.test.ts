@@ -429,7 +429,7 @@ test("chat subagent isolates exclusive browser agent from parallel mode while al
   const config = createConfig({
     server: { host: "127.0.0.1" },
     model: { baseUrl: model.baseUrl, id: "test-model", apiKey: "fake-key" },
-    runtime: { dataDir, runTimeoutMs: 5000, schedulerIntervalMs: 60000, monitorScanIntervalMs: 60000 },
+    runtime: { dataDir, runTimeoutMs: 5000, schedulerIntervalMs: 60000 },
   });
   const service = await createService(config);
   await service.subagents.setEnabled("sms", true);

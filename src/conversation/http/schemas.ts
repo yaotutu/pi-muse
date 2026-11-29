@@ -14,7 +14,7 @@ export const createSessionSchema = z.strictObject({ title: z.string().trim().min
 export const renameSessionSchema = z.strictObject({ title: z.string().trim().min(1).max(200) });
 export const resetSessionSchema = z.strictObject({});
 export const deleteSessionSchema = z.strictObject({
-  scheduleDisposition: z.enum(["delete", "move-to-main"]).describe("删除所属任务与监控，或保留并转到 main"),
+  scheduleDisposition: z.enum(["delete", "move-to-main"]).describe("删除所属任务，或保留并转到 main"),
   scheduleRevision: z.string().regex(/^[a-f0-9]{64}$/).describe("最近一次读取该会话任务列表返回的确认值"),
 });
 export type ResetSessionRequestDto = z.infer<typeof resetSessionSchema>;
@@ -91,10 +91,10 @@ export const sessionRecord = z.strictObject({ id: z.string(), title: z.string(),
 export const sessionsResponse = z.object({ sessions: z.array(sessionRecord).describe("main 第一，其余按 updatedAt 倒序") });
 export const sessionRecordResponse = z.object({ session: sessionRecord });
 const scheduleCount = z.number().int().nonnegative();
-const scheduleCounts = z.object({ jobs: scheduleCount, monitors: scheduleCount });
+const scheduleCounts = z.object({ jobs: scheduleCount });
 const scheduleSummary = z.object({ id: z.string(), title: z.string() });
 export const sessionSchedulesResponse = z.object({
-  jobs: z.array(scheduleSummary), monitors: z.array(scheduleSummary),
+  jobs: z.array(scheduleSummary),
   scheduleRevision: z.string().regex(/^[a-f0-9]{64}$/),
 });
 export const resetSessionResponse = z.object({ session: sessionRecord, cancelledApprovals: scheduleCount });

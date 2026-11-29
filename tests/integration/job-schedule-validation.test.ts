@@ -73,7 +73,7 @@ const fixture = async (t: TestContext) => {
   const config = createConfig({
     server: { host: "127.0.0.1" },
     model: { baseUrl: model.baseUrl, id: "test-model", apiKey: "fake-test-key" },
-    runtime: { dataDir: dir, runTimeoutMs: 5000, schedulerIntervalMs: 60000, monitorScanIntervalMs: 60000 },
+    runtime: { dataDir: dir, runTimeoutMs: 5000, schedulerIntervalMs: 60000 },
   });
 
   service = await createService(config);
@@ -392,7 +392,7 @@ test("pi schedule tool over real HTTP rejects invalid daily time with preserved 
   const config = createConfig({
     server: { host: "127.0.0.1" },
     model: { baseUrl: provider.baseUrl, id: "test-model", apiKey: "fake-test-key" },
-    runtime: { dataDir: dir, runTimeoutMs: 10000, schedulerIntervalMs: 60000, monitorScanIntervalMs: 60000 },
+    runtime: { dataDir: dir, runTimeoutMs: 10000, schedulerIntervalMs: 60000 },
     // 展示策略仅有 hidden/summary；验证摘要出口，不能为测试放开原始工具内容。
     tools: { presentation: { default: "summary" } },
   });

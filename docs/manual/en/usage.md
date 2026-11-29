@@ -14,15 +14,14 @@ Message attachments enter model context with chat history; workspace files are p
 
 「日程」 (Agenda) is a primary client entry. One item carries a schedule, a deadline, and reminders at the same time; the three are independent and each may be empty. Items live on the server, and chat can record or change them for you. See [Agenda, to-dos, and reminders](agenda.md) for the entry points, reminder rules, and limits.
 
-## Tasks, Goals, and Memory {#tasks-goals-and-memory}
+## Scheduled Tasks and Memory {#tasks-and-memory}
 
-- [Tasks and webpage monitors](tasks-and-monitors.md): create jobs and monitors through chat, and review the current session's jobs and monitors under 「会话详情 → 定时任务」.
-- [Goals and milestones](goals.md): the client has no dedicated goals page; manage long-term goals and milestones through the `goal` tool in chat, separately from scheduled task execution.
+- [Scheduled tasks](scheduled-tasks.md): create scheduled jobs through chat and review the current session’s jobs under 「会话详情 → 定时任务」.
 - [Memory and Dream](memory-and-dream.md): long-term memory search and management, plus separately configured consolidation. The client has no management page, so use the server interfaces.
 
 ## Profile and Settings {#profile-and-settings}
 
-The Settings screen currently offers appearance, server connection, MCP servers, subagents, SMS sync, and app updates. Assistant identity, persona, user profile, assistant companions, and goals stay on the server and are maintained through the entries described in [Profile and settings](profile-and-settings.md).
+The Settings screen currently offers appearance, server connection, MCP servers, subagents, SMS sync, and app updates. Assistant identity, persona, user profile, and assistant companions stay on the server and are maintained through the entries described in [Profile and settings](profile-and-settings.md).
 
 ## Browser {#browser}
 

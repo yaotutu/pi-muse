@@ -6,14 +6,11 @@ import { join } from "node:path";
 import { createService } from "../support/test-service.js";
 import { createConfig } from "../../src/config/load-config.js";
 import { identitySnapshot } from "../../src/modules/identity/http/schemas.js";
-import { deleteGoalResponse, goalsResponse } from "../../src/modules/goals/http/schemas.js";
 import { deleteMemoryResponse, memoriesResponse } from "../../src/modules/memory/http/schemas.js";
 import { jobDetail, jobItem } from "../../src/modules/jobs/http/schemas.js";
 import { approvalSummary, approvalView } from "../../src/approvals/http/approvals-contract.js";
 import { presentJob, presentJobDetail } from "../../src/modules/jobs/http/job-presenters.js";
-import { createGoalSchema, goalsQuerySchema, updateGoalSchema } from "../../src/modules/goals/http/schemas.js";
 import { createMemorySchema, memoriesQuerySchema, updateMemorySchema } from "../../src/modules/memory/http/schemas.js";
-import { createMonitorSchema, monitorControlSchema, monitorsQuerySchema, updateMonitorSchema } from "../../src/modules/monitors/http/schemas.js";
 import { jobControlSchema, jobsQuerySchema, updateJobSchema } from "../../src/modules/jobs/http/schemas.js";
 import { endpoints } from "../../src/http/contracts/endpoints.js";
 import type { IdentitySnapshotDto } from "../../src/modules/identity/http/schemas.js";
@@ -29,7 +26,7 @@ const job: Job = {
 // 先经过 JSON 编解码，覆盖 undefined 字段在真实 HTTP 响应中被省略的行为。
 const wireValue = (value: unknown): unknown => JSON.parse(JSON.stringify(value));
 
-test("job and monitor contracts validate lifecycle actions, updates and query parameters strictly", () => {
+test("job contracts validate lifecycle actions, updates and query parameters strictly", () => {
   for (const action of ["pause", "resume", "cancel", "retry"] as const) {
     assert.equal(jobControlSchema.safeParse({ action }).success, true);
     // 携带未知字段报错（strictObject）
@@ -37,27 +34,17 @@ test("job and monitor contracts validate lifecycle actions, updates and query pa
   }
   assert.equal(jobControlSchema.safeParse({ action: "unknown" }).success, false);
 
-  for (const action of ["pause", "resume", "stop"] as const) {
-    assert.equal(monitorControlSchema.safeParse({ action }).success, true);
-    assert.equal(monitorControlSchema.safeParse({ action, extra: 1 }).success, false);
-  }
-  assert.equal(monitorControlSchema.safeParse({ action: "cancel" }).success, false);
-
   assert.equal(updateJobSchema.safeParse({ prompt: "new prompt", daily: true, at: "09:00" }).success, true);
   assert.equal(updateJobSchema.safeParse({ prompt: "" }).success, false);
   assert.equal(updateJobSchema.safeParse({ extra: true }).success, false);
-
-  assert.equal(updateMonitorSchema.safeParse({ title: "New title", url: "https://example.com/new", condition: "change" }).success, true);
-  assert.equal(updateMonitorSchema.safeParse({ extra: true }).success, false);
 
   assert.equal(jobsQuerySchema.safeParse({}).success, true);
   assert.equal(jobsQuerySchema.safeParse({ sessionId: "main", sort: "nextRunAt", order: "asc" }).success, true);
   assert.equal(jobsQuerySchema.safeParse({ sort: "invalid" }).success, false);
 
-  assert.equal(monitorsQuerySchema.safeParse({}).success, true);
-  assert.equal(monitorsQuerySchema.safeParse({ sessionId: "main", sort: "createdAt", order: "desc" }).success, true);
-  assert.equal(monitorsQuerySchema.safeParse({ sort: "invalid" }).success, false);
+});
 
+test("memory contracts validate queries and writes", () => {
   assert.equal(memoriesQuerySchema.safeParse({}).success, true);
   assert.equal(memoriesQuerySchema.safeParse({ q: "hello", limit: 5, sort: "createdAt", order: "asc" }).success, true);
   assert.equal(memoriesQuerySchema.safeParse({ limit: 99 }).success, false);
@@ -69,32 +56,6 @@ test("job and monitor contracts validate lifecycle actions, updates and query pa
   assert.equal(updateMemorySchema.safeParse({ text: "" }).success, false);
   assert.equal(deleteMemoryResponse.safeParse({ ok: true, id: "m1" }).success, true);
   assert.equal(deleteMemoryResponse.safeParse({ ok: false, id: "m1" }).success, false);
-
-  assert.equal(goalsQuerySchema.safeParse({}).success, true);
-  assert.equal(goalsQuerySchema.safeParse({ status: "active", category: "study", sort: "createdAt", order: "asc" }).success, true);
-  assert.equal(goalsQuerySchema.safeParse({ status: "invalid" }).success, false);
-  assert.equal(goalsQuerySchema.safeParse({ extra: 1 }).success, false);
-  assert.equal(createGoalSchema.safeParse({ title: "Run 5k", milestones: ["Buy shoes"] }).success, true);
-  assert.equal(createGoalSchema.safeParse({ title: "" }).success, false);
-  assert.equal(updateGoalSchema.safeParse({ title: "Run 10k", status: "completed" }).success, true);
-  assert.equal(updateGoalSchema.safeParse({ status: "invalid" }).success, false);
-  assert.equal(deleteGoalResponse.safeParse({ ok: true, id: "g1" }).success, true);
-  assert.equal(deleteGoalResponse.safeParse({ ok: false, id: "g1" }).success, false);
-});
-
-test("creation contracts for remaining domains preserve optional source agents and reject unsafe IDs", () => {
-  for (const [schema, input] of [
-    [createMonitorSchema, { url: "https://example.com", condition: "change" }],
-  ] as const) {
-    assert.equal(schema.safeParse(input).success, true);
-    for (const originSessionId of ["main", "00000000-0000-4000-8000-000000000001"]) {
-      const parsed = schema.parse({ ...input, originSessionId });
-      assert.equal(parsed.originSessionId, originSessionId);
-    }
-    for (const originSessionId of ["", "trip_2026", "task-legacy", "../escape", "/absolute", "-leading", "a b", "会话", "A".repeat(65), null, 42]) {
-      assert.equal(schema.safeParse({ ...input, originSessionId }).success, false);
-    }
-  }
 });
 
 test("POST /api/agent/tasks is not registered in the contract and the unmounted API falls back to 404", async (t) => {
@@ -111,7 +72,7 @@ test("POST /api/agent/tasks is not registered in the contract and the unmounted 
     finally { await rm(dataDir, { recursive: true, force: true }); }
   });
   service = await createService(createConfig({
-    runtime: { dataDir, schedulerIntervalMs: 60000, monitorScanIntervalMs: 60000 },
+    runtime: { dataDir, schedulerIntervalMs: 60000 },
   }));
   const headers = {
     Authorization: `Bearer ${service.auth.login()}`,
@@ -213,7 +174,7 @@ test("HTTP snapshot matches contract with job-only tasks and no worker projectio
   });
   // 无模型配置，不发模型请求；只读快照不启动任务。所有文件均留在隔离目录。
   service = await createService(createConfig({
-    runtime: { dataDir, schedulerIntervalMs: 60000, monitorScanIntervalMs: 60000 },
+    runtime: { dataDir, schedulerIntervalMs: 60000 },
   }));
   t.mock.method(service.jobs, "list", async () => [job]);
   // 审批已不在 /api/identity 快照中；仍保留一条完整审批记录，证明快照不混入审批字段。
@@ -227,13 +188,6 @@ test("HTTP snapshot matches contract with job-only tasks and no worker projectio
     resolvedAt: "2026-01-01T00:01:00.000Z", decidedAt: null,
   };
   t.mock.method(service.actions, "history", async () => [approval]);
-  const monitor = {
-    id: "monitor", title: "Page", url: "https://example.com", condition: "change" as const,
-    intervalMinutes: 30, status: "active" as const, createdAt: "2026-01-01T00:00:00.000Z", checks: 1,
-    originSessionId: "00000000-0000-4000-8000-000000000001", pendingNotification: { id: "internal", summary: "awaiting delivery" },
-  };
-  t.mock.method(service.monitors, "list", async () => [monitor]);
-  const goal = await service.goals.create({ title: "Learn", milestones: ["Read"] });
   const headers = { Authorization: `Bearer ${service.auth.login()}` };
   const response = await service.app.request("/api/identity", { headers });
   assert.equal(response.status, 200);
@@ -252,20 +206,6 @@ test("HTTP snapshot matches contract with job-only tasks and no worker projectio
   assert.equal(Object.hasOwn(snapshot, "monitors"), false);
   assert.equal(Object.hasOwn(body, "memories"), false);
   assert.equal(Object.hasOwn(snapshot, "memories"), false);
-
-  const goalsRes = await service.app.request("/api/goals", { headers });
-  assert.equal(goalsRes.status, 200);
-  const goalsBody = await goalsRes.json();
-  assert.deepEqual(goalsResponse.strict().parse(goalsBody), goalsBody);
-  assert.deepEqual(goalsBody.goals.map((item: { id: string }) => item.id), [goal.id]);
-  assert.equal(goalsBody.goals[0].milestones[0].id, goal.milestones[0].id);
-
-  const monitorsRes = await service.app.request("/api/monitors", { headers });
-  assert.equal(monitorsRes.status, 200);
-  const monitorsBody = await monitorsRes.json();
-  assert.deepEqual(monitorsBody.monitors.map((item: { id: string }) => item.id), [monitor.id]);
-  assert.equal(monitorsBody.monitors[0].originSessionId, "00000000-0000-4000-8000-000000000001");
-  assert.equal(Object.hasOwn(monitorsBody.monitors[0], "pendingNotification"), false);
 
   const jobsRes = await service.app.request("/api/jobs", { headers });
   assert.equal(jobsRes.status, 200);
@@ -291,7 +231,7 @@ test("HTTP snapshot matches contract with job-only tasks and no worker projectio
 // 审批不依赖工作台其他域；历史只取摘要，完整正文只能从 pending 或单项详情取得。
 test("approval queries isolate pending previews from workspace failures and historical payloads", async (t) => {
   const dataDir = await mkdtemp(join(tmpdir(), "personal-bot-approval-query-"));
-  const service = await createService(createConfig({ runtime: { dataDir, schedulerIntervalMs: 60000, monitorScanIntervalMs: 60000 } }));
+  const service = await createService(createConfig({ runtime: { dataDir, schedulerIntervalMs: 60000 } }));
   t.after(async () => { try { await service.close(); } finally { await rm(dataDir, { recursive: true, force: true }); } });
   const headers = { Authorization: `Bearer ${service.auth.login()}` };
   const content = "完整文件正文".repeat(10000);

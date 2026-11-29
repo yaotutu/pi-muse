@@ -37,7 +37,7 @@ test("notificationSubagentIdOf extracts valid subagent tags and ignores missing 
     text: "快递取件码 1234",
     subagentId: "sms",
   });
-  const generic = createNotificationMessage({ id: "server-notification-1", text: "monitor changed" });
+  const generic = createNotificationMessage({ id: "server-notification-1", text: "saved notification" });
   const badTag = createNotificationMessage({ id: "bad-tag-1", text: "bad", subagentId: "INVALID!" });
 
   assert.equal(notificationSubagentIdOf(smsNotification), "sms");

@@ -43,8 +43,6 @@ const toolTitle = (name: string): string => {
     memory: "管理记忆",
     memory_search: "检索记忆",
     schedule: "管理定时任务",
-    monitor: "管理网页监控",
-    goal: "管理目标",
     get_weather: "查询天气",
     currentTime: "查询当前时间",
     instructions: "管理助手指令",
@@ -95,8 +93,6 @@ const summarizeToolDetail = (name: string, args: unknown): string | null => {
       return compactText(args.city);
     case "memory":
     case "schedule":
-    case "monitor":
-    case "goal":
     case "instructions":
       return compactText(args.action, 40);
     default:

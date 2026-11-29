@@ -149,7 +149,7 @@ rl.on("line", (line) => {
 
   const cfg = createConfig({
     schemaVersion: 1,
-    runtime: { dataDir, runTimeoutMs: 5000, schedulerIntervalMs: 60000, monitorScanIntervalMs: 60000 },
+    runtime: { dataDir, runTimeoutMs: 5000, schedulerIntervalMs: 60000 },
     server: { host: "127.0.0.1", accessKey: "subagent-mcp-key" },
     model: { baseUrl: model.baseUrl, id: "test-model", apiKey: "k" },
   });

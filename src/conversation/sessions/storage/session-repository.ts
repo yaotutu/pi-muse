@@ -11,7 +11,7 @@ const validDeletion = (deletion: SessionDeletion | undefined) => {
     item && typeof item.id === "string" && typeof item.title === "string");
   return deletion && (deletion.scheduleDisposition === "delete" || deletion.scheduleDisposition === "move-to-main") &&
     typeof deletion.schedules?.scheduleRevision === "string" && /^[a-f0-9]{64}$/.test(deletion.schedules.scheduleRevision) &&
-    validItems(deletion.schedules.jobs) && validItems(deletion.schedules.monitors);
+    validItems(deletion.schedules.jobs);
 };
 const validate = (value: unknown): StoredSessionRecord[] => {
   if (!Array.isArray(value)) throw new Error("Invalid sessions document");

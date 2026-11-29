@@ -63,7 +63,7 @@ const openService = async (t: TestContext): Promise<Opened> => {
   });
   dataDir = await mkdtemp(join(tmpdir(), "pi-muse-approvals-"));
   service = await createService(createConfig({
-    runtime: { dataDir, runTimeoutMs: 3000, schedulerIntervalMs: 60000, monitorScanIntervalMs: 60000 },
+    runtime: { dataDir, runTimeoutMs: 3000, schedulerIntervalMs: 60000 },
   }));
   return { service, headers: { Authorization: `Bearer ${service.auth.login()}` } };
 };
@@ -91,7 +91,7 @@ const openServiceWithActions = async (
   await repo.update(() => ({ items, result: undefined }));
   await db.close();
   service = await createService(createConfig({
-    runtime: { dataDir, runTimeoutMs: 3000, schedulerIntervalMs: 60000, monitorScanIntervalMs: 60000 },
+    runtime: { dataDir, runTimeoutMs: 3000, schedulerIntervalMs: 60000 },
   }));
   return { service, headers: { Authorization: `Bearer ${service.auth.login()}` } };
 };

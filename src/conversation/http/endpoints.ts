@@ -14,11 +14,11 @@ export const sessionsEndpoints: EndpointSpec[] = [
   { operationId: "getSession", method: "get", path: "/api/sessions/:sessionId", tag: "会话", summary: "读取会话", auth: true, response: sessionRecordResponse, hint: "sessionId 只接受 main 或 UUID。不存在返回 404，不隐式创建。" },
   { operationId: "renameSession", method: "patch", path: "/api/sessions/:sessionId", tag: "会话", summary: "修改会话标题", auth: true, request: renameSessionSchema, response: sessionRecordResponse, hint: "title trim 后 1–200 字符。main 的标题固定为默认会话。最后成功保存生效。" },
   { operationId: "resetSession", method: "post", path: "/api/sessions/:sessionId/reset", tag: "会话", summary: "重置会话历史", auth: true, request: resetSessionSchema, response: resetSessionResponse,
-    hint: "取消运行和待审批，清空 pi JSONL 与消息反馈；公开 sessionId 不变，piSessionId 换新。保留标题、任务、监控和全局资料。历史不可恢复；调用前用户须明确确认。结果未明先回读，不自动重发。" },
+    hint: "取消运行和待审批，清空 pi JSONL 与消息反馈；公开 sessionId 不变，piSessionId 换新。保留标题、任务和全局资料。历史不可恢复；调用前用户须明确确认。结果未明先回读，不自动重发。" },
   { operationId: "getSessionSchedules", method: "get", path: "/api/sessions/:sessionId/schedules", tag: "会话", summary: "列出删除会话时受影响的任务", auth: true, response: sessionSchedulesResponse,
-    hint: "列出会话所属的定时任务和网页监控，包括暂停和已完成项。scheduleRevision 用于绑定删除确认时的任务清单。GET 不创建会话。" },
+    hint: "列出会话所属的定时任务，包括暂停和已完成项。scheduleRevision 用于绑定删除确认时的任务清单。GET 不创建会话。" },
   { operationId: "deleteSession", method: "delete", path: "/api/sessions/:sessionId", tag: "会话", summary: "删除专题会话", auth: true, request: deleteSessionSchema, response: deleteSessionResponse,
-    hint: "显式选择删除任务/监控，或保留并转归 main。主会话不可删除。任务列表有变化时返回 409 SESSION_SCHEDULES_CHANGED，保留任务而原会话任务正在执行时返回 409 SESSION_JOB_RUNNING。删除会话历史、反馈并关闭在途聊天。保留任务时待投递监控通知随任务转移。", errorResponses: { 409: { description: "确认清单有变化、原会话的任务仍在执行，或会话不可删除", schema: errorResponse } } },
+    hint: "显式选择删除任务，或保留并转归 main。主会话不可删除。任务列表有变化时返回 409 SESSION_SCHEDULES_CHANGED，保留任务而原会话任务正在执行时返回 409 SESSION_JOB_RUNNING。删除会话历史、反馈并关闭在途聊天。", errorResponses: { 409: { description: "确认清单有变化、原会话的任务仍在执行，或会话不可删除", schema: errorResponse } } },
 ];
 
 export const conversationHistoryEndpoints: EndpointSpec[] = [

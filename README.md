@@ -23,7 +23,7 @@ See the [Flutter client](https://github.com/yaotutu/pi-muse-flutter) for connect
 Pi Muse is a personal, single-user assistant, not a team platform or a chat-platform bot. The server runs the model and background work; the phone gives you a place to talk, read, review changes, and manage the results.
 
 - **One assistant, multiple conversations.** The Flutter app opens the main chat. Use the sidebar to create and switch topic sessions. Stream replies, send attachments, inspect execution records, and leave message feedback. Sessions have separate histories and share assistant settings, skills, and workspace files.
-- **Schedules, webpage monitors, and goals.** Create one-time or daily jobs and public-page monitors through chat. View a session’s schedules in its details. Use chat to track longer-term goals and milestones.
+- **Scheduled tasks.** Create one-time or daily jobs through chat. Open a session’s details to see its scheduled tasks.
 - **Agenda, to-dos, and reminders.** One list of items carries calendar schedules, deadlines, and reminders. The Flutter app has a dedicated 「日程」 page, and chat can record or update items for you. A due reminder marks itself triggered on the server; nothing is pushed to the phone.
 - **Memory, instructions, and specialized Subagents.** The server manages assistant and user profiles, shared instructions, skills, and long-term memory. Flutter Settings includes Subagent and MCP management. Optional Dream maintenance consolidates memories and proposes follow-up items for review.
 
@@ -33,7 +33,7 @@ The model can read and write files within the workspace. Writes check the file v
 
 ### Background work, with clear limits
 
-The server must stay running for scheduled work and monitoring. Schedules support **one-time and daily** jobs, not arbitrary recurrence; missed one-time jobs are not replayed after downtime. Failed jobs do not automatically retry model calls. Goals track deliberate milestone updates, not inferred completion.
+The server must stay running for scheduled tasks. You can schedule **one-time and daily** jobs. A one-time job missed during downtime is skipped. A failed job requires a manual retry.
 
 Android SMS sync requires system permission. The first upload can enable the SMS Subagent. Important notifications are appended to `main`. See the [Flutter client](https://github.com/yaotutu/pi-muse-flutter) for sync and history import.
 

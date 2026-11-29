@@ -507,7 +507,7 @@ export function createConversation(
         try {
           running.session?.dispose();
         } finally {
-          // SDK 清理异常也不能悬挂已排队通知，否则 monitor.close 会永远等待投递。
+          // SDK 清理异常也不能悬挂已排队通知，否则等待投递的调用无法结束。
           if (historyPort.checkpoint() !== checkpoint) publishHistoryChange();
           flushNotifications();
           running.subscribers.clear();

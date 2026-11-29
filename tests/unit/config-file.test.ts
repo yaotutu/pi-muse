@@ -63,7 +63,6 @@ test("config defaults allow an unconfigured LAN-accessible instance", async (t) 
       apiKey: undefined,
       dataDir: undefined,
       runTimeoutMs: 600000,
-      monitorScanIntervalMs: 60000,
       schedulerIntervalMs: 30000,
       allowedOrigins: [
         "http://localhost:15173",

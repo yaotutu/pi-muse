@@ -46,7 +46,7 @@ const fixture = async (t: TestContext) => {
   const config = createConfig({
     server: { host: "127.0.0.1" },
     model: { baseUrl: model.baseUrl, id: "test-model", apiKey: "fake-test-key" },
-    runtime: { dataDir: dir, runTimeoutMs: 5000, schedulerIntervalMs: 60000, monitorScanIntervalMs: 60000 },
+    runtime: { dataDir: dir, runTimeoutMs: 5000, schedulerIntervalMs: 60000 },
     tools: { presentation: { overrides: { read: "summary" } } },
   });
   let baseUrl = "";
@@ -119,6 +119,7 @@ test("deletion cancels old references, late reads and stops never revive session
   const { id } = await h.service().sessions.create("delete");
   await h.run(id, "hello before deletion");
   const old = await h.service().conversationHub.forSession(id);
+  const job = await h.service().jobs.add("keep until deletion", false, "2030-01-01T00:00:00.000Z", id);
   const entered = deferred(); const proceed = deferred();
   const removeJobs = h.service().jobs.removeByOriginSessionId;
   h.service().jobs.removeByOriginSessionId = async (origin) => { entered.resolve(); await proceed.promise; return removeJobs(origin); };
@@ -130,10 +131,10 @@ test("deletion cancels old references, late reads and stops never revive session
   assert.equal(during.piSessionId, null);
   assert.deepEqual(during.messages, []);
   assert.deepEqual(await (await h.request("/api/conversation/stop", "POST", { sessionId:id,runId:"old" })).json(), {stopped:false});
-  const lateWrite = await h.request("/api/monitors", "POST", { originSessionId: id, url: "https://example.com/", condition: "change" });
+  const lateWrite = await h.request(`/api/jobs/${job.id}`, "PATCH", { prompt: "late edit" });
   assert.equal(lateWrite.status, 409);
   proceed.resolve();
-  assert.deepEqual(await (await deletion).json(), {ok:true,removed:{sessions:1,jobs:0,monitors:0},moved:{jobs:0,monitors:0}});
+  assert.deepEqual(await (await deletion).json(), {ok:true,removed:{sessions:1,jobs:1},moved:{jobs:0}});
   await assertMissing(join(h.dir,"sessions",id));
   assert.equal(await h.listed(id), false);
   assert.equal((await h.snapshot(id)).piSessionId, null);

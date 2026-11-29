@@ -65,7 +65,7 @@ const fixture = async (t: TestContext, schedulerIntervalMs = 60000) => {
   const config = createConfig({
     server: { host: "127.0.0.1" },
     model: { baseUrl: model.baseUrl, id: "test-model", apiKey: "fake-test-key" },
-    runtime: { dataDir: dir, runTimeoutMs: 5000, schedulerIntervalMs, monitorScanIntervalMs: 60000 },
+    runtime: { dataDir: dir, runTimeoutMs: 5000, schedulerIntervalMs },
   });
 
   service = await createService(config);
@@ -95,7 +95,7 @@ const fixture = async (t: TestContext, schedulerIntervalMs = 60000) => {
   const schedules = async (id: string) => {
     const response = await request(`/api/sessions/${id}/schedules`);
     assert.equal(response.status, 200);
-    return response.json() as Promise<{ scheduleRevision: string; jobs: { id: string; title: string }[]; monitors: { id: string; title: string }[] }>;
+    return response.json() as Promise<{ scheduleRevision: string; jobs: { id: string; title: string }[] }>;
   };
   const remove = async (id: string, scheduleDisposition: "delete" | "move-to-main" = "delete") =>
     request(`/api/sessions/${id}`, "DELETE", { scheduleDisposition, scheduleRevision: (await schedules(id)).scheduleRevision });
@@ -108,21 +108,12 @@ test("move-to-main preserves the original schedules and runs the task only in ma
   const { id } = await h.service().sessions.create("move-source");
   const at = "2030-01-01T00:00:00.000Z";
   const job = await h.service().jobs.add("test moved prompt", false, at, id);
-  const monitor = await h.service().monitors.create({
-    originSessionId: id, url: "https://example.com/", condition: "contains", value: "ALERT",
-  });
-  await h.service().monitors.check(monitor, { body: "ALERT" });
-  await h.service().monitors.control(monitor.id, "pause");
-  const monitorBefore = await h.service().monitors.get(monitor.id);
-
   assert.equal((await h.request(`/api/jobs/${job.id}`, "PATCH", { originSessionId: "main" })).status, 400);
-  assert.equal((await h.request(`/api/monitors/${monitor.id}`, "PATCH", { originSessionId: "main" })).status, 400);
   assert.deepEqual((await h.schedules(id)).jobs, [{ id: job.id, title: job.prompt }]);
   const response = await h.remove(id, "move-to-main");
   assert.equal(response.status, 200);
-  assert.deepEqual(await response.json(), { ok: true, removed: { sessions: 1, jobs: 0, monitors: 0 }, moved: { jobs: 1, monitors: 1 } });
+  assert.deepEqual(await response.json(), { ok: true, removed: { sessions: 1, jobs: 0 }, moved: { jobs: 1 } });
   assert.deepEqual(await h.service().jobs.get(job.id), { ...job, originSessionId: "main" });
-  assert.deepEqual(await h.service().monitors.get(monitor.id), { ...monitorBefore, originSessionId: "main" });
   assert.equal(await h.listed(id), false);
   await assertMissing(join(h.dir, "sessions", id));
 
@@ -155,9 +146,6 @@ test("schedule confirmation is rechecked after admitted creations and expires if
   await newlyAdmitted.promise;
   const deleting = h.request(`/api/sessions/${id}`, "DELETE", { scheduleDisposition: "delete", scheduleRevision: preview.scheduleRevision });
   await until(async () => h.service().conversationHub.isDeleting(id));
-  assert.equal((await h.request("/api/monitors", "POST", {
-    originSessionId: id, url: "https://example.com/", condition: "change",
-  })).status, 409);
   allowCreation.resolve();
   const job = await creating;
   const conflict = await deleting;
@@ -167,7 +155,7 @@ test("schedule confirmation is rechecked after admitted creations and expires if
   assert.equal(await h.listed(id), true);
   const removed = await h.remove(id);
   assert.equal(removed.status, 200);
-  assert.deepEqual(await removed.json(), { ok: true, removed: { sessions: 1, jobs: 1, monitors: 0 }, moved: { jobs: 0, monitors: 0 } });
+  assert.deepEqual(await removed.json(), { ok: true, removed: { sessions: 1, jobs: 1 }, moved: { jobs: 0 } });
   assert.equal(await h.service().jobs.get(job.id), undefined);
 });
 
@@ -196,12 +184,14 @@ test("startup completes a partially applied move without losing the schedule or 
   const h = await fixture(t);
   const { id } = await h.service().sessions.create("recover-move");
   const job = await h.service().jobs.add("retained job", false, "2030-01-01T00:00:00.000Z", id);
-  const monitor = await h.service().monitors.create({ originSessionId: id, url: "https://example.com/", condition: "change" });
-  h.service().monitors.moveByOriginSessionId = async () => { throw new Error("injected monitor write failure"); };
+  const removeHistory = h.service().messageFeedbackRepository.removeSession;
+  h.service().messageFeedbackRepository.removeSession = async (sessionId) => {
+    if (sessionId === id) throw new Error("injected feedback write failure");
+    return removeHistory(sessionId);
+  };
   const interrupted = await h.remove(id, "move-to-main");
   assert.equal(interrupted.status, 500);
   assert.equal((await h.service().jobs.get(job.id))?.originSessionId, "main");
-  assert.equal((await h.service().monitors.get(monitor.id))?.originSessionId, id);
   assert.equal(h.service().sessions.isScheduleBlocked(job.id), true);
   assert.deepEqual((await h.snapshot(id)).messages, []);
   await h.stop();
@@ -209,7 +199,6 @@ test("startup completes a partially applied move without losing the schedule or 
   try {
     assert.equal(await reopened.sessions.get(id), undefined);
     assert.equal((await reopened.jobs.get(job.id))?.originSessionId, "main");
-    assert.equal((await reopened.monitors.get(monitor.id))?.originSessionId, "main");
     assert.equal(reopened.sessions.isScheduleBlocked(job.id), false);
     await assertMissing(join(h.dir, "sessions", id));
   } finally { await reopened.close(); }

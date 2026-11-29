@@ -350,7 +350,6 @@ test("browser file endpoints are documented and only upload POST gets the 12 MiB
     runtime: {
       dataDir,
       schedulerIntervalMs: 60000,
-      monitorScanIntervalMs: 60000,
     },
   }));
   t.after(async () => {

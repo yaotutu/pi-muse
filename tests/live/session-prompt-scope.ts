@@ -6,11 +6,10 @@ import { once } from "node:events";
 import { serve } from "@hono/node-server";
 import type { SseEvent } from "../../src/conversation/http/sse-events-contract.js";
 
-type Scenario = "prompt" | "dream" | "goals";
+type Scenario = "prompt" | "dream";
 type Options = { configPath: string; scenario: Scenario };
 
 const identitySentinel = "LIVE_AGENT_PROMPT_IDENTITY_SENTINEL_9d31";
-const goalSentinel = "LIVE_AGENT_PROMPT_GOAL_SENTINEL_61af";
 const localDreamSentinel = "LIVE_DREAM_LOCAL_FILTER_SENTINEL_74c2";
 const globalDreamSentinel = "LIVE_DREAM_GLOBAL_FACT_SENTINEL_28b7";
 const pendingDreamSentinel = "LIVE_DREAM_UNCLEAR_FACT_SENTINEL_45e8";
@@ -33,8 +32,8 @@ const parseOptions = (argv: readonly string[]) => {
   }
   if (!allowLive) throw new Error("Refusing model calls without --allow-live");
   if (!values.configPath) throw new Error("Missing --config <path>");
-  if (values.scenario !== "prompt" && values.scenario !== "dream" && values.scenario !== "goals")
-    throw new Error("Missing or invalid --scenario prompt|dream|goals");
+  if (values.scenario !== "prompt" && values.scenario !== "dream")
+    throw new Error("Missing or invalid --scenario prompt|dream");
   return { configPath: values.configPath, scenario: values.scenario as Scenario } satisfies Options;
 };
 
@@ -80,7 +79,6 @@ const execute = async ({ configPath, scenario }: Options) => {
         dataDir,
         runTimeoutMs: 300_000,
         schedulerIntervalMs: 300_000,
-        monitorScanIntervalMs: 300_000,
       },
       tools: {
         web: { enabled: true },
@@ -106,42 +104,14 @@ const execute = async ({ configPath, scenario }: Options) => {
     const client = createTestClient(() => baseUrl, token, 320_000);
     const version = (await client.json("/api/health")).serviceVersion;
 
-    if (scenario === "goals") {
-      const { id: sessionId } = await client.createSession("live-goal-updates", ["goal"]);
-      const milestoneTitle = "Verify recorded goal progress";
-      const goal = await client.json("/api/goals", {
-        title: goalSentinel, milestones: [milestoneTitle],
-      }, "POST") as { id: string; milestones: { id: string }[] };
-      const run = await client.startRun(
-        `请查询我的目标，找到「${goalSentinel}」，并把它的「${milestoneTitle}」里程碑勾为完成。只操作这一条里程碑。`,
-        sessionId,
-      );
-      terminalEvent(await run.done);
-      const calls = proxy.traces.flatMap((trace) => trace.calls)
-        .filter((call) => call.name === "goal")
-        .map((call) => JSON.parse(call.arguments) as { action?: string; goalId?: string; milestoneId?: string });
-      assert.ok(calls.some((call) => call.action === "list"));
-      const updates = calls.filter((call) => call.action === "check");
-      assert.equal(updates.length, 1);
-      assert.equal(updates[0]?.goalId, goal.id);
-      assert.equal(updates[0]?.milestoneId, goal.milestones[0]?.id);
-      const updated = await client.json(`/api/goals/${goal.id}`) as { status: string; milestones: { done: boolean }[] };
-      assert.equal(updated.status, "active");
-      assert.equal(updated.milestones[0]?.done, true);
-      process.stdout.write("[PASS] goal-tool round trip uses the saved goal and milestone IDs\n");
-    } else if (scenario === "prompt") {
+    if (scenario === "prompt") {
       const openAgent = (await client.createSession("live-prompt-open", [
-        "cron", "monitor", "goal", "memory", "web", "write", "skill-creator", "browser",
+        "cron", "memory", "web", "write", "skill-creator", "browser",
       ])).id;
       const closedAgent = (await client.createSession("live-prompt-closed")).id;
       await client.json(`/api/assistant/instructions`, {
         instructions: "Prompt scope open agent.",
       }, "PUT");
-      const goal = await client.json("/api/goals", {
-        title: goalSentinel,
-        description: "Synthetic goal used to verify ordinary prompts do not preload goals.",
-        milestones: ["verify prompt scope"],
-      }, "POST") as { id: string };
       await client.json("/api/memories", {
         text: "Synthetic global memory for prompt scope verification.",
         source: "live-agent-prompt-scope",
@@ -157,19 +127,17 @@ const execute = async ({ configPath, scenario }: Options) => {
       const child = proxy.traces.find((trace) => trace.systemMarkers.subagentRole);
       assert.ok(parent && child);
       for (const marker of [
-        "globalIdentitySentinel", "longTermMemory", "schedule", "monitor", "goal",
+        "globalIdentitySentinel", "longTermMemory", "schedule",
         "skills", "web", "weather",
       ] as const) {
         assert.equal(parent.systemMarkers[marker], true, `parent must describe ${marker}`);
       }
-      assert.equal(parent.systemMarkers.activeGoalSentinel, false);
       for (const marker of [
         "globalIdentitySentinel", "longTermMemory", "web", "weather",
       ] as const) {
         assert.equal(child.systemMarkers[marker], true, `child must describe ${marker}`);
       }
-      assert.equal(child.systemMarkers.activeGoalSentinel, false);
-      for (const marker of ["instructions", "schedule", "monitor"] as const) {
+      for (const marker of ["instructions", "schedule"] as const) {
         assert.equal(child.systemMarkers[marker], false, `child must not describe ${marker}`);
         assert.equal(child.toolNames.includes(marker), false, `child must not expose ${marker}`);
       }
@@ -181,8 +149,6 @@ const execute = async ({ configPath, scenario }: Options) => {
       await client.json(`/api/assistant/skills`, {
         overrides: {
           "builtin/cron": false,
-          "builtin/monitor": false,
-          "builtin/goal": false,
           "builtin/memory": false,
           "builtin/web": false,
           "builtin/write": false,
@@ -196,18 +162,15 @@ const execute = async ({ configPath, scenario }: Options) => {
       assert.equal(closedTraces.length, 1, "ordinary chat should make one model request");
       const closed = closedTraces[0]!;
       assert.equal(closed.systemMarkers.globalIdentitySentinel, true);
-      assert.equal(closed.systemMarkers.activeGoalSentinel, false);
       for (const marker of [
-        "longTermMemory", "write", "skills", "schedule", "monitor", "goal", "web",
+        "longTermMemory", "write", "skills", "schedule", "web",
       ] as const) assert.equal(closed.systemMarkers[marker], false, `closed agent must not describe ${marker}`);
-      for (const tool of ["schedule", "monitor", "goal", "memory", "memory_search", "skills", "search_web", "web_fetch", "write", "edit"])
+      for (const tool of ["schedule", "memory", "memory_search", "skills", "search_web", "web_fetch", "write", "edit"])
         assert.equal(closed.toolNames.includes(tool), false, `closed agent must not expose ${tool}`);
 
       await client.json(`/api/assistant/skills`, {
         overrides: {
           "builtin/cron": true,
-          "builtin/monitor": true,
-          "builtin/goal": true,
           "builtin/memory": true,
           "builtin/web": true,
           "builtin/write": true,
@@ -218,34 +181,13 @@ const execute = async ({ configPath, scenario }: Options) => {
       const reopenedRun = await client.startRun("请不调用任何工具，只回复LIVE_AGENT_PROMPT_REOPEN_OK。", closedAgent);
       terminalEvent(await reopenedRun.done);
       const reopened = proxy.traces.slice(beforeReopen).at(-1)!;
-      for (const tool of ["schedule", "monitor", "goal", "memory", "memory_search", "skills", "search_web", "web_fetch", "write", "edit"])
+      for (const tool of ["schedule", "memory", "memory_search", "skills", "search_web", "web_fetch", "write", "edit"])
         assert.equal(reopened.toolNames.includes(tool), true, `reopened agent must expose ${tool}`);
-      for (const marker of ["longTermMemory", "write", "skills", "schedule", "monitor", "goal", "web"] as const)
+      for (const marker of ["longTermMemory", "write", "skills", "schedule", "web"] as const)
         assert.equal(reopened.systemMarkers[marker], true, `reopened agent must describe ${marker}`);
-
-      const beforeGoalQuery = proxy.traces.length;
-      const goalRun = await client.startRun(
-        `请只调用一次goal工具，严格使用参数：{"action":"list"}。然后只在工具结果包含${goalSentinel}时回复LIVE_GOAL_QUERY_OK，否则回复LIVE_GOAL_QUERY_MISSING。不要重试。`,
-        openAgent,
-      );
-      terminalEvent(await goalRun.done);
-      const goalTraces = proxy.traces.slice(beforeGoalQuery);
-      const goalRequest = goalTraces.find((trace) => trace.calls.some((call) => {
-        if (call.name !== "goal") return false;
-        try { return (JSON.parse(call.arguments) as { action?: string }).action === "list"; }
-        catch { return false; }
-      }));
-      assert.ok(goalRequest, "goal list was not actually called");
-      assert.match(goalTraces.flatMap((trace) => trace.toolResults).join("\n"), new RegExp(goalSentinel));
-      for (const trace of goalTraces) {
-        assert.equal(trace.systemMarkers.schedule, true, "open agent must remain enabled");
-        assert.equal(trace.systemMarkers.goal, true, "open agent must remain enabled");
-      }
-      assert.ok(proxy.traces.every((trace) => !trace.systemMarkers.activeGoalSentinel));
 
       process.stdout.write(`[PASS] agent-prompt-scope:${JSON.stringify({
         serviceVersion: version,
-        goalId: goal.id,
         modelRequests: proxy.traces.length,
         closedToolCount: closed.toolNames.length,
         childBusinessGuidance: false,

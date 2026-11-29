@@ -3,9 +3,7 @@
   "defaultEnabled": [
     "browser",
     "cron",
-    "goal",
     "memory",
-    "monitor",
     "skill-creator",
     "web",
     "write"
