@@ -29,7 +29,7 @@ This guide explains the 「日程」 (Agenda) capability: one set of **items** c
 
 The main assistant routes explicit agenda requests to the Agenda Assistant. Each call runs in a clean in-memory session with no inherited chat history, and its tool set is fixed to five tools: item search, create, update, reminder management, and the current-time query.
 
-Ask “What's on my agenda today?” and the reply shows linked item names when your server and Android client support chat references. You can open both completed and unfinished items. Tap a name to read the latest details, then go back to pick up where you left off in the chat. The links are still available when you reopen the conversation.
+Ask “What's on my agenda today?” and, with a server that supports business references and an Android client that supports agenda previews, you can tap the name of a completed or unfinished item in the reply. The 日程预览 (Agenda preview) card shows the item's latest completion status, dates and times, and a short note above the chat. Tap 关闭 (Close) to continue reading or 查看详情 (View details) to open the full item page. Closing the preview or going back from the item page returns you to the same place in the chat. The links are still available when you reopen the conversation.
 
 - 「提醒我交电费」 (Remind me to pay the electricity bill): creates an unfinished item. Without a date it asks no follow-up question and adds no reminder.
 - 「周五提醒我交电费」 (Remind me on Friday to pay the electricity bill): the assistant first checks the server's date and time zone, then stores a reminder. When you give a date without a time, the server uses 09:00. Follow up with “Move it to four in the afternoon” to update that same Friday reminder.
