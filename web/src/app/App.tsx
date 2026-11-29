@@ -303,6 +303,7 @@ const workspaceReducer = (state: WorkspaceState, action: WorkspaceAction): Works
       };
     }
     case "session_directory_updated":
+    case "notification_updated":
     case "subagent_updated":
       return state;
     case "schedules_updated":

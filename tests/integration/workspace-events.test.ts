@@ -116,6 +116,61 @@ test("workspace events require Bearer auth and reconnect yields fresh ready snap
   assert.equal(second.ready.pendingApprovals[0].preview.after, "offline hello");
 });
 
+test("user notification events identify persisted records and the cursor recovers changes after reconnect", async (t) => {
+  const { service, headers } = await fixture(t);
+  assert.equal((await service.app.request("/api/notifications")).status, 401);
+  const stream = await connect(t, service, headers);
+  const input = {
+    kind: "job_finished", sourceId: "news-run-1", occurredAt: new Date().toISOString(), title: "每日新闻",
+    target: { kind: "run", sessionId: "main", piSessionId: randomUUID(), runId: "news-run-1" },
+    strategy: "conversation_only",
+  } as const;
+  const record = await service.notifications.publish(input);
+  assert.deepEqual(await stream.nextFrame(), {
+    event: "notification_updated", data: { instanceId: stream.ready.instanceId, notificationId: record.id },
+  });
+  assert.equal(record.delivery.system, "skipped");
+  assert.equal((await service.notifications.publish(input)).id, record.id);
+  await assert.rejects(service.notifications.publish({ ...input, title: "Different content" }), /different content/);
+  await stream.reader.cancel();
+
+  const second = await service.notifications.publish({ ...input, sourceId: "news-run-2", target: { ...input.target, runId: "news-run-2" } });
+  const response = await post(service, headers, `/api/notifications/${record.id}/read`, {});
+  assert.equal(response.status, 200);
+  const read = await response.json();
+  assert.ok(read.readAt);
+  assert.deepEqual(await (await post(service, headers, `/api/notifications/${record.id}/read`, {})).json(), read);
+  const reconnect = await connect(t, service, headers);
+  assert.equal(reconnect.ready.instanceId, stream.ready.instanceId);
+  const page = async (after: number) => {
+    const res = await service.app.request(`/api/notifications?after=${after}&limit=1`, { headers });
+    assert.equal(res.status, 200);
+    return res.json();
+  };
+  assert.deepEqual(await page(record.revision), { notifications: [second], cursor: second.revision, hasMore: true });
+  assert.deepEqual(await page(second.revision), { notifications: [read], cursor: read.revision, hasMore: false });
+  assert.deepEqual(await (await service.app.request(`/api/notifications/${record.id}`, { headers })).json(), read);
+  assert.equal((await service.app.request("/api/notifications?after=0&after=1", { headers })).status, 400);
+  assert.equal((await service.app.request(`/api/notifications/${randomUUID()}`, { headers })).status, 404);
+});
+
+test("notification conversation delivery reuses the main history identity without creating a model run", async (t) => {
+  const { service, headers } = await fixture(t);
+  const input = {
+    kind: "agenda_reminder", strategy: "reminder", sourceId: "agenda-occurrence-1", title: "会话提醒测试",
+    target: { kind: "agenda_item", itemId: randomUUID() }, occurredAt: new Date().toISOString(),
+  } as const;
+  const notification = await service.notifications.publish(input);
+  assert.equal(notification.delivery.system, "unavailable");
+  await until(() => service.notifications.get(notification.id)?.delivery.conversation === "delivered");
+  await service.notifications.publish(input);
+  const history = await (await service.app.request("/api/conversation?sessionId=main", { headers })).json();
+  assert.deepEqual(history.messages.map(({ id, content }: { id: string; content: string }) => ({ id, content })), [
+    { id: notification.id, content: input.title },
+  ]);
+  assert.equal(history.lastRun, null);
+});
+
 test("approval notifications push approval_pending with full preview and approval_updated on resolution", async (t) => {
   const { service, headers } = await fixture(t);
   const stream = await connect(t, service, headers);

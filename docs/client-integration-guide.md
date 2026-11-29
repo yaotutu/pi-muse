@@ -153,6 +153,7 @@ Pi Muse 是**单进程、单用户、单一助手身份、多会话上下文、�
      - 当返回的 `piSessionId` 与本地视图旧值不同（说明远端发生了 reset），丢弃旧消息缓存与旧反馈状态并替换为新历史。
    - `schedules_updated` 仅携带 `{ instanceId }`。定时任务提交变更后，请回读 `GET /api/jobs`。会话面板保留 `sessionId` 参数，工作区汇总页读全局列表，收到 `ready` 后也应重新核对。
    - `agenda_updated`：仅携带 `{ instanceId }`。事项保存、修改或提醒触发后发布，**接入端必须重读 `GET /api/agenda/items`**，不要根据事件自行拼装条目状态；收到 `ready` 首帧后同样应重读一次，以补偿断线期间漏掉的事件。
+   - `notification_updated` 携带 `{ instanceId, notificationId }`。接入用户通知的客户端收到该事件或 `ready` 后，通过 `GET /api/notifications` 按已保存的游标补读，按 `id` 和 `revision` 更新本地记录。点击目标与已读回传见[用户通知接入](notification-development.md#客户端接入)。
 
 ### 5.2 单会话聊天流 `POST /api/conversation/run` 消费规范（`embedded-voice` / `rich-ui`）
 

@@ -72,6 +72,10 @@ pi `createAgentSession` 是执行循环唯一实现；`SessionManager`/JSONL 是
 
 `src/modules/agenda/` 持有统一事项、提醒状态、SQLite 迁移、HTTP 契约、调度器和专职角色。客户端写入、聊天工具和到期补扫使用同一个服务。事项事务完成后通过连接级 `agenda_updated` 通知回读。聊天回执随运行输出并写入所属聊天历史，点击卡片按事项 ID 读取当前值。
 
+## 用户通知
+
+`src/notifications/` 统一维护用户应收到的通知、跳转目标、已读和渠道投递状态。业务模块持有执行与触发事实。会话历史、应用内提示与系统通知可以共享一条记录的身份。`/api/events` 发送变更信号，鉴权 HTTP 接口提供详情与游标补读。通知类型和渠道接入见[用户通知接入](notification-development.md)。
+
 ## 统一 Subagent 架构与管理
 
 全仓统一为**「唯一底层执行内核 + 唯一上层专职 Subagent 注册中心」**，不再并存动态聊天角色文件与独立 `domain_agent` 目录：

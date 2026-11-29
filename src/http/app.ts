@@ -13,6 +13,7 @@ import { bodyLimit } from "hono/body-limit";
 import { cors } from "hono/cors";
 import type { HttpDependencies } from "../bootstrap/types.js";
 import { createApprovalsRoutes } from "../approvals/http/approvals.js";
+import { createNotificationRoutes } from "../notifications/http/notifications.js";
 import { createConversationRoutes } from "../conversation/http/conversation.js";
 import { createSessionStatusRoutes } from "../conversation/http/session-status.js";
 import { createProfileRoutes } from "../workspace/http/profile.js";
@@ -148,6 +149,7 @@ export async function createHttpApp(dependencies: HttpDependencies) {
   });
   // 先鉴权，再挂载业务/运行协议，最后处理未知 API；顺序是现有安全边界。
   app.route("/", createWorkspaceEventRoutes(dependencies.workspaceEvents));
+  app.route("/", createNotificationRoutes(dependencies.notifications));
   for (const { http } of capabilityList) {
     for (const route of http?.routes(dependencies) ?? []) app.route(route.prefix, route.app);
   }

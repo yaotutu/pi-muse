@@ -11,6 +11,7 @@
 | `src/conversation/` | 聊天、会话、消息与反馈、pi 历史投影、运行状态及 AG-UI。 |
 | `src/agent/` | SDK 装配、工具授权、Skill、MCP、Subagent 和模型追踪。 |
 | `src/workspace/`、`src/approvals/`、`src/releases/` | 工作区文件与连接事件、审批、Android 更新镜像及各自接口。 |
+| `src/notifications/` | 用户通知记录、投递与读取协议，见[用户通知接入](docs/notification-development.md)。 |
 | `src/http/`、`src/storage/` | HTTP 宿主、鉴权与 OpenAPI 汇总，实例路径、SQLite 连接与迁移机制。 |
 | `src/shared/` | 共用类型与工具。运行资源由所属能力或公共服务维护。 |
 | `tests/{unit,integration,e2e,live,support}/` | 单元、集成、构建产物进程、真实模型测试及共享夹具。 |

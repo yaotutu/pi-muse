@@ -1,6 +1,7 @@
 import { capabilityList } from "../modules/catalog.js";
 import type { SqliteModule } from "./sqlite-modules.js";
 import { actionsModule } from "../approvals/storage/actions-schema.js";
+import { notificationsModule } from "../notifications/storage/notification-schema.js";
 import { messageFeedbackModule } from "../conversation/messages/storage/message-feedback-schema.js";
 
 /**
@@ -11,5 +12,6 @@ import { messageFeedbackModule } from "../conversation/messages/storage/message-
 export const mainSqliteModules: readonly SqliteModule[] = [
   actionsModule,
   messageFeedbackModule,
+  notificationsModule,
   ...capabilityList.flatMap(({ sqlite }) => sqlite ? [sqlite.schema] : []),
 ];

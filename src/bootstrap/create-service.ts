@@ -18,6 +18,8 @@ import type { Config } from "../config/load-config.js";
 import { createConversation } from "../conversation/domain/conversation-service.js";
 import { createSessionHub } from "../conversation/domain/conversation-hub.js";
 import { createActionService } from "../approvals/domain/action-service.js";
+import { createNotificationService, type SystemNotificationDelivery } from "../notifications/domain/notification-service.js";
+import { createNotificationRepository } from "../notifications/storage/notification-repository.js";
 import { createSkillsService } from "../agent/skills/domain/service.js";
 import { readProfileFile, writeProfileFile } from "../workspace/storage/profile-files.js";
 import { inspectProfileFile, readResolvedProfileFile } from "../workspace/storage/workspace-document-includes.js";
@@ -99,7 +101,11 @@ const probeUpstreamContextWindow = async (config: Config): Promise<number> => {
  * HTTP、调度器和 pi 都共享这里创建的 memory/jobs/conversation 实例，
  * 避免未来因重复创建 store 而出现两把写锁或两份会话状态。
  */
-export const createService = async (rawConfig: Config, options: { sharedSkillsDir?: string; probeModelWindow?: boolean } = {}): Promise<ServiceContainer & {
+export const createService = async (rawConfig: Config, options: {
+  sharedSkillsDir?: string;
+  probeModelWindow?: boolean;
+  systemNotificationDelivery?: SystemNotificationDelivery;
+} = {}): Promise<ServiceContainer & {
   app: Awaited<ReturnType<typeof createHttpApp>>;
   close: () => Promise<void>;
 }> => {
@@ -503,10 +509,21 @@ export const createService = async (rawConfig: Config, options: { sharedSkillsDi
   // 读取器不依赖记录开关：关闭新记录后，既有诊断仍可读取；缺目录为空集。
   const traces = createModelTraceReader(layout.tracesDir);
   const androidUpdates = createAndroidReleaseMirror(layout.androidUpdatesDir);
+  const notifications = createNotificationService(createNotificationRepository(mainDatabase), {
+    onChanged: workspaceEvents.notificationChanged,
+    system: options.systemNotificationDelivery,
+    conversation: async ({ id, title, body }, signal) => {
+      // 日程提醒面向主会话。只查找时持有会话锁，排队投递期间允许重置和关闭。
+      const target = await conversationHub.findSession("main");
+      if (!target) throw new Error("Main conversation is not available");
+      await target.notify(body ? `${title}\n\n${body}` : title, id, { signal });
+      return "delivered";
+    },
+  });
   const services = {
     agenda, browser, companions, dream, habits, identity, information, jobs, memory, weather, web,
   } satisfies CapabilityServices;
-  const dependencies = { ...services, androidUpdates, traces, config, layout, auth, actions, conversationHub, scheduler, presentation, lifecycle, skills, workspaceEvents, workspaceFiles, workspaceCommits, dreamScheduler, habitsScheduler, informationScheduler, subagents, mcp, database, sessions, messageFeedbackRepository };
+  const dependencies = { ...services, androidUpdates, traces, config, layout, auth, actions, notifications, conversationHub, scheduler, presentation, lifecycle, skills, workspaceEvents, workspaceFiles, workspaceCommits, dreamScheduler, habitsScheduler, informationScheduler, subagents, mcp, database, sessions, messageFeedbackRepository };
   const close = () => {
     if (closing) return closing;
     // 同步关门，所有执行源停止派发；并发取消会话，最后等待结果/HTTP 写入收尾。
@@ -515,7 +532,7 @@ export const createService = async (rawConfig: Config, options: { sharedSkillsDi
     clearInterval(approvalTimer);
     // 全局通知没有执行取消语义；先结束长连接，避免 HTTP server 等待它们而无法退出。
     workspaceEvents.close();
-    const stopped = [androidUpdates.close(), ...backgrounds.map((background) => background.close()), information?.close() ?? Promise.resolve(), conversationHub.closeAll(), mcp.close()];
+    const stopped = [androidUpdates.close(), notifications.close(), ...backgrounds.map((background) => background.close()), information?.close() ?? Promise.resolve(), conversationHub.closeAll(), mcp.close()];
     closing = (async () => {
       const results = await Promise.allSettled(stopped);
       await Promise.all([...requests]);
@@ -536,6 +553,7 @@ export const createService = async (rawConfig: Config, options: { sharedSkillsDi
     await dream.describeAll();
     await mcp.start();
     const app = await createHttpApp(dependencies);
+    notifications.start();
     for (const background of backgrounds) background.start();
     return { ...dependencies, app, close };
   } catch (error) {

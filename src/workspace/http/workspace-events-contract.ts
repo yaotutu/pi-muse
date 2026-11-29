@@ -114,6 +114,8 @@ export const workspaceEvents = {
     .describe("事项保存或提醒触发后发布。接入端重读 GET /api/agenda/items；ready 后也应重读以恢复漏帧。"),
   schedules_updated: z.strictObject({ instanceId: instanceIdSchema })
     .describe("定时任务写入后发布。会话面板按当前 sessionId 重读 GET /api/jobs；工作区汇总页重读全局列表。ready 后也应重读以恢复漏帧。"),
+  notification_updated: z.strictObject({ instanceId: instanceIdSchema, notificationId: z.uuid() })
+    .describe("用户通知新增、投递状态或已读状态提交后发布。在线和 ready 后均使用 GET /api/notifications 按持久游标补读。"),
   subagent_updated: z
     .strictObject({
       instanceId: instanceIdSchema,
@@ -185,5 +187,6 @@ export type SessionStatusUpdatedEventDto = z.infer<typeof workspaceEvents.sessio
 export type ApprovalPendingEventDto = z.infer<typeof workspaceEvents.approval_pending>;
 export type ApprovalUpdatedEventDto = z.infer<typeof workspaceEvents.approval_updated>;
 export type ConversationUpdatedEventDto = z.infer<typeof workspaceEvents.conversation_updated>;
+export type NotificationUpdatedEventDto = z.infer<typeof workspaceEvents.notification_updated>;
 export type SubagentUpdatedEventDto = z.infer<typeof workspaceEvents.subagent_updated>;
 export type BrowserUpdatedEventDto = z.infer<typeof workspaceEvents.browser_updated>;

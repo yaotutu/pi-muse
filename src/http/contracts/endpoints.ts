@@ -10,6 +10,7 @@ import { authEndpoints } from "../auth/endpoints.js";
 import { subagentsEndpoints } from "../../agent/subagents/http/endpoints.js";
 import { workspaceFilesEndpoints, profileEndpoints, eventsEndpoints } from "../../workspace/http/endpoints.js";
 import { approvalsEndpoints } from "../../approvals/http/endpoints.js";
+import { notificationEndpoints } from "../../notifications/http/endpoints.js";
 import type { EndpointSpec } from "./endpoint-spec.js";
 
 /** 汇总公共端点和已登记能力的端点契约。 */
@@ -29,6 +30,7 @@ export const endpoints: EndpointSpec[] = [
   ...workspaceFilesEndpoints,
   ...profileEndpoints,
   ...approvalsEndpoints,
+  ...notificationEndpoints,
   ...runStatusEndpoints,
   ...eventsEndpoints,
   ...mcpEndpoints,

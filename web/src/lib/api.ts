@@ -31,6 +31,7 @@ import {
   type ApprovalPendingEventDto,
   type ApprovalUpdatedEventDto,
   type ConversationUpdatedEventDto,
+  type NotificationUpdatedEventDto,
   type SubagentUpdatedEventDto,
   type ReadyEventDto,
 } from "../../../src/workspace/http/workspace-events-contract.js";
@@ -513,6 +514,7 @@ export type WorkspaceEvent =
   | { type: "session_directory_updated"; data: { instanceId: string } }
   | { type: "conversation_updated"; data: ConversationUpdatedEventDto }
   | { type: "schedules_updated"; data: { instanceId: string } }
+  | { type: "notification_updated"; data: NotificationUpdatedEventDto }
   | { type: "subagent_updated"; data: SubagentUpdatedEventDto }
   | { type: "browser_updated"; data: BrowserUpdatedEventDto };
 
@@ -602,6 +604,12 @@ export const subscribeWorkspaceEvents = async (
           }
           case "schedules_updated": {
             const parsed = workspaceEvents[name].safeParse(payload);
+            if (!parsed.success) throw invalid();
+            event = { type: name, data: parsed.data };
+            break;
+          }
+          case "notification_updated": {
+            const parsed = workspaceEvents.notification_updated.safeParse(payload);
             if (!parsed.success) throw invalid();
             event = { type: name, data: parsed.data };
             break;

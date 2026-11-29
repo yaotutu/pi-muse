@@ -276,6 +276,9 @@ test("app: offline health, authentication and text-only HTTP boundaries", async 
         const jobsResponse = await authorized("/api/jobs");
         assert.equal(jobsResponse.status, 200);
         assert.deepEqual(await jobsResponse.json(), { jobs: [] });
+        const notificationsResponse = await authorized("/api/notifications");
+        assert.equal(notificationsResponse.status, 200);
+        assert.deepEqual(await notificationsResponse.json(), { notifications: [], cursor: 0, hasMore: false });
         const history = await authorized("/api/conversation");
         assert.equal(history.status, 200);
         const initial = await history.json() as { piSessionId: string; messages: unknown[]; revision: string };
@@ -289,7 +292,7 @@ test("app: offline health, authentication and text-only HTTP boundaries", async 
       async () => {
         for (const [path, method] of [
           ["/api/files", "GET"],
-          ["/api/notifications", "GET"],
+          ["/api/notifications", "POST"],
           ["/api/agent/monitors", "POST"],
           ["/api/monitors", "GET"],
           ["/api/goals", "GET"],
