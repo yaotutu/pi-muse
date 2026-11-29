@@ -291,6 +291,33 @@ export async function createFakeModel() {
       res.end("data: [DONE]\n\n");
       return;
     }
+    if (last.includes("AGENDA-STATUS-FIXTURE")) {
+      const child = declaresTool("agenda_search");
+      if (!pendingToolResult) {
+        event(child
+          ? toolCall("agenda_search", { status: "all", q: "状态测试", from: "2030-05-03", to: "2030-05-04" })
+          : toolCall("subagent", { mode: "single", tasks: [{ agent: "agenda", task: last }] }));
+        event({}, "tool_calls");
+      } else if (child && last.includes("mixed-write") &&
+        toolCallNames.get(String((pendingToolResult as { tool_call_id?: string }).tool_call_id ?? "")) === "agenda_search") {
+        event(toolCall("agenda_update", { itemId: "missing-id", completed: true }));
+        event({}, "tool_calls");
+      } else {
+        const input = textOf(pendingToolResult.content);
+        let output = child ? "状态测试 Orchid 未完成，状态测试 Cedar 未完成" : input;
+        if (child && last.includes("mixed-write")) output = "无法修改指定事项";
+        if (!child && input.startsWith("Server-verified agenda searches.")) {
+          const [query] = JSON.parse(input.slice(input.indexOf("\n"))) as Array<{
+            openItems: { title: string }[]; completedItems: { title: string }[];
+          }>;
+          output = `待完成：${query!.openItems.map(({ title }) => title).join("、")}\n已完成：${query!.completedItems.map(({ title }) => title).join("、")}`;
+        }
+        event({ content: output });
+        event({}, "stop");
+      }
+      res.end("data: [DONE]\n\n");
+      return;
+    }
     if (last.includes("REFERENCE-FIXTURE")) {
       if (!pendingToolResult && declaresTool("subagent") && !last.includes("copy")) {
         event({ content: "🗓️ 查询结果" });

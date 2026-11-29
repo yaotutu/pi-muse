@@ -126,3 +126,89 @@ test("Agenda delegates with only its fixed tools and persists one receipt per sa
   assert.deepEqual((await snapshot()).messages.flatMap((message) => message.agendaReceipt ? [message.agendaReceipt] : []), [receipt, moveReceipt, retained.value, split[0]!.value]);
   assert.equal(agendaItemsResponse.parse(await (await request("/api/agenda/items")).json()).items.length, 3);
 });
+
+test("MiniMax receives saved completion groups and other models retain the original Agenda handoff", async (t) => {
+  for (const [modelId, grouped] of [["minimax-cn/MiniMax-M3.1-Flash", true], ["codex/gpt-6-luna", false]] as const) {
+    await t.test(modelId, async (t) => {
+      const dataDir = await mkdtemp(join(tmpdir(), "pi-muse-agenda-status-"));
+      const model = await createFakeModel();
+      const config = createConfig({
+        server: { host: "127.0.0.1", accessKey: "agenda-fixture" },
+        runtime: { dataDir, runTimeoutMs: 8_000 },
+        model: { baseUrl: model.baseUrl, id: modelId, apiKey: "test-key" },
+      });
+      let service: Awaited<ReturnType<typeof createService>>;
+      t.after(async () => {
+        try { await service?.close(); } finally {
+          try { await model.close(); } finally { await rm(dataDir, { recursive: true, force: true }); }
+        }
+      });
+      service = await createService(config);
+      const request = (path: string, method = "GET", body?: object) => service.app.request(path, {
+        method,
+        headers: { Authorization: `Bearer ${service.auth.login("agenda-fixture")}`, "Content-Type": "application/json" },
+        body: body === undefined ? undefined : JSON.stringify(body),
+      });
+      const create = async (name: string) => agendaItemView.parse(await (await request("/api/agenda/items", "POST", {
+        title: `状态测试 ${name}`, schedule: { type: "date", start: "2030-05-03" },
+      })).json());
+      const unfinished = await create("Orchid");
+      const cedar = await create("Cedar");
+      const finished = agendaItemView.parse(await (await request(`/api/agenda/items/${cedar.id}`, "PATCH", { completed: true })).json());
+      assert.ok(finished.completedAt);
+
+      const run = async (suffix: string) => {
+        const session = (await (await request("/api/sessions", "POST", { title: suffix })).json()).session;
+        const path = `/api/conversation?sessionId=${session.id}`;
+        const history = async () => conversationResponse.parse(await (await request(path)).json());
+        const from = model.requests.length;
+        const response = await request("/api/conversation/run", "POST", {
+          sessionId: session.id, runId: suffix, expectedRevision: (await history()).revision,
+          message: { id: `user-${suffix}`, content: `AGENDA-STATUS-FIXTURE ${suffix}` },
+        });
+        assert.equal(response.status, 200);
+        const events = (await response.text()).split("\n").filter((line) => line.startsWith("data: "))
+          .map((line) => sseEventSchema.parse(JSON.parse(line.slice(6))));
+        assert.equal(events.at(-1)?.type, "RUN_FINISHED");
+        assert.ok(!events.some((event) => event.type === "CUSTOM" && event.name === "agenda_receipt"));
+        const [parentStart, childStart, childSearch, ...followups] = model.requests.slice(from);
+        assert.ok(parentStart && childStart && childSearch && followups.length);
+        return { parentStart, childStart, childSearch, parentEnd: followups.at(-1)!, history: await history() };
+      };
+      const scenario = await run("query");
+      const prompts = (messages: typeof scenario.parentStart.messages) =>
+        messages.filter(({ role }) => role === "system").map(({ content }) => String(content)).join("\n");
+      assert.equal(prompts(scenario.parentStart.messages).includes("use the server's openItems and completedItems"), grouped);
+      assert.equal(prompts(scenario.childStart.messages).includes("that grouping is computed from saved records"), grouped);
+      const toolText = (messages: typeof scenario.parentEnd.messages) => {
+        const content = messages.findLast(({ role }) => role === "tool")?.content;
+        assert.equal(typeof content, "string");
+        return content as string;
+      };
+      const searchResult = JSON.parse(toolText(scenario.childSearch.messages));
+      const delegated = toolText(scenario.parentEnd.messages);
+      const assistant = scenario.history.messages.findLast(({ role }) => role === "assistant");
+      assert.equal(assistant?.role, "assistant");
+      if (grouped) {
+        const groups = { openItems: [unfinished], completedItems: [finished] };
+        assert.deepEqual(searchResult, groups);
+        assert.match(delegated, /^Server-verified agenda searches\./);
+        const { id: _openId, ...openFacts } = unfinished;
+        const { id: _completedId, ...completedFacts } = finished;
+        assert.deepEqual(JSON.parse(delegated.slice(delegated.indexOf("\n"))), [{
+          query: { status: "all", q: "状态测试", from: "2030-05-03", to: "2030-05-04" },
+          openItems: [openFacts], completedItems: [completedFacts],
+        }]);
+        assert.equal(assistant.content, "待完成：状态测试 Orchid\n已完成：状态测试 Cedar");
+        const mixed = await run("mixed-write");
+        assert.equal(toolText(mixed.parentEnd.messages), "无法修改指定事项");
+      } else {
+        assert.ok(Array.isArray(searchResult));
+        assert.deepEqual([...searchResult].sort((a, b) => a.title.localeCompare(b.title)), [finished, unfinished]);
+        assert.equal(delegated, "状态测试 Orchid 未完成，状态测试 Cedar 未完成");
+        assert.equal(assistant.content, delegated);
+      }
+      assert.deepEqual(assistant.references?.map(({ id }) => id), [unfinished.id, finished.id]);
+    });
+  }
+});
