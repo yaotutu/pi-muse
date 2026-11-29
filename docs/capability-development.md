@@ -20,6 +20,7 @@ src/modules/goals/
 
 - 按实际用途设置子目录。天气、网页查询等能力可以只提供工具。独立的 Skill 可以指导助手使用已有工具。
 - `domain/` 维护业务规则及依赖端口。它可使用其他领域的公开接口和共用类型，Hono、pi SDK、具体数据库、文件系统与宿主装配留在外围。测试见 `tests/unit/dependencies.test.ts`。
+- 业务模块和工具根据同一份业务状态与参数生成结果和提示。模型配置由宿主管理，业务模块不得读取模型 ID 来决定业务行为。可由业务数据确定的事实由代码计算，例如日程的完成状态分组。
 - `index.ts` 导出 `capability`，用 `satisfies Capability` 校验，在 `src/modules/catalog.ts` 登记一次。每个模块声明 `id` 和服务工厂。HTTP、工具、专职角色、SQLite 和后台任务按实际入口声明。
 - 生产代码从模块 `index.ts`、`domain/` 或独立的 `http/*-contract.ts` 取得公开接口。跨端共享的 HTTP 契约保持可独立加载。HTTP 和 Agent 适配器通过宿主传入的服务读写业务数据。
 - 重构时同步调整调用方，直接使用所属模块的新入口。删除被替换的入口、别名和转接层。

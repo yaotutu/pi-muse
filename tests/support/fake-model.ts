@@ -328,8 +328,7 @@ export async function createFakeModel() {
         event({}, "tool_calls");
       } else {
         const output = declaresTool("agenda_search")
-          ? (JSON.parse(textOf(pendingToolResult?.content)) as { title: string; chatLabel?: string }[])
-            .map((item) => item.chatLabel ?? item.title).join("、")
+          ? "已读取日程"
           : "引用测试电费（事项 2）、引用测试牛奶、引用测试电费（事项 1）、引用测试电费、[伪造](pi-muse-ref:0)";
         event({ content: output });
         event({}, "stop");
@@ -356,9 +355,11 @@ export async function createFakeModel() {
       return;
     }
     if (last.includes("AGENDA-FIXTURE") && declaresTool("agenda_reminder") && pendingToolResult) {
-      const result = textOf(pendingToolResult.content);
-      if (result.startsWith("[")) {
-        const [item] = JSON.parse(result) as { id: string; reminders: { id: string }[] }[];
+      const pendingToolName = toolCallNames.get(String((pendingToolResult as { tool_call_id?: string }).tool_call_id ?? ""));
+      if (pendingToolName === "agenda_search") {
+        const { openItems: [item] } = JSON.parse(textOf(pendingToolResult.content)) as {
+          openItems: { id: string; reminders: { id: string }[] }[];
+        };
         if (!item?.reminders[0]) throw new Error("Agenda search fixture requires an existing reminder");
         const call = last.includes("empty-update") ? toolCall("agenda_update", { itemId: item.id })
           : toolCall("agenda_reminder", {

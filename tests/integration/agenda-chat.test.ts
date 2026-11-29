@@ -127,8 +127,8 @@ test("Agenda delegates with only its fixed tools and persists one receipt per sa
   assert.equal(agendaItemsResponse.parse(await (await request("/api/agenda/items")).json()).items.length, 3);
 });
 
-test("MiniMax receives saved completion groups and other models retain the original Agenda handoff", async (t) => {
-  for (const [modelId, grouped] of [["minimax-cn/MiniMax-M3.1-Flash", true], ["codex/gpt-6-luna", false]] as const) {
+test("Agenda completion groups and handoff do not depend on the configured model", async (t) => {
+  for (const modelId of ["minimax-cn/MiniMax-M3.1-Flash", "codex/gpt-6-luna", "unregistered-test-model"]) {
     await t.test(modelId, async (t) => {
       const dataDir = await mkdtemp(join(tmpdir(), "pi-muse-agenda-status-"));
       const model = await createFakeModel();
@@ -178,8 +178,8 @@ test("MiniMax receives saved completion groups and other models retain the origi
       const scenario = await run("query");
       const prompts = (messages: typeof scenario.parentStart.messages) =>
         messages.filter(({ role }) => role === "system").map(({ content }) => String(content)).join("\n");
-      assert.equal(prompts(scenario.parentStart.messages).includes("use the server's openItems and completedItems"), grouped);
-      assert.equal(prompts(scenario.childStart.messages).includes("that grouping is computed from saved records"), grouped);
+      assert.match(prompts(scenario.parentStart.messages), /use the server's openItems and completedItems/);
+      assert.match(prompts(scenario.childStart.messages), /groups, which are computed from saved records/);
       const toolText = (messages: typeof scenario.parentEnd.messages) => {
         const content = messages.findLast(({ role }) => role === "tool")?.content;
         assert.equal(typeof content, "string");
@@ -189,25 +189,18 @@ test("MiniMax receives saved completion groups and other models retain the origi
       const delegated = toolText(scenario.parentEnd.messages);
       const assistant = scenario.history.messages.findLast(({ role }) => role === "assistant");
       assert.equal(assistant?.role, "assistant");
-      if (grouped) {
-        const groups = { openItems: [unfinished], completedItems: [finished] };
-        assert.deepEqual(searchResult, groups);
-        assert.match(delegated, /^Server-verified agenda searches\./);
-        const { id: _openId, ...openFacts } = unfinished;
-        const { id: _completedId, ...completedFacts } = finished;
-        assert.deepEqual(JSON.parse(delegated.slice(delegated.indexOf("\n"))), [{
-          query: { status: "all", q: "状态测试", from: "2030-05-03", to: "2030-05-04" },
-          openItems: [openFacts], completedItems: [completedFacts],
-        }]);
-        assert.equal(assistant.content, "待完成：状态测试 Orchid\n已完成：状态测试 Cedar");
-        const mixed = await run("mixed-write");
-        assert.equal(toolText(mixed.parentEnd.messages), "无法修改指定事项");
-      } else {
-        assert.ok(Array.isArray(searchResult));
-        assert.deepEqual([...searchResult].sort((a, b) => a.title.localeCompare(b.title)), [finished, unfinished]);
-        assert.equal(delegated, "状态测试 Orchid 未完成，状态测试 Cedar 未完成");
-        assert.equal(assistant.content, delegated);
-      }
+      const groups = { openItems: [unfinished], completedItems: [finished] };
+      assert.deepEqual(searchResult, groups);
+      assert.match(delegated, /^Server-verified agenda searches\./);
+      const { id: _openId, ...openFacts } = unfinished;
+      const { id: _completedId, ...completedFacts } = finished;
+      assert.deepEqual(JSON.parse(delegated.slice(delegated.indexOf("\n"))), [{
+        query: { status: "all", q: "状态测试", from: "2030-05-03", to: "2030-05-04" },
+        openItems: [openFacts], completedItems: [completedFacts],
+      }]);
+      assert.equal(assistant.content, "待完成：状态测试 Orchid\n已完成：状态测试 Cedar");
+      const mixed = await run("mixed-write");
+      assert.equal(toolText(mixed.parentEnd.messages), "无法修改指定事项");
       assert.deepEqual(assistant.references?.map(({ id }) => id), [unfinished.id, finished.id]);
     });
   }

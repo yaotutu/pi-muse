@@ -54,6 +54,20 @@ test("domain code depends on domain, shared values and native IDs", async () => 
   }
 });
 
+test("business modules do not read model IDs to select behavior", async () => {
+  for (const file of await listSources(join(sourceRoot, "modules"))) {
+    const source = ts.createSourceFile(file, await readFile(file, "utf8"), ts.ScriptTarget.Latest, true);
+    const visit = (node: ts.Node) => {
+      if ((ts.isIdentifier(node) || ts.isStringLiteralLike(node)) && node.text === "modelId") {
+        const { line } = source.getLineAndCharacterOfPosition(node.getStart(source));
+        assert.fail(`src/${relative(sourceRoot, file)}:${line + 1}: business modules may not read model IDs; use the same tool and prompt for every model`);
+      }
+      ts.forEachChild(node, visit);
+    };
+    visit(source);
+  }
+});
+
 test("every capability directory is registered through its public entry", async () => {
   const root = join(sourceRoot, "modules");
   const directories = (await readdir(root, { withFileTypes: true }))
