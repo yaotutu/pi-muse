@@ -20,7 +20,7 @@ This guide explains the 「日程」 (Agenda) capability: one set of **items** c
 ## Use Agenda in the Client {#use-in-client}
 
 1. Open 日程 (Agenda). It starts in week view showing the current week (Monday to Sunday) with today selected. In a wide window the calendar stays on the left and the item list on the right; in portrait and narrow windows they stack, with the calendar above the list. Both read the same server-side data.
-2. Use the toolbar to switch between 「日」/「周」/「月」 (Day/Week/Month). The same row has 「未安排」 (Unscheduled) and search. All three views share one selected date, and the calendar arrows move by day, week, or month depending on the view.
+2. Use the toolbar to switch between 「日」/「周」/「月」 (Day/Week/Month). The same row has 「未安排」 (Unscheduled) and search. All three views share one selected date, and the calendar arrows move by day, week, or month depending on the view. In Day or Week view, swipe left on the calendar to move to the next week or right to move to the previous week. The selected weekday stays the same.
 3. Pull down from the top of the item list to refresh the items and calendar markers.
 4. The entire month grid is visible at once, including months that span six rows. The list shows items for the selected day.
 5. Day view is the list for one day: all-day entries first (such as schedules with a date only), then that day's time points ordered by time.
