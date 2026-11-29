@@ -1,13 +1,12 @@
 import { randomUUID } from "node:crypto";
 import type { ManagedSqliteDatabase } from "../../storage/sqlite-database.js";
 import {
-  notificationRecord, type NotificationDeliveryStatus, type NotificationInput,
+  notificationRecord, type NotificationDeliveryStatus,
   type NotificationPage, type NotificationRecord,
 } from "../../shared/notification-contract.js";
 
-import type { NotificationChannel, NotificationRepository } from "../domain/notification-service.js";
+import type { InsertNotification, NotificationChannel, NotificationRepository } from "../domain/notification-service.js";
 
-type Delivery = NotificationRecord["delivery"];
 type RecordRow = {
   id: string; payload: string; revision: number; read_at: string | null;
   conversation: NotificationDeliveryStatus; system: NotificationDeliveryStatus;
@@ -47,20 +46,32 @@ export const createNotificationRepository = (db: ManagedSqliteDatabase): Notific
     return row && toRecord(row);
   };
 
+  // 业务来源键、通知身份和投递状态一起提交，重试沿用最初的记录。
+  const insertRecord: InsertNotification = (input, delivery, now) => {
+    const payload = JSON.stringify(input);
+    const existing = bySource.get(input.kind, input.sourceId) as RecordRow | undefined;
+    if (existing) {
+      if (existing.payload !== payload) throw new Error("Notification source already has different content");
+      return { record: toRecord(existing), changed: false };
+    }
+    const id = randomUUID();
+    insert.run(id, input.kind, input.sourceId, payload);
+    insertDelivery.run(id, "conversation", delivery.conversation, now);
+    insertDelivery.run(id, "system", delivery.system, now);
+    return { record: get(id)!, changed: true };
+  };
+
   return {
-    // 业务来源键、通知身份和投递状态一起提交，重试沿用最初的记录。
-    insert: (input: NotificationInput, delivery: Delivery, now: number) => db.serialize(() => db.transaction(() => {
-      const payload = JSON.stringify(input);
-      const existing = bySource.get(input.kind, input.sourceId) as RecordRow | undefined;
-      if (existing) {
-        if (existing.payload !== payload) throw new Error("Notification source already has different content");
-        return { record: toRecord(existing), changed: false };
+    write: (work) => db.serialize(() => db.transaction(() => {
+      let active = true;
+      try {
+        return work((...args) => {
+          if (!active) throw new Error("Notification publisher requires its active transaction");
+          return insertRecord(...args);
+        });
+      } finally {
+        active = false;
       }
-      const id = randomUUID();
-      insert.run(id, input.kind, input.sourceId, payload);
-      insertDelivery.run(id, "conversation", delivery.conversation, now);
-      insertDelivery.run(id, "system", delivery.system, now);
-      return { record: get(id)!, changed: true };
     })),
     get,
     list: (after: number, limit: number): NotificationPage => {

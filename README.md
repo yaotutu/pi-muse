@@ -24,7 +24,7 @@ Pi Muse is a personal, single-user assistant, not a team platform or a chat-plat
 
 - **One assistant, multiple conversations.** The Flutter app opens the main chat. Use the sidebar to create and switch topic sessions. Stream replies, send attachments, inspect execution records, and leave message feedback. Sessions have separate histories and share assistant settings, skills, and workspace files.
 - **Scheduled tasks.** Create one-time or daily jobs through chat. Open a session’s details to see its scheduled tasks.
-- **Agenda, to-dos, and reminders.** One list of items carries calendar schedules, deadlines, and reminders. The Flutter app has a dedicated 「日程」 page, and chat can record or update items for you. A due reminder marks itself triggered on the server; nothing is pushed to the phone.
+- **Agenda, to-dos, and reminders.** One list of items carries calendar schedules, deadlines, and reminders. The Flutter app has a dedicated 「日程」 page, and chat can record or update items for you. When a reminder is due, the server records it as triggered and posts a message in the main conversation. The default setup has no phone push channel.
 - **Memory, instructions, and specialized Subagents.** The server manages assistant and user profiles, shared instructions, skills, and long-term memory. Flutter Settings includes Subagent and MCP management. Optional Dream maintenance consolidates memories and proposes follow-up items for review.
 
 ### Review workspace changes and approvals

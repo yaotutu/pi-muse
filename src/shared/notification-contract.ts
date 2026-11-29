@@ -57,3 +57,8 @@ export type NotificationInput = z.infer<typeof notificationInput>;
 export type NotificationRecord = z.infer<typeof notificationRecord>;
 export type NotificationPage = z.infer<typeof notificationPage>;
 export type NotificationDeliveryStatus = z.infer<typeof deliveryStatus>;
+
+/** 在同一个 SQLite 事务里写入业务事实和通知。发布函数只在同步回调内有效。 */
+export type PublishNotificationsWith = <T>(
+  work: (publish: (input: NotificationInput) => NotificationRecord) => T,
+) => Promise<T>;

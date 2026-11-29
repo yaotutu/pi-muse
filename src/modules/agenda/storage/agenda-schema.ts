@@ -293,28 +293,26 @@ export const writeAgendaItem = (managed: ManagedSqliteDatabase, item: AgendaItem
 
 /**
  * 把到点的待触发提醒标记为已触发。
- * 状态变化与触发时间在同一个事务内落库，调用方拿到的即是已持久化的事实。
+ * 在调用方的事务中读取事项标题并写入触发状态，供通知登记使用同一份快照。
  */
 export const triggerDueReminders = (
   managed: ManagedSqliteDatabase,
   input: { fireBefore: string; triggeredAt: string },
-): AgendaTriggeredReminder[] => {
+): (AgendaTriggeredReminder & { title: string })[] => {
   const database = managed.database;
-  const rows = database
-    .prepare(
-      "SELECT id, item_id, kind, fire_at, status, triggered_at, at, offset_minutes, position FROM agenda_reminders " +
-      "WHERE status = 'pending' AND fire_at <= ? ORDER BY fire_at, id",
-    )
-    .all(input.fireBefore) as ReminderRow[];
-  const triggered: AgendaTriggeredReminder[] = [];
-  for (const row of rows) {
-    database
-      .prepare("UPDATE agenda_reminders SET status = 'triggered', triggered_at = ? WHERE id = ?")
-      .run(input.triggeredAt, row.id);
-    triggered.push({
+  const rows = database.prepare(`
+    SELECT reminder.*, item.title FROM agenda_reminders reminder
+    JOIN agenda_items item ON item.id = reminder.item_id
+    WHERE reminder.status = 'pending' AND reminder.fire_at <= ?
+    ORDER BY reminder.fire_at, reminder.id
+  `).all(input.fireBefore) as (ReminderRow & { title: string })[];
+  const update = database.prepare("UPDATE agenda_reminders SET status = 'triggered', triggered_at = ? WHERE id = ?");
+  return rows.map((row) => {
+    update.run(input.triggeredAt, row.id);
+    return {
       itemId: row.item_id,
+      title: row.title,
       reminder: mapReminder({ ...row, status: "triggered", triggered_at: input.triggeredAt }),
-    });
-  }
-  return triggered;
+    };
+  });
 };

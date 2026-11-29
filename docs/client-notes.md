@@ -41,7 +41,7 @@
 - **影响端形态**　`rich-ui` 及按需读取通知的客户端
 - **类型**　`feature`
 - **契约入口**　`/docs`「通知」分组及 `/api/events` 的 `notification_updated`。
-- **要点与接入端注意**　通知使用 `GET /api/notifications` 按游标补读，并提供单条查询和幂等已读操作。SSE 只带通知 ID。日程、聊天和定时任务的实际触发及 Android 系统推送在各端接入后生效。[用户通知接入](notification-development.md#客户端接入)
+- **要点与接入端注意**　通知使用 `GET /api/notifications` 按游标补读，并提供单条查询和幂等已读操作。SSE 只带通知 ID。日程到点已发布 `agenda_reminder`，并由通知服务投递主会话。普通聊天、定时任务的通知发布及 Android 系统推送仍待接入。[用户通知接入](notification-development.md#客户端接入)
 
 ### 2026-11-29 — 下线目标和网页监控
 
@@ -68,7 +68,7 @@
   1. 事项是服务端持有的同一批记录，一条事项同时承载安排时间、截止时间和多条提醒，三者互相独立且都可为空；条目没有硬删除接口，终态是完成。服务端不会自动置顶事项。
   2. 时间语义：`date` 是无时区含义的自然日，`time` 是 ISO 8601 时刻；没有偏移的时刻按服务端时区（`GET /api/health` 的 `timeZone`）解释，服务端统一返回 UTC ISO。绝对提醒只给自然日时缺省 09:00（服务端时区）；相对提醒 `before_start`/`before_due` 要求条目有对应锚点，缺失时返回 400。
   3. 生命周期：完成会取消尚未触发的提醒，重新打开不会复活；改期会重算仍在等待的相对提醒，锚点被清空的相对提醒被取消；替换提醒保留提醒 ID 但状态回到 `pending`；取消提醒只置为 `cancelled` 并保留在条目中。
-  4. 提醒到点只在服务端落库为「已触发」并发布 `agenda_updated`，**不向手机发送系统通知或锁屏推送**。
+  4. 提醒到点时，「已触发」状态与 `agenda_reminder` 通知一起提交。`agenda_updated` 提示重读事项，用户通知通过 `notification_updated` 提示补读。默认部署的系统渠道显示 `unavailable`。
   5. `agenda_updated` 只携带 `{ instanceId }`，不携带条目内容：接入端收到后必须重读 `GET /api/agenda/items`，`ready` 首帧后也应重读一次以补偿漏帧。
   6. 聊天流新增 `CUSTOM` 事件 `agenda_receipt`（`value` 为回执对象），同一份回执也写入 发起操作的会话历史助手消息的 `agendaReceipt` 字段。回执是保存当时的快照，接入端按 `id` 去重；查看或修改事项按回执里的 `itemId` 回读权威状态。
   7. 新增聊天路由型专职子代理 `agenda`（日程助手，默认启用），工具集固定为 `agenda_search`、`agenda_create`、`agenda_update`、`agenda_reminder` 与当前时间查询，不支持绑定 MCP；主助手通过 `subagent` 工具派发，自身不直接持有事项写入工具。

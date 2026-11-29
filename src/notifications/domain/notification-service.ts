@@ -1,12 +1,14 @@
 import {
   notificationInput, type NotificationDeliveryStatus, type NotificationInput,
-  type NotificationPage, type NotificationRecord,
+  type NotificationPage, type NotificationRecord, type PublishNotificationsWith,
 } from "../../shared/notification-contract.js";
 
 export type NotificationChannel = keyof NotificationRecord["delivery"];
+export type InsertNotification = (
+  input: NotificationInput, delivery: NotificationRecord["delivery"], now: number,
+) => { record: NotificationRecord; changed: boolean };
 export type NotificationRepository = {
-  insert(input: NotificationInput, delivery: NotificationRecord["delivery"], now: number):
-    Promise<{ record: NotificationRecord; changed: boolean }>;
+  write<T>(work: (insert: InsertNotification) => T): Promise<T>;
   get(id: string): NotificationRecord | undefined;
   list(after: number, limit: number): NotificationPage;
   markRead(id: string, timestamp: string): Promise<{ record: NotificationRecord | undefined; changed: boolean }>;
@@ -70,18 +72,28 @@ export const createNotificationService = (repository: NotificationRepository, op
     }
   };
 
-  return {
-    publish: async (value: NotificationInput): Promise<NotificationRecord> => {
+  const publishWith: PublishNotificationsWith = async (work) => {
+    const insertedIds: string[] = [];
+    const result = await repository.write((insert) => {
       stop.signal.throwIfAborted();
-      const input = notificationInput.parse(value);
-      const { record, changed: inserted } = await repository.insert(input, {
-        conversation: input.kind === "agenda_reminder" ? "pending" : "delivered",
-        system: input.strategy === "conversation_only" ? "skipped" : options.system ? "pending" : "unavailable",
-      }, now());
-      if (inserted) changed(record.id);
-      kick();
-      return record;
-    },
+      return work((value) => {
+        const input = notificationInput.parse(value);
+        const { record, changed: inserted } = insert(input, {
+          conversation: input.kind === "agenda_reminder" ? "pending" : "delivered",
+          system: input.strategy === "conversation_only" ? "skipped" : options.system ? "pending" : "unavailable",
+        }, now());
+        if (inserted) insertedIds.push(record.id);
+        return record;
+      });
+    });
+    for (const id of insertedIds) changed(id);
+    kick();
+    return result;
+  };
+
+  return {
+    publish: (value: NotificationInput): Promise<NotificationRecord> => publishWith((publish) => publish(value)),
+    publishWith,
     get: repository.get,
     list: repository.list,
     markRead: async (id: string) => {

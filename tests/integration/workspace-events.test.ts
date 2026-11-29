@@ -9,6 +9,8 @@ import { serve } from "@hono/node-server";
 import { createService, enableBuiltinSkills } from "../support/test-service.js";
 import { createConfig } from "../../src/config/load-config.js";
 import { createFakeModel } from "../support/fake-model.js";
+import { agendaItemView } from "../../src/modules/agenda/http/agenda-contract.js";
+import { notificationPage } from "../../src/shared/notification-contract.js";
 
 type Service = Awaited<ReturnType<typeof createService>>;
 
@@ -154,19 +156,31 @@ test("user notification events identify persisted records and the cursor recover
   assert.equal((await service.app.request(`/api/notifications/${randomUUID()}`, { headers })).status, 404);
 });
 
-test("notification conversation delivery reuses the main history identity without creating a model run", async (t) => {
+test("a due agenda reminder publishes one notification and one main conversation message", async (t) => {
   const { service, headers } = await fixture(t);
-  const input = {
-    kind: "agenda_reminder", strategy: "reminder", sourceId: "agenda-occurrence-1", title: "会话提醒测试",
-    target: { kind: "agenda_item", itemId: randomUUID() }, occurredAt: new Date().toISOString(),
-  } as const;
-  const notification = await service.notifications.publish(input);
+  const create = await post(service, headers, "/api/agenda/items", {
+    title: "会话提醒测试",
+    reminders: [{ kind: "absolute", at: new Date(Date.now() - 60_000).toISOString() }],
+  });
+  const item = agendaItemView.parse(await create.json());
+  await service.agenda.sweepDue();
+  assert.deepEqual(await service.agenda.sweepDue(), []);
+  await until(() => service.notifications.list(0, 10).notifications[0]?.delivery.conversation === "delivered");
+
+  const response = await service.app.request("/api/notifications", { headers });
+  assert.equal(response.status, 200);
+  const { notifications } = notificationPage.parse(await response.json());
+  assert.equal(notifications.length, 1);
+  const [notification] = notifications;
+  assert.ok(notification);
+  assert.equal(notification.kind, "agenda_reminder");
+  assert.deepEqual(notification.target, { kind: "agenda_item", itemId: item.id });
   assert.equal(notification.delivery.system, "unavailable");
-  await until(() => service.notifications.get(notification.id)?.delivery.conversation === "delivered");
-  await service.notifications.publish(input);
+  const detail = agendaItemView.parse(await (await service.app.request(`/api/agenda/items/${item.id}`, { headers })).json());
+  assert.equal(detail.reminders[0]?.triggeredAt, notification.occurredAt);
   const history = await (await service.app.request("/api/conversation?sessionId=main", { headers })).json();
   assert.deepEqual(history.messages.map(({ id, content }: { id: string; content: string }) => ({ id, content })), [
-    { id: notification.id, content: input.title },
+    { id: notification.id, content: `日程提醒\n\n${item.title}` },
   ]);
   assert.equal(history.lastRun, null);
 });

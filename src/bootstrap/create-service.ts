@@ -173,10 +173,21 @@ export const createService = async (rawConfig: Config, options: {
       },
     );
   }
-  const agenda = capabilities.agenda.createService(capabilities.agenda.sqlite.createRepository(mainDatabase), {
-    timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
-    onChanged: workspaceEvents.agendaChanged,
+  const notifications = createNotificationService(createNotificationRepository(mainDatabase), {
+    onChanged: workspaceEvents.notificationChanged,
+    system: options.systemNotificationDelivery,
+    conversation: async ({ id, title, body }, signal) => {
+      // 通知投递在会话中心就绪后才启动，等待消息写入期间允许会话重置和关闭。
+      const target = await conversationHub.findSession("main");
+      if (!target) throw new Error("Main conversation is not available");
+      await target.notify(body ? `${title}\n\n${body}` : title, id, { signal });
+      return "delivered";
+    },
   });
+  const agenda = capabilities.agenda.createService(
+    capabilities.agenda.sqlite.createRepository(mainDatabase, notifications.publishWith),
+    { timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone, onChanged: workspaceEvents.agendaChanged },
+  );
   const actions = createActionService(createActionRepository(mainDatabase), { onChange: (action) => workspaceEvents.approvalChanged(action) });
   const skills = createSkillsService(createSkillRepository(layout, options.sharedSkillsDir));
   const messageFeedbackRepository = createMessageFeedbackRepository(mainDatabase);
@@ -509,17 +520,6 @@ export const createService = async (rawConfig: Config, options: {
   // 读取器不依赖记录开关：关闭新记录后，既有诊断仍可读取；缺目录为空集。
   const traces = createModelTraceReader(layout.tracesDir);
   const androidUpdates = createAndroidReleaseMirror(layout.androidUpdatesDir);
-  const notifications = createNotificationService(createNotificationRepository(mainDatabase), {
-    onChanged: workspaceEvents.notificationChanged,
-    system: options.systemNotificationDelivery,
-    conversation: async ({ id, title, body }, signal) => {
-      // 日程提醒面向主会话。只查找时持有会话锁，排队投递期间允许重置和关闭。
-      const target = await conversationHub.findSession("main");
-      if (!target) throw new Error("Main conversation is not available");
-      await target.notify(body ? `${title}\n\n${body}` : title, id, { signal });
-      return "delivered";
-    },
-  });
   const services = {
     agenda, browser, companions, dream, habits, identity, information, jobs, memory, weather, web,
   } satisfies CapabilityServices;

@@ -8,7 +8,7 @@ This guide explains the 「日程」 (Agenda) capability: one set of **items** c
 - **Independent fields**: The title is required; the schedule, the deadline, and the reminders are each optional, so an item with only a title is valid.
 - **The server owns the facts**: Items live in the server's main database, and the client page and the chat assistant read and write the same data. The server never pins an item on its own.
 - **Calendar metadata is computed on the device**: The lunar calendar, traditional festivals, and the mainland China 「休」/「班」 (holiday/workday) marks are generated locally by the Android client and need no server endpoint. Item data still lives only on the server.
-- **A reminder is not an action**: A due reminder only records its own state as triggered and persists it. It does not perform anything for you and does not push a system notification to the phone.
+- **When a reminder is due**, the server marks it as triggered and posts a message in the main conversation. You still decide what to do with the item.
 
 ## Prerequisites {#prerequisites}
 
@@ -80,7 +80,7 @@ The calendar views add no server endpoint: the lunar dates, traditional festival
 
 | Symptom | Check | Action |
 | --- | --- | --- |
-| A reminder fired and the phone showed nothing | Whether the server is running | Reminders are judged and persisted on the server only; no system notification is sent to the phone. Open the 「日程」 page to check the reminder state. |
+| No system notification appeared on the phone | Whether the server is running and system push is configured | The default setup has no phone push channel. Open the main conversation for the reminder message or the 「日程」 page for its trigger status. |
 | The reminder time differs by a few hours | Whether the write carried a time-zone offset | A time without an offset uses the server time zone; compare it with `timeZone` from `GET /api/health`. |
 | "Friday" landed on the wrong date | Which date the assistant used | Relative dates use the server's local date and do not follow the phone's time zone. |
 | You only wanted a note and were asked follow-up questions | Whether the request carried a date | Without a date, only an unfinished item is created, with no follow-up and no reminder. |

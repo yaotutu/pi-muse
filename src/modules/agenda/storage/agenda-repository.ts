@@ -1,3 +1,5 @@
+import { randomUUID } from "node:crypto";
+import type { PublishNotificationsWith } from "../../../shared/notification-contract.js";
 import type { ManagedSqliteDatabase } from "../../../storage/sqlite-database.js";
 import type { AgendaItem, AgendaRepository, AgendaTriggeredReminder } from "../domain/types.js";
 import {
@@ -14,10 +16,11 @@ import {
  * - 结构缺失或版本不符时明确失败，不静默当成空日程。
  * - 读改写在同一个 serialize 单元内完成，写入由同步事务包住；
  *   回调拿到的是与库内快照隔离的副本，原位修改不会污染基线。
- * - 到点扫描在单个事务内把待触发提醒标记为已触发并落库，
- *   调用方拿到的触发事实与库内状态一致。
+ * - 到点扫描在单个事务内把待触发提醒标记为已触发并登记通知。
  */
-export const createAgendaRepository = (managed: ManagedSqliteDatabase): AgendaRepository => {
+export const createAgendaRepository = (
+  managed: ManagedSqliteDatabase, publishWith: PublishNotificationsWith,
+): AgendaRepository => {
   ensureAgendaModule(managed);
   return {
     list: (): Promise<AgendaItem[]> => managed.serialize(() => readAgendaItems(managed)),
@@ -48,6 +51,18 @@ export const createAgendaRepository = (managed: ManagedSqliteDatabase): AgendaRe
       fireBefore: string;
       triggeredAt: string;
     }): Promise<AgendaTriggeredReminder[]> =>
-      managed.serialize(() => managed.transaction(() => triggerDueReminders(managed, input))),
+      publishWith((publish) => triggerDueReminders(managed, input).map(({ itemId, reminder, title }) => {
+        publish({
+          kind: "agenda_reminder",
+          strategy: "reminder",
+          // 替换后提醒 ID 不变，每次从待触发转为已触发时分配新的来源键。
+          sourceId: `${reminder.id}:${randomUUID()}`,
+          occurredAt: input.triggeredAt,
+          title: "日程提醒",
+          body: title,
+          target: { kind: "agenda_item", itemId },
+        });
+        return { itemId, reminder };
+      })),
   };
 };

@@ -226,7 +226,8 @@ Pi Muse 是**单进程、单用户、单一助手身份、多会话上下文、�
 
 - **一个事项模型**：`/api/agenda/items` 管理的是同一批事项。标题必填且不超过 200 字符；`schedule`、`due` 和 `reminders` 互相独立，都可为空，一条只有标题的事项也是合法的。条目没有硬删除接口，终态是完成（`completedAt`）；服务端也不会自动置顶条目，`pinned` 只能由接入端显式设置。
 - **时间语义**：`schedule`/`due` 的 `type` 为 `date`（自然日 `YYYY-MM-DD`，没有时刻含义）或 `time`（ISO 8601 时刻）。带偏移的 ISO 按原样解释，没有偏移的本地时刻按服务端时区（`GET /api/health` 的 `timeZone`）换算成 UTC，服务端统一返回 UTC ISO。绝对提醒给 `date`（可带 `time`，缺省 09:00，按服务端时区解释）或 `at`，自带日期，因此条目没有安排和截止时也能只挂提醒；相对提醒 `before_start`/`before_due` 给 `offsetMinutes`（0–43200），且要求条目有对应锚点，否则返回 400。
-- **状态与提醒生命周期**：完成条目会取消它尚未触发的提醒，重新打开不会复活已取消的提醒；`schedule`/`due` 变化后仍在等待的相对提醒按新锚点重算触发时刻，锚点被清空的相对提醒被取消；替换提醒保留提醒 ID 但触发状态回到 `pending`；取消提醒只把状态置为 `cancelled` 并保留在条目里，已触发的提醒保留触发事实。提醒触发只落库，不产生手机系统通知。
+- **状态与提醒生命周期**：完成条目会取消它尚未触发的提醒，重新打开不会复活已取消的提醒；`schedule`/`due` 变化后仍在等待的相对提醒按新锚点重算触发时刻，锚点被清空的相对提醒被取消；替换提醒保留提醒 ID 但触发状态回到 `pending`；取消提醒只把状态置为 `cancelled` 并保留在条目里，已触发的提醒保留触发事实。
+- **到点通知**：触发状态和 `agenda_reminder` 通知一起保存。通知入口收到 `notification_updated` 后补读通知，按 `target.itemId` 打开事项。默认部署未配置系统推送渠道。
 - **失效信号**：事项变化或提醒触发后发布 `/api/events` 的 `agenda_updated`（携带 `{ instanceId }`）。接入端收到后重读 `GET /api/agenda/items`；`ready` 首帧后同样应重读一次以补偿漏帧。
 - **聊天回执**：日程子代理保存成功后，服务端在当前运行内推送 AG-UI `CUSTOM` 事件（`name: "agenda_receipt"`，`value` 为回执对象），并把同一条回执写入 发起操作的会话历史助手消息的 `agendaReceipt` 字段。回执只含保存当时的快照（`id`、`itemId`、`title`、`kind`、`when?`、`timeZone?`），卡片按 `id` 去重，查看或修改事项按 `itemId` 读取权威状态。
 - **子代理边界**：`agenda` 是聊天路由型专职子代理（每次调用独立内存会话，不允许并发），工具集固定为 `agenda_search`、`agenda_create`、`agenda_update`、`agenda_reminder` 与当前时间查询，不绑定任何 MCP 服务。主助手通过 `subagent` 工具派发任务，自身不直接持有事项写入工具。
