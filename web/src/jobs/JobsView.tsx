@@ -31,9 +31,12 @@ const formatTime = (iso?: string) => {
 };
 
 /** 任务页：仅展示定时任务（job）及其控制；新定时提醒请在聊天里说“X 点提醒我 Y”。 */
-export const JobsView = () => {
+export const JobsView = ({ refreshKey }: { refreshKey: number }) => {
   const [tasks, setTasks] = useState<JobDto[]>([]);
   const [error, setError] = useState("");
+  const [readError, setReadError] = useState("");
+  const [reloadVersion, setReloadVersion] = useState(0);
+  const reload = () => setReloadVersion((version) => version + 1);
   const [busy, setBusy] = useState("");
   const [monitors, setMonitors] = useState<MonitorItemDto[]>([]);
   const [watchUrl, setWatchUrl] = useState("");
@@ -53,7 +56,7 @@ export const JobsView = () => {
     } catch (e) {
       setError(e instanceof Error ? e.message : "创建失败");
     }
-    void listMonitors().then(setMonitors).catch(() => undefined);
+    reload();
   };
   const actMonitor = async (id: string, action: "pause" | "resume" | "stop") => {
     try {
@@ -62,7 +65,7 @@ export const JobsView = () => {
     } catch (e) {
       setError(e instanceof Error ? e.message : "操作失败");
     }
-    void listMonitors().then(setMonitors).catch(() => undefined);
+    reload();
   };
   const removeMonitor = async (id: string) => {
     try {
@@ -71,29 +74,33 @@ export const JobsView = () => {
     } catch (e) {
       setError(e instanceof Error ? e.message : "删除失败");
     }
-    void listMonitors().then(setMonitors).catch(() => undefined);
+    reload();
   };
 
-  const reload = () => {
-    void listJobs()
-      .then((data) => {
-        setTasks(data);
-      })
-      .catch((e: Error) => setError(e.message));
-    void listMonitors().then(setMonitors).catch(() => undefined);
-  };
-
-  useEffect(reload, []);
+  useEffect(() => {
+    const controller = new AbortController();
+    const { signal } = controller;
+    void Promise.allSettled([listJobs(undefined, signal), listMonitors(undefined, signal)]).then(([jobs, monitors]) => {
+      if (signal.aborted) return;
+      if (jobs.status === "fulfilled") setTasks(jobs.value);
+      if (monitors.status === "fulfilled") setMonitors(monitors.value);
+      const failures: string[] = [];
+      if (jobs.status === "rejected") failures.push("无法读取定时任务");
+      if (monitors.status === "rejected") failures.push("无法读取网页监控");
+      setReadError(failures.join("，"));
+    });
+    return () => controller.abort();
+  }, [refreshKey, reloadVersion]);
 
   const remove = async (id: string) => {
     setBusy(`${id}:delete`);
     try {
       await deleteJob(id);
       setError("");
-      reload();
     } catch (e) {
       setError(e instanceof Error ? e.message : "删除失败");
     } finally {
+      reload();
       setBusy("");
     }
   };
@@ -103,11 +110,15 @@ export const JobsView = () => {
     action: "pause" | "resume" | "cancel" | "retry",
   ) => {
     setBusy(`${id}:${action}`);
-    const result = await controlJob(id, action);
-    setBusy("");
-    if (!result.ok) setError(result.error ?? "操作失败");
-    else setError("");
-    reload();
+    try {
+      const result = await controlJob(id, action);
+      setError(result.ok ? "" : result.error ?? "操作失败");
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "操作失败");
+    } finally {
+      reload();
+      setBusy("");
+    }
   };
 
   const Button = ({
@@ -138,12 +149,17 @@ export const JobsView = () => {
     <div className="h-full overflow-y-auto px-6 py-5">
       <div className="mx-auto max-w-2xl space-y-4">
         <p className="text-xs text-stone-400">
-          定时提醒在聊天里说“明天 9 点提醒我 …”，本页面用于查看与控制已经安排好的定时任务。
+          在聊天里可以请助手安排定时执行的任务，例如“明天 9 点帮我整理科技新闻”。
         </p>
         {error && (
           <div className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-600">{error}</div>
         )}
-        {tasks.length === 0 && !error && (
+        {readError && (
+          <button type="button" onClick={reload} className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-600">
+            {readError}，点此重试
+          </button>
+        )}
+        {tasks.length === 0 && !error && !readError && (
           <div className="rounded-2xl border border-dashed border-stone-300 py-12 text-center text-sm text-stone-400">
             还没有定时任务
           </div>

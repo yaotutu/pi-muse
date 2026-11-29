@@ -151,6 +151,7 @@ Pi Muse 是**单进程、单用户、单一助手身份、多会话上下文、�
      - 对当前展示中的会话：若该会话此刻正在跑聊天 SSE 流，先打“历史待刷新”脏标记，等本轮流收尾后再读 `GET /api/conversation`；否则立即读取。**如果一次 `GET /api/conversation` 请求尚未返回期间又到达新的 `conversation_updated`，必须在这次请求完成后立刻补读一轮**，避免漏掉新消息。
      - 对后台未激活会话：可仅保留脏标记，待切回该会话时再读取权威历史，节省请求。
      - 当返回的 `piSessionId` 与本地视图旧值不同（说明远端发生了 reset），丢弃旧消息缓存与旧反馈状态并替换为新历史。
+   - `schedules_updated` 仅携带 `{ instanceId }`。定时任务或网页监控提交变更后，请回读 `GET /api/jobs` 和 `GET /api/monitors`。会话面板保留 `sessionId` 参数，工作区汇总页读全局列表，收到 `ready` 后也应重新核对。
    - `goals_updated` 仅携带 `{ instanceId }`。目标保存后发布，打开的目标列表和预览分别重读 `GET /api/goals` 或 `GET /api/goals/:id`。收到 `ready` 后同样核对已打开的目标视图。
    - `agenda_updated`：仅携带 `{ instanceId }`。事项保存、修改或提醒触发后发布，**接入端必须重读 `GET /api/agenda/items`**，不要根据事件自行拼装条目状态；收到 `ready` 首帧后同样应重读一次，以补偿断线期间漏掉的事件。
 

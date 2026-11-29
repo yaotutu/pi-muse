@@ -414,6 +414,31 @@ test("goal REST and tool writes notify the connection after commit", { timeout: 
   assert.equal((await detail.json()).milestones[0].done, true);
 });
 
+test("schedule changes publish invalidation while HTTP readback stays session-scoped", { timeout: 5000 }, async (t) => {
+  const { service, headers } = await fixture(t);
+  const { session } = await (await post(service, headers, "/api/sessions", { title: "Schedule scope" })).json();
+  const stream = await connect(t, service, headers);
+  const expectChange = async () => assert.deepEqual(await stream.nextFrame(), {
+    event: "schedules_updated", data: { instanceId: stream.ready.instanceId },
+  });
+  const job = await service.jobs.add("Read saved schedule", true, "08:30", session.id);
+  await expectChange();
+  const monitor = await service.monitors.create({ url: "https://example.com/", condition: "change", originSessionId: session.id });
+  await expectChange();
+  for (const [collection, id] of [["jobs", job.id], ["monitors", monitor.id]]) {
+    const get = async (sessionId: string) => service.app.request(`/api/${collection}?sessionId=${sessionId}`, { headers });
+    const owned = await (await get(session.id)).json();
+    const other = await (await get("main")).json();
+    assert.deepEqual(owned[collection!].map((item: { id: string }) => item.id), [id]);
+    assert.deepEqual(other[collection!], []);
+    const paused = await post(service, headers, `/api/${collection}/${id}/control`, { action: "pause" });
+    assert.equal(paused.status, 200);
+    await expectChange();
+    const after = await (await get(session.id)).json();
+    assert.equal(after[collection!][0].status, "paused");
+  }
+});
+
 test("subagent mutations emit coalesced subagent_updated events on /api/events", async (t) => {
   const { service, headers } = await fixture(t);
   const stream = await connect(t, service, headers);

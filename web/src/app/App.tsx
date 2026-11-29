@@ -177,6 +177,7 @@ type WorkspaceState = {
   conversationUpdates: Array<{ sequence: number; data: ConversationUpdatedEventDto }>;
   browserSyncVersion: number;
   goalsSyncVersion: number;
+  schedulesSyncVersion: number;
   browserHandoff: BrowserHandoffDto | null;
 };
 
@@ -196,6 +197,7 @@ const initialWorkspaceState: WorkspaceState = {
   conversationUpdates: [],
   browserSyncVersion: 0,
   goalsSyncVersion: 0,
+  schedulesSyncVersion: 0,
   browserHandoff: null,
 };
 
@@ -252,6 +254,7 @@ const workspaceReducer = (state: WorkspaceState, action: WorkspaceAction): Works
         conversationSyncVersion: state.conversationSyncVersion + 1,
         conversationUpdates: [],
         goalsSyncVersion: state.goalsSyncVersion + 1,
+        schedulesSyncVersion: state.schedulesSyncVersion + 1,
         browserSyncVersion: state.browserSyncVersion + 1,
         browserHandoff: null,
       };
@@ -310,6 +313,9 @@ const workspaceReducer = (state: WorkspaceState, action: WorkspaceAction): Works
     case "goals_updated":
       return state.instanceId === action.data.instanceId
         ? { ...state, goalsSyncVersion: state.goalsSyncVersion + 1 } : state;
+    case "schedules_updated":
+      return state.instanceId === action.data.instanceId
+        ? { ...state, schedulesSyncVersion: state.schedulesSyncVersion + 1 } : state;
     case "browser_updated": {
       if (state.instanceId !== action.data.instanceId) return state;
       return {
@@ -656,7 +662,7 @@ export const App = () => {
             handoffHint={workspace.browserHandoff}
           />
         )}
-        {view === "jobs" && <JobsView />}
+        {view === "jobs" && <JobsView refreshKey={workspace.schedulesSyncVersion} />}
         {view === "goals" && <GoalsView
           refreshKey={workspace.goalsSyncVersion}
           targetId={goalLink?.id}

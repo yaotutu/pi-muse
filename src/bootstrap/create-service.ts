@@ -133,7 +133,7 @@ export const createService = async (rawConfig: Config, options: { sharedSkillsDi
       writeProfileFile(which === "soul" ? layout.soulFile : layout.userFile, content, undefined, layout.workspaceDir),
   });
   const memory = capabilities.memory.createService(memoryRepository, identity);
-  const jobs = capabilities.jobs.createService(capabilities.jobs.sqlite.createRepository(mainDatabase));
+  const jobs = capabilities.jobs.createService(capabilities.jobs.sqlite.createRepository(mainDatabase, workspaceEvents.schedulesChanged));
   await jobs.reconcileOnStart();
   const presentation = createToolPresentation(config.presentation);
   // Web 工具是只读能力；未启用时不创建 transport，也不向 pi 声明工具。
@@ -174,7 +174,7 @@ export const createService = async (rawConfig: Config, options: { sharedSkillsDi
   });
   const goals = capabilities.goals.createService(capabilities.goals.sqlite.createRepository(mainDatabase, workspaceEvents.goalsChanged));
   const actions = createActionService(createActionRepository(mainDatabase), { onChange: (action) => workspaceEvents.approvalChanged(action) });
-  const monitors = capabilities.monitors.createService(createMonitorRepository(layout.monitorsFile));
+  const monitors = capabilities.monitors.createService(createMonitorRepository(layout.monitorsFile, workspaceEvents.schedulesChanged));
   const skills = createSkillsService(createSkillRepository(layout, options.sharedSkillsDir));
   const messageFeedbackRepository = createMessageFeedbackRepository(mainDatabase);
   const habitsRepository = capabilities.habits.sqlite.createRepository(mainDatabase);

@@ -596,13 +596,13 @@ export const listMonitors = async (query?: {
   sessionId?: string;
   sort?: "createdAt" | "lastCheckedAt" | "status";
   order?: "asc" | "desc";
-}): Promise<MonitorItemDto[]> => {
+}, signal?: AbortSignal): Promise<MonitorItemDto[]> => {
   const params = new URLSearchParams();
   if (query?.sessionId) params.set("sessionId", query.sessionId);
   if (query?.sort) params.set("sort", query.sort);
   if (query?.order) params.set("order", query.order);
   const qs = params.toString();
-  const response = await request(`/api/monitors${qs ? `?${qs}` : ""}`);
+  const response = await request(`/api/monitors${qs ? `?${qs}` : ""}`, { signal });
   if (!response.ok) throw new ApiError(response.status, "获取监控列表失败");
   const data = await response.json();
   return (data as { monitors: MonitorItemDto[] }).monitors;
@@ -651,7 +651,7 @@ export type WorkspaceEvent =
   | { type: "approval_updated"; data: ApprovalUpdatedEventDto }
   | { type: "session_directory_updated"; data: { instanceId: string } }
   | { type: "conversation_updated"; data: ConversationUpdatedEventDto }
-  | { type: "goals_updated"; data: { instanceId: string } }
+  | { type: "goals_updated" | "schedules_updated"; data: { instanceId: string } }
   | { type: "subagent_updated"; data: SubagentUpdatedEventDto }
   | { type: "browser_updated"; data: BrowserUpdatedEventDto };
 
@@ -739,10 +739,11 @@ export const subscribeWorkspaceEvents = async (
             event = { type: "session_directory_updated", data: parsed.data };
             break;
           }
-          case "goals_updated": {
-            const parsed = workspaceEvents.goals_updated.safeParse(payload);
+          case "goals_updated":
+          case "schedules_updated": {
+            const parsed = workspaceEvents[name].safeParse(payload);
             if (!parsed.success) throw invalid();
-            event = { type: "goals_updated", data: parsed.data };
+            event = { type: name, data: parsed.data };
             break;
           }
           case "conversation_updated": {

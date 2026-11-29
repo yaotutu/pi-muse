@@ -36,6 +36,13 @@
 
 ## 变更与须知记录
 
+### 2026-11-29 — 定时任务与网页监控同步
+
+- **影响端形态**　`rich-ui`
+- **类型**　`feature`
+- **契约入口**　`/docs` 的 `/api/events`、`GET /api/jobs` 与 `GET /api/monitors`。
+- 收到 `schedules_updated` 或重连后的 `ready` 时，已打开的列表回读对应接口。会话面板继续传当前 `sessionId`。
+
 ### 2026-11-29 — 聊天目标引用与目标变更通知
 
 - **影响端形态**　`rich-ui`
