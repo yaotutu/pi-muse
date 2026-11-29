@@ -7,23 +7,31 @@ This guide explains the 「日程」 (Agenda) capability: one set of **items** c
 - **One item model**: Calendar schedules, to-dos, deadlines, and reminders are different fields of the same items, not four separate kinds of record.
 - **Independent fields**: The title is required; the schedule, the deadline, and the reminders are each optional, so an item with only a title is valid.
 - **The server owns the facts**: Items live in the server's main database, and the client page and the chat assistant read and write the same data. The server never pins an item on its own.
+- **Calendar metadata is computed on the device**: The lunar calendar, traditional festivals, and the mainland China 「休」/「班」 (holiday/workday) marks are generated locally by the Android client and need no server endpoint. Item data still lives only on the server.
 - **A reminder is not an action**: A due reminder only records its own state as triggered and persists it. It does not perform anything for you and does not push a system notification to the phone.
 
 ## Prerequisites {#prerequisites}
 
 - The phone is connected to the real server as described in [Quick Start](getting-started.md#connect-mobile-client) and uses an Android client version with the 「日程」 entry; older clients do not have it.
+- The 「日」/「周」/「月」 views and the lunar and 「休」/「班」 marks come from the client version; older clients only have the month calendar.
 - Reminders are only judged while the server runs. By default the server scans due reminders every 60 seconds and scans once immediately after a restart.
 - Chat records items through the 「日程助手」 (Agenda Assistant) subagent, which is enabled by default. You can turn it off under 「设置 → Subagent」 (Settings → Subagent).
 
 ## Use Agenda in the Client {#use-in-client}
 
-1. Open 日程 (Agenda). In phone portrait, the item list sits below the calendar; in tablet landscape, the calendar sits to the left of the list. Both read the same server-side data.
-2. The calendar marks the day's schedule (event icon), deadline (flag icon), and pending reminders (alarm icon). Tap a day to filter the list to that day, and tap it again to clear the filter.
-3. Above the list you can switch between 未完成 (Unfinished) and 全部 (All). Tap the toolbar search button, enter a keyword from the title or notes, then tap the search icon in the field or press the keyboard’s search key. On phones, search hides the calendar until you close search.
-4. Tap 「新建事项」 (New item) in the lower right to create an item: the title is required and notes are optional. 安排时间 (Schedule) and 截止时间 (Deadline) can take a date only, or a date plus a time. Items without any time show up in the list but not on the calendar.
-5. After saving the item, choose a date and time in its 提醒 (Reminders) section and confirm to add a reminder. You can reschedule or cancel pending reminders set for a fixed time. Relative reminders follow the schedule or deadline and can be cancelled. Triggered and cancelled reminders keep their recorded status.
-6. Open an item to change its title, notes, schedule, and deadline, and to 标记完成 (Mark complete) or 重新打开 (Reopen). The pin icon at the end of a list row pins or unpins the item.
-7. The list is ordered by schedule time, falling back to the deadline, earliest first; items with neither come last.
+1. Open 日程 (Agenda). It starts in week view showing the current week (Monday to Sunday) with today selected. In a wide window the calendar stays on the left and the item list on the right; in portrait and narrow windows they stack, with the calendar above the list. Both read the same server-side data.
+2. Above the calendar, 「日」/「周」/「月」 (Day/Week/Month) is a single-select view switch. The three views share one selected date, so switching views never changes the selected day. After the switch, the previous and next buttons move by that view's period: day view moves by day, week view by week, month view by month.
+3. Use the previous and next buttons to step to the previous or next period, and 「今天」 (Today) to return to today and select it again.
+4. Month view is a grid of the current month, with a separate list of items for the selected day.
+5. Day view is the list for one day: all-day entries first (such as schedules with a date only), then that day's time points ordered by time.
+6. Week view is the whole week grouped by day, each group carrying its date heading. Tapping a day in the calendar scrolls the list to that day's group.
+7. Besides the Gregorian date, each cell shows the lunar date and the major traditional festivals. Mainland China statutory holidays are marked 「休」 (holiday) and 「班」 (workday) from official yearly data bundled in the client: the bundle covers 2025 through 2027. Years outside that range show no 「休」/「班」 mark but still show the lunar date and traditional festivals.
+8. The calendar marks the day's schedule (event icon), deadline (flag icon), and uncancelled reminders (alarm icon).
+9. 「未安排」 (Unscheduled) is a separate entry listing the items without a schedule, deadline, or uncancelled reminder.
+10. Above the list you can switch between 未完成 (Unfinished) and 全部 (All). Search is global: tap the toolbar search button, enter a keyword from the title or notes, then tap the search icon in the field or press the keyboard’s search key. Search results are not limited by the current view or the selected date, and the scope filter still applies.
+11. Tap 「新建事项」 (New item) in the lower right to create an item: the title is required and notes are optional. When you create an item in the day, week, or month view, the form starts with the currently selected date; when you create one from 「未安排」, the form starts without a date. 安排时间 (Schedule) and 截止时间 (Deadline) can take a date only, or a date plus a time. Find undated items under 「未安排」 or through search.
+12. After saving the item, choose a date and time in its 提醒 (Reminders) section and confirm to add a reminder. You can reschedule or cancel pending reminders set for a fixed time. Relative reminders follow the schedule or deadline and can be cancelled. Triggered and cancelled reminders keep their recorded status.
+13. Open an item to change its title, notes, schedule, and deadline, and to 标记完成 (Mark complete) or 重新打开 (Reopen). The pin icon at the end of a list row pins or unpins the item.
 
 ## View and Record Items in Chat {#use-in-chat}
 
@@ -66,6 +74,8 @@ Clients and other integrations use the same server interfaces. The exact fields 
 
 The `agenda_updated` event on the connection-level notification stream `GET /api/events` means that an item or reminder changed; read the item list again when you receive it.
 
+The calendar views add no server endpoint: the lunar dates, traditional festivals, and mainland China 「休」/「班」 marks are all computed locally by the Android client and change with the client version.
+
 ## Limits and Troubleshooting {#limits-and-troubleshooting}
 
 | Symptom | Check | Action |
@@ -79,3 +89,4 @@ The `agenda_updated` event on the connection-level notification stream `GET /api
 | The card time differs from the detail page | Whether the item was changed elsewhere | The card is the snapshot taken at save time; the detail page reads the latest facts by item ID. |
 | A write produced no receipt | Whether the network dropped or timed out | Read the item again to verify the result; do not resend the same write. |
 | You want to delete an item for good | The client and the server | There is no way to delete an item today; mark it complete instead, and the server exposes no hard-delete endpoint. |
+| A year shows no 「休」/「班」 mark | Whether that year falls in the official data bundled with the client | The bundle covers 2025 through 2027; other years show no 「休」/「班」 mark but still show the lunar date and traditional festivals. |
