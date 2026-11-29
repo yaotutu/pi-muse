@@ -112,6 +112,8 @@ export const workspaceEvents = {
     ),
   agenda_updated: z.strictObject({ instanceId: instanceIdSchema })
     .describe("事项保存或提醒触发后发布。接入端重读 GET /api/agenda/items；ready 后也应重读以恢复漏帧。"),
+  goals_updated: z.strictObject({ instanceId: instanceIdSchema })
+    .describe("全局目标写入成功后发布。接入端重读 GET /api/goals 或当前打开的目标；ready 后也应重读以恢复漏帧。"),
   subagent_updated: z
     .strictObject({
       instanceId: instanceIdSchema,
@@ -133,7 +135,7 @@ export const workspaceEvents = {
 } as const;
 
 export const WORKSPACE_SSE_DESCRIPTION = [
-  "这是单用户工作区的实时状态推送流：连接建立时直接给出当前进行中的运行和待审批项的完整内容，之后推送最新变化。它与 POST /api/conversation/run 的 AG-UI 聊天文字流完全独立；不是聊天增量，不负责锁屏系统推送，也不接收任何操作命令。conversation_updated、session_directory_updated、agenda_updated 分别要求回读会话历史、会话目录和事项数据。",
+  "这是单用户工作区的实时状态推送流：连接建立时直接给出当前进行中的运行和待审批项的完整内容，之后推送最新变化。它与 POST /api/conversation/run 的 AG-UI 聊天文字流完全独立；不是聊天增量，不负责锁屏系统推送，也不接收任何操作命令。conversation_updated、session_directory_updated、agenda_updated 分别要求回读会话历史、会话目录和事项数据。goals_updated 要求回读目标数据。",
   "### 会话头像状态与排序\n\nready.sessionPresences 是头像状态的完整替换集合；session_presence_updated 直接更新对应会话，不另建连接或逐头像轮询。状态包含普通运行、独立讨论、RSS、后台信息与 Dream 整理，优先级为等待用户、问题、工作中。空闲不显示标记，不生成「全部」聚合状态，也没有数量。连接断开时状态未知，不能展示成空闲。lastActiveAt 只表达最近有效活动：用户发来请求或新的回复、阅读结果、成功投递的通知与可处理建议；背景启动、心跳和流式 token 不更新。服务端独立保存有效活动时间，不保存历史错误；问题在同来源新工作或五分钟后清除。客户端按置顶分组、各组有效活动倒序排列；置顶是设备按服务器保存的显示偏好。",
   "### 连接与鉴权\n\n" +
     "使用支持流式读取和自定义请求头的 fetch 连接 GET /api/events，携带 `Authorization: Bearer <token>`；token 由 POST /api/session 获取。浏览器原生 EventSource 不能设置此请求头，不要改为通过 URL 传递 token。" +

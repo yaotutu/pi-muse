@@ -172,7 +172,7 @@ export const createService = async (rawConfig: Config, options: { sharedSkillsDi
     timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
     onChanged: workspaceEvents.agendaChanged,
   });
-  const goals = capabilities.goals.createService(capabilities.goals.sqlite.createRepository(mainDatabase));
+  const goals = capabilities.goals.createService(capabilities.goals.sqlite.createRepository(mainDatabase, workspaceEvents.goalsChanged));
   const actions = createActionService(createActionRepository(mainDatabase), { onChange: (action) => workspaceEvents.approvalChanged(action) });
   const monitors = capabilities.monitors.createService(createMonitorRepository(layout.monitorsFile));
   const skills = createSkillsService(createSkillRepository(layout, options.sharedSkillsDir));

@@ -3,6 +3,7 @@ import { ChatView } from "../chat/ChatView";
 import { BrowserView } from "../browser/BrowserView";
 import { JobsView } from "../jobs/JobsView";
 import { GoalsView } from "../goals/GoalsView";
+import { GoalPreview } from "../goals/GoalPreview";
 import { TracesView } from "../traces/TracesView";
 import { SettingsView } from "../settings/SettingsView";
 import {
@@ -175,6 +176,7 @@ type WorkspaceState = {
   conversationSyncVersion: number;
   conversationUpdates: Array<{ sequence: number; data: ConversationUpdatedEventDto }>;
   browserSyncVersion: number;
+  goalsSyncVersion: number;
   browserHandoff: BrowserHandoffDto | null;
 };
 
@@ -193,6 +195,7 @@ const initialWorkspaceState: WorkspaceState = {
   conversationSyncVersion: 0,
   conversationUpdates: [],
   browserSyncVersion: 0,
+  goalsSyncVersion: 0,
   browserHandoff: null,
 };
 
@@ -248,6 +251,7 @@ const workspaceReducer = (state: WorkspaceState, action: WorkspaceAction): Works
         statusRevisions,
         conversationSyncVersion: state.conversationSyncVersion + 1,
         conversationUpdates: [],
+        goalsSyncVersion: state.goalsSyncVersion + 1,
         browserSyncVersion: state.browserSyncVersion + 1,
         browserHandoff: null,
       };
@@ -303,6 +307,9 @@ const workspaceReducer = (state: WorkspaceState, action: WorkspaceAction): Works
     case "session_directory_updated":
     case "subagent_updated":
       return state;
+    case "goals_updated":
+      return state.instanceId === action.data.instanceId
+        ? { ...state, goalsSyncVersion: state.goalsSyncVersion + 1 } : state;
     case "browser_updated": {
       if (state.instanceId !== action.data.instanceId) return state;
       return {
@@ -361,6 +368,15 @@ export const App = () => {
   const [error, setError] = useState("");
   type View = "chat" | "browser" | "jobs" | "goals" | "traces" | "settings";
   const [view, setView] = useState<View>("chat");
+  const [goalLink, setGoalLink] = useState<{ id: string; title: string; sessionId: string }>();
+  const navigate = (next: View) => {
+    setGoalLink(undefined);
+    setView(next);
+  };
+  const returnToChat = () => {
+    if (goalLink && openedSessions.includes(goalLink.sessionId)) openSession(goalLink.sessionId);
+    navigate("chat");
+  };
   // 小屏（<768px）侧栏变为抽屉；默认开抽屉选会话，选完自动收起。
   const [drawer, setDrawer] = useState(false);
   const [workspace, dispatch] = useReducer(workspaceReducer, initialWorkspaceState);
@@ -370,6 +386,7 @@ export const App = () => {
   useEffect(() => {
     if (!authed) {
       dispatch({ type: "reset" });
+      setGoalLink(undefined);
       return;
     }
     const controller = new AbortController();
@@ -498,7 +515,7 @@ export const App = () => {
             <button
               key={item.key}
               onClick={() => {
-                setView(item.key);
+                navigate(item.key);
                 setDrawer(false);
               }}
               className={`min-w-16 flex-1 rounded-lg px-2 py-1.5 text-xs font-medium ${
@@ -517,7 +534,7 @@ export const App = () => {
               key={agent.id}
               onClick={() => {
                 openSession(agent.id);
-                setView("chat");
+                navigate("chat");
                 setDrawer(false);
               }}
               className={`w-full truncate rounded-lg px-3 py-2 text-left text-sm ${
@@ -585,7 +602,7 @@ export const App = () => {
             </span>
             <button
               type="button"
-              onClick={() => setView("browser")}
+              onClick={() => navigate("browser")}
               className="rounded-lg border border-amber-300 bg-white px-2.5 py-1 font-medium text-amber-900 hover:bg-amber-100"
             >
               前往浏览器
@@ -628,6 +645,7 @@ export const App = () => {
               sessionId={id}
               conversationRefreshKey={conversationRefreshKey(id)}
               conversationUpdates={workspace.conversationUpdates.map((update) => update.data)}
+              referenceActions={{ goal: (reference) => setGoalLink({ id: reference.id, title: reference.text, sessionId: id }) }}
               onReset={refreshSessions}
             />
           </div>
@@ -639,7 +657,19 @@ export const App = () => {
           />
         )}
         {view === "jobs" && <JobsView />}
-        {view === "goals" && <GoalsView />}
+        {view === "goals" && <GoalsView
+          refreshKey={workspace.goalsSyncVersion}
+          targetId={goalLink?.id}
+          onBack={goalLink ? returnToChat : undefined}
+        />}
+        {view === "chat" && goalLink?.sessionId === active && <GoalPreview
+          key={goalLink.id}
+          id={goalLink.id}
+          title={goalLink.title}
+          refreshKey={workspace.goalsSyncVersion}
+          onClose={() => setGoalLink(undefined)}
+          onDetails={() => setView("goals")}
+        />}
         {view === "traces" && <TracesView />}
         {view === "settings" && <SettingsView />}
         </div>

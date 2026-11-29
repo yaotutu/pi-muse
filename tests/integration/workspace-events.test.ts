@@ -8,6 +8,7 @@ import test, { type TestContext } from "node:test";
 import { serve } from "@hono/node-server";
 import { createService, enableBuiltinSkills } from "../support/test-service.js";
 import { createConfig } from "../../src/config/load-config.js";
+import { createTools } from "../../src/agent/tools/index.js";
 import { createFakeModel } from "../support/fake-model.js";
 
 type Service = Awaited<ReturnType<typeof createService>>;
@@ -387,6 +388,30 @@ test("committed session directory changes invalidate other signed-in clients", {
   await nextDirectoryChange();
   const directory = await service.app.request("/api/sessions", { headers });
   assert.deepEqual((await directory.json()).sessions.map((item: { id: string }) => item.id), ["main"]);
+});
+
+test("goal REST and tool writes notify the connection after commit", { timeout: 5000 }, async (t) => {
+  const { service, headers } = await fixture(t);
+  const stream = await connect(t, service, headers);
+  const expectChange = async () => assert.deepEqual(await stream.nextFrame(), {
+    event: "goals_updated", data: { instanceId: stream.ready.instanceId },
+  });
+  const created = await post(service, headers, "/api/goals", { title: "Goals invalidation", milestones: ["One"] });
+  assert.equal(created.status, 200);
+  await expectChange();
+  const { id, milestones } = await created.json();
+  const tool = createTools({ root: service.layout.workspaceDir, memory: service.memory, jobs: service.jobs, goals: service.goals })
+    .find(({ name }) => name === "goal");
+  assert.ok(tool);
+  const call = (args: Record<string, unknown>) => tool.execute("goal-update", args, undefined, undefined, {} as never);
+  await call({ action: "list" });
+  assert.equal((await call({ action: "check", goalId: id, milestoneId: "missing" })).isError, true);
+  service.workspaceEvents.agendaChanged();
+  assert.equal((await stream.nextFrame()).event, "agenda_updated", "reads and missing writes emit no goal invalidation");
+  assert.ok(!(await call({ action: "check", goalId: id, milestoneId: milestones[0].id })).isError);
+  await expectChange();
+  const detail = await service.app.request(`/api/goals/${id}`, { headers });
+  assert.equal((await detail.json()).milestones[0].done, true);
 });
 
 test("subagent mutations emit coalesced subagent_updated events on /api/events", async (t) => {

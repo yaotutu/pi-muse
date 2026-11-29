@@ -31,6 +31,7 @@ export type ToolDependencies = {
   skillsService?: import("../skills/domain/service.js").SkillsService;
   writableEnabled?: boolean;
   goals?: GoalService;
+  recordBusinessReferences?: import("../../shared/business-reference.js").RecordBusinessReferences;
   actions?: ActionService;
   actionTimeoutMs?: number;
   monitors?: MonitorService;

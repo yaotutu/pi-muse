@@ -16,7 +16,7 @@ export const capability = {
   tools: {
     names: goalAgent.tools,
     order: 60,
-    create: ({ goals }) => goals ? [goalTool(goals)] : [],
+    create: ({ goals, recordBusinessReferences }) => goals ? [goalTool(goals, recordBusinessReferences)] : [],
     promptPath: goalAgent.promptPath,
     skill: { name: goalAgent.skill, directory: `modules/goals/agent/skills/${goalAgent.skill}` },
   },

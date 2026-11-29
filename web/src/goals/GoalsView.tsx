@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import {
   createGoal,
   listGoals,
@@ -8,27 +8,47 @@ import {
   type GoalDto,
 } from "../lib/api";
 
-const statusBadge: Record<GoalDto["status"], { text: string; className: string }> = {
+export const statusBadge: Record<GoalDto["status"], { text: string; className: string }> = {
   active: { text: "进行中", className: "bg-blue-50 text-blue-700" },
   paused: { text: "已暂停", className: "bg-stone-100 text-stone-600" },
   completed: { text: "已完成", className: "bg-green-50 text-green-700" },
   archived: { text: "已归档", className: "bg-stone-100 text-stone-400" },
 };
 
-/** 目标页：长期目标 + 里程碑进度；改动下一轮对话注入生效。 */
-export const GoalsView = () => {
+/** 目标页共用列表与写入逻辑，聊天入口定位当前权威列表中的目标。 */
+export const GoalsView = ({ refreshKey, targetId, onBack }: {
+  refreshKey: number;
+  targetId?: string;
+  onBack?: () => void;
+}) => {
   const [goals, setGoals] = useState<GoalDto[]>([]);
   const [error, setError] = useState("");
+  const [loadError, setLoadError] = useState("");
+  const [loaded, setLoaded] = useState(false);
+  const [reloadVersion, reload] = useState(0);
+  const target = useRef<HTMLDivElement>(null);
   const [title, setTitle] = useState("");
   const [category, setCategory] = useState("");
   const [milestones, setMilestones] = useState("");
 
-  const reload = () => {
-    void listGoals()
-      .then(setGoals)
-      .catch((e: Error) => setError(e.message));
-  };
-  useEffect(reload, []);
+  useEffect(() => {
+    const controller = new AbortController();
+    void listGoals(undefined, controller.signal).then((list) => {
+      if (controller.signal.aborted) return;
+      setGoals(list);
+      setLoadError("");
+      setLoaded(true);
+    }).catch((e: Error) => {
+      if (!controller.signal.aborted) setLoadError(e.message);
+    });
+    return () => controller.abort();
+  }, [refreshKey, reloadVersion]);
+
+  const targetPresent = Boolean(targetId && goals.some(({ id }) => id === targetId));
+  useLayoutEffect(() => {
+    target.current?.scrollIntoView({ block: "center" });
+    target.current?.focus({ preventScroll: true });
+  }, [targetId, targetPresent]);
 
   const submit = async () => {
     const list = milestones
@@ -48,7 +68,7 @@ export const GoalsView = () => {
     } catch (e) {
       setError(e instanceof Error ? e.message : "创建失败");
     }
-    reload();
+    reload((version) => version + 1);
   };
 
   const act = async (fn: () => Promise<unknown>) => {
@@ -58,12 +78,17 @@ export const GoalsView = () => {
     } catch (e) {
       setError(e instanceof Error ? e.message : "操作失败");
     }
-    reload();
+    reload((version) => version + 1);
   };
 
   return (
     <div className="h-full overflow-y-auto px-6 py-5">
       <div className="mx-auto max-w-2xl space-y-4">
+        {onBack && <div className="sticky top-0 z-10 bg-stone-100 py-2">
+          <button type="button" onClick={onBack} className="rounded-lg border border-stone-300 bg-white px-3 py-1.5 text-sm">
+            返回聊天
+          </button>
+        </div>}
         <div className="rounded-2xl border border-stone-200 bg-white p-5">
           <h2 className="text-sm font-semibold text-stone-700">新目标</h2>
           <div className="mt-3 flex gap-2">
@@ -96,11 +121,12 @@ export const GoalsView = () => {
           </button>
         </div>
 
-        {error && (
-          <div className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-600">{error}</div>
+        {(error || loadError) && (
+          <div role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-600">{error || loadError}</div>
         )}
+        {loaded && !loadError && targetId && !targetPresent && <p role="status" className="text-sm text-stone-600">目标已不存在。</p>}
 
-        {goals.length === 0 && !error && (
+        {loaded && goals.length === 0 && !loadError && (
           <div className="rounded-2xl border border-dashed border-stone-300 py-12 text-center text-sm text-stone-400">
             还没有目标；也可以直接对助手说"帮我建个目标…"
           </div>
@@ -112,7 +138,8 @@ export const GoalsView = () => {
           const total = goal.milestones.length;
           const pct = total ? Math.round((done / total) * 100) : null;
           return (
-            <div key={goal.id} className="rounded-2xl border border-stone-200 bg-white p-5">
+            <div key={goal.id} ref={goal.id === targetId ? target : undefined} tabIndex={goal.id === targetId ? -1 : undefined}
+              className={`rounded-2xl border bg-white p-5 ${goal.id === targetId ? "border-blue-500" : "border-stone-200"}`}>
               <div className="flex items-start justify-between gap-3">
                 <div className="min-w-0">
                   <p className="text-sm font-semibold text-stone-800">{goal.title}</p>

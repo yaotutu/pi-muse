@@ -1,4 +1,5 @@
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { Fragment, useEffect, useLayoutEffect, useRef, useState } from "react";
+import type { BusinessReference } from "../../../src/shared/business-reference.js";
 import type { MessageView, ToolCallView } from "./chat-state";
 import { StreamAggregator, projectHistory } from "./chat-state";
 import {
@@ -92,18 +93,39 @@ const formatAttachmentSize = (size: number) => size < 1024 ? `${size} B`
   : size < 1024 * 1024 ? `${(size / 1024).toFixed(1)} KiB`
   : `${(size / (1024 * 1024)).toFixed(1)} MiB`;
 
+const ReferenceText = ({ message, actions }: { message: MessageView; actions: ReferenceActions }) => {
+  let end = 0;
+  return <p className="whitespace-pre-wrap">
+    {message.references?.map((reference) => {
+      const open = Object.hasOwn(actions, reference.kind) ? actions[reference.kind] : undefined;
+      if (!open) return null;
+      const before = message.text.slice(end, reference.start);
+      end = reference.end;
+      return <Fragment key={reference.start}>
+        {before}<button type="button" onClick={() => open(reference)}
+          className="inline whitespace-pre-wrap text-left text-blue-700 underline underline-offset-2">{reference.text}</button>
+      </Fragment>;
+    })}
+    {message.text.slice(end)}
+  </p>;
+};
+
+export type ReferenceActions = Partial<Record<BusinessReference["kind"], (reference: BusinessReference) => void>>;
+
 const MessageBubble = ({
   message,
   canFeedback,
   busy,
   onReaction,
   onSaved,
+  referenceActions,
 }: {
   message: MessageView;
   canFeedback: boolean;
   busy: boolean;
   onReaction: (reaction: "like" | "dislike" | null) => void;
   onSaved: (saved: boolean) => void;
+  referenceActions: ReferenceActions;
 }) => {
   const receipt = message.agendaReceipt;
   if (receipt) {
@@ -142,7 +164,7 @@ const MessageBubble = ({
             ))}
           </div>
         )}
-        {message.text && <p className="whitespace-pre-wrap">{message.text}</p>}
+        {message.text && <ReferenceText message={message} actions={referenceActions} />}
         {!!message.attachments?.length && (
           <div className={`space-y-1.5 ${message.text ? "mt-2" : ""}`}>
             {message.attachments.map((attachment) => (
@@ -219,12 +241,14 @@ export const ChatView = ({
   piSessionId: initialPiSessionId,
   conversationRefreshKey = "0:0",
   conversationUpdates = [],
+  referenceActions = {},
   onReset,
 }: {
   sessionId?: string;
   piSessionId?: string;
   conversationRefreshKey?: string;
   conversationUpdates?: readonly ConversationInvalidation[];
+  referenceActions?: ReferenceActions;
   onReset?: () => void;
 }) => {
   const currentSessionId = sessionId || "main";
@@ -239,6 +263,7 @@ export const ChatView = ({
   const [resetDialogOpen, setResetDialogOpen] = useState(false);
   const [resetting, setResetting] = useState(false);
   const bottom = useRef<HTMLDivElement>(null);
+  const followLatest = useRef(true);
   const sessionRef = useRef<ChatSession | null>(null);
   const historyRequest = useRef<AbortController | null>(null);
   const conversationRefreshSeen = useRef<string | undefined>(undefined);
@@ -336,7 +361,7 @@ export const ChatView = ({
   }, [conversationRefreshKey, relevantInvalidation, activePiSessionId, currentSessionId]);
 
   useEffect(() => {
-    bottom.current?.scrollIntoView({ behavior: "smooth" });
+    if (followLatest.current) bottom.current?.scrollIntoView({ behavior: "smooth" });
   }, [views]);
 
   const send = async () => {
@@ -345,6 +370,7 @@ export const ChatView = ({
     // ref 同步占有 run，防止 React 尚未提交 running 状态时连续 Enter 发出重复请求。
     // 首次历史未成功加载前不允许发送，否则空 历史版本会覆盖不了服务端已有历史。
     if (!text || !session || session.sessionId !== currentSessionId || !session.historyReady || session.run) return;
+    followLatest.current = true;
     const run: ForegroundRun = { sessionId: session.sessionId, runId: randomRunId(), controller: new AbortController() };
     session.run = run;
     const ownsRun = () =>
@@ -558,7 +584,10 @@ export const ChatView = ({
         </div>
       )}
 
-      <div className="flex-1 space-y-3 overflow-y-auto px-4 py-5">
+      <div className="flex-1 space-y-3 overflow-y-auto px-4 py-5" onScroll={(event) => {
+        const { scrollHeight, clientHeight, scrollTop } = event.currentTarget;
+        if (clientHeight) followLatest.current = scrollHeight - clientHeight - scrollTop < 48;
+      }}>
         {views.length === 0 && !error && (
           <div className="mt-16 text-center text-sm text-stone-400">
             {loading ? "正在加载历史…" : "有什么可以帮你的？"}
@@ -568,6 +597,7 @@ export const ChatView = ({
           <MessageBubble
             key={message.id}
             message={message}
+            referenceActions={referenceActions}
             canFeedback={Boolean(activePiSessionId) && !running}
             busy={feedbackBusyIds.has(message.id)}
             onReaction={(reaction) =>

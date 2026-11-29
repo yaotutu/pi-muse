@@ -8,7 +8,8 @@ import { conversationResponse } from "../../src/conversation/http/schemas.js";
 import { sseEventSchema } from "../../src/conversation/http/sse-events-contract.js";
 import { agendaItemView } from "../../src/modules/agenda/http/agenda-contract.js";
 import { createFakeModel } from "../support/fake-model.js";
-import { createService } from "../support/test-service.js";
+import { goalView } from "../../src/modules/goals/http/schemas.js";
+import { createService, enableBuiltinSkills } from "../support/test-service.js";
 
 const readEvents = async (response: Response) => {
   assert.equal(response.status, 200);
@@ -16,7 +17,7 @@ const readEvents = async (response: Response) => {
     .map((line) => sseEventSchema.parse(JSON.parse(line.slice(6))));
 };
 
-test("agenda read references survive live reattachment, replay and service restart", async (t) => {
+test("agenda and goal references are bound to their own runs and remain stable in history", async (t) => {
   const dataDir = await mkdtemp(join(tmpdir(), "pi-muse-reference-chat-"));
   const model = await createFakeModel();
   const config = createConfig({
@@ -43,6 +44,7 @@ test("agenda read references survive live reattachment, replay and service resta
     assert.equal(response.status, 201);
     return agendaItemView.parse(await response.json());
   };
+  await enableBuiltinSkills(service, ["goal"]);
   const same1 = await create("引用测试电费");
   const same2 = await create("引用测试电费");
   const milk = await create("引用测试牛奶");
@@ -95,7 +97,29 @@ test("agenda read references survive live reattachment, replay and service resta
 
   const after = agendaItemView.parse(await (await request(`/api/agenda/items/${same2.id}`)).json());
   assert.deepEqual(after, completedItem, "query and reference did not alter the item");
+  const goalTitle = "引用测试目标";
+  for (const category of ["first", "second"]) {
+    const saved = await request("/api/goals", "POST", { title: goalTitle, category });
+    assert.equal(saved.status, 200);
+  }
+  const [goal1, goal2] = await service.goals.list();
+  assert.ok(goal1 && goal2);
+  const queryGoals = (runId: string, content: string, revision: string) => request("/api/conversation/run", "POST", {
+    runId, expectedRevision: revision, message: { id: runId, content },
+  });
+  const goalUpdate = findUpdate(await readEvents(await queryGoals("goal-query", "GOAL-LINK-FIXTURE", (await snapshot()).revision)));
+  assert.ok(goalUpdate);
+  assert.deepEqual(goalUpdate.value.references.map(({ kind, id, text }) => [kind, id, text]), [
+    ["goal", goal2.id, `${goalTitle}（目标 2）`], ["goal", goal1.id, `${goalTitle}（目标 1）`],
+  ]);
+  assert.equal(findUpdate(await readEvents(await queryGoals("goal-copy", "GOAL-LINK-FIXTURE copy", (await snapshot()).revision))), undefined);
+  const exact = goalView.parse(await (await request(`/api/goals/${goal2.id}`)).json());
+  assert.equal(exact.category, goal2.category);
+  assert.equal((await request(`/api/goals/${goal2.id}`, "DELETE")).status, 200);
+  assert.equal((await request(`/api/goals/${goal2.id}`)).status, 404);
   await service.close();
   service = await createService(config);
-  assert.deepEqual(from((await snapshot()).messages)?.references, references);
+  const persisted = (await snapshot()).messages;
+  assert.deepEqual(from(persisted)?.references, references);
+  assert.deepEqual(persisted.find(({ id }) => id === goalUpdate.value.messageId)?.references, goalUpdate.value.references);
 });

@@ -318,6 +318,17 @@ export async function createFakeModel() {
       res.end("data: [DONE]\n\n");
       return;
     }
+    if (last.includes("GOAL-LINK-FIXTURE") && declaresTool("goal")) {
+      if (!pendingToolResult && !last.includes("copy")) {
+        event(toolCall("goal", { action: "list" }));
+        event({}, "tool_calls");
+      } else {
+        event({ content: "🎯 引用测试目标（目标 2）、引用测试目标（目标 1）、引用测试目标" });
+        event({}, "stop");
+      }
+      res.end("data: [DONE]\n\n");
+      return;
+    }
     if (last.includes("REFERENCE-FIXTURE")) {
       if (!pendingToolResult && declaresTool("subagent") && !last.includes("copy")) {
         event({ content: "🗓️ 查询结果" });

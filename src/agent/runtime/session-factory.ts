@@ -208,6 +208,7 @@ export async function openPi(deps: PiDeps) {
     memory,
     jobs,
     goals,
+    recordBusinessReferences: deps.recordBusinessReferences,
     actions,
     actionTimeoutMs,
     monitors,

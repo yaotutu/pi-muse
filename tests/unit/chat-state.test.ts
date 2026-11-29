@@ -36,7 +36,7 @@ test("chat stream reuses the tool placeholder when text starts with the same ass
   assert.equal(stream.messages[0]?.streaming, false);
 });
 
-test("Web chat without an agenda view retains reply text when references arrive", () => {
+test("Web chat preserves validated references and falls back to text for invalid spans", () => {
   const id = "assistant-run";
   const text = "今天的安排：交电费";
   const references = [{
@@ -53,6 +53,12 @@ test("Web chat without an agenda view retains reply text when references arrive"
   assert.equal(stream.messages[0]?.agendaReceipt, undefined);
   const history = projectHistory([{ id, role: "assistant", content: text, references }]);
   assert.equal(history[0]?.text, text);
+  assert.deepEqual(history[0]?.references, references);
+  assert.deepEqual(stream.messages[0]?.references, references);
+  const invalid = [{ ...references[0]!, text: "不匹配" }];
+  stream.push({ type: "CUSTOM", name: "business_references", value: { messageId: id, content: text, references: invalid } });
+  assert.equal(stream.messages[0]?.references, undefined);
+  assert.equal(projectHistory([{ id, role: "assistant", content: text, references: invalid }])[0]?.references, undefined);
 });
 
 test("chat snapshot clears detached stream state before later tool and text events", () => {

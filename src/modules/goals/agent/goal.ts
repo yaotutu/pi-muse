@@ -1,6 +1,7 @@
 import { defineTool } from "@earendil-works/pi-coding-agent";
 import { Type } from "typebox";
 import { GoalInputError, type GoalService } from "../domain/goal-service.js";
+import type { BusinessReferenceCandidate, RecordBusinessReferences } from "../../../shared/business-reference.js";
 import { goalStatuses } from "../domain/types.js";
 
 export const goalAgent = {
@@ -14,7 +15,10 @@ export const goalAgent = {
  * 目标是用户的长期意图记录，不执行任何东西；模型据此回答规划类问题，
  * 执行靠定时/后台任务。里程碑标题由模型按用户意图拟定。
  */
-export const goalTool = (goals: Pick<GoalService, "create" | "list" | "toggleMilestone" | "edit">) =>
+export const goalTool = (
+  goals: Pick<GoalService, "create" | "list" | "toggleMilestone" | "edit">,
+  recordBusinessReferences?: RecordBusinessReferences,
+) =>
   defineTool({
     name: goalAgent.tools[0],
     label: "Goals & milestones",
@@ -22,6 +26,7 @@ export const goalTool = (goals: Pick<GoalService, "create" | "list" | "toggleMil
       "Manage the user's long-term goals with milestones. " +
       "create: title, optional description/category, milestones as an array of short titles. " +
       "list: return goal records with progress, goalId, and each milestoneId. Copy these ID fields exactly for updates. " +
+      "When naming a listed goal in your answer, use its chatLabel if provided, otherwise its exact title. " +
       "check: toggle one milestone by goalId+milestoneId (from list). " +
       "status: set a goal to active/paused/completed/archived. " +
       "Use only on explicit user requests about their goals.",
@@ -71,13 +76,25 @@ export const goalTool = (goals: Pick<GoalService, "create" | "list" | "toggleMil
       }
       if (params.action === "list") {
         const list = await goals.list();
-        const records = list.map(({ id, title, status, milestones }) => ({
-          goalId: id,
-          title,
-          status,
-          completedMilestones: milestones.filter((milestone) => milestone.done).length,
-          milestones: milestones.map(({ id, title, done }) => ({ milestoneId: id, title, done })),
-        }));
+        const occurrences = new Map<string, number>();
+        const counts = new Map<string, number>();
+        for (const { title } of list) counts.set(title, (counts.get(title) ?? 0) + 1);
+        const references: BusinessReferenceCandidate[] = [];
+        const records = list.map(({ id, title, status, milestones }) => {
+          const occurrence = (occurrences.get(title) ?? 0) + 1;
+          occurrences.set(title, occurrence);
+          const chatLabel = counts.get(title) === 1 ? undefined : `${title}（目标 ${occurrence}）`;
+          references.push({ kind: "goal", id, title, label: chatLabel });
+          return {
+            goalId: id,
+            title,
+            chatLabel,
+            status,
+            completedMilestones: milestones.filter((milestone) => milestone.done).length,
+            milestones: milestones.map(({ id, title, done }) => ({ milestoneId: id, title, done })),
+          };
+        });
+        recordBusinessReferences?.(references);
         return {
           content: [{ type: "text", text: JSON.stringify({ goals: records }) }],
           details: undefined,

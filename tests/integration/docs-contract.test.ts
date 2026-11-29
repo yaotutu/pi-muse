@@ -245,6 +245,7 @@ test("docs: run execution endpoints are read-only JSON operations and legacy /ap
   const workspaceEvents = paths["/api/events"]?.get?.responses["200"]?.["x-sse-events"];
   assert.deepEqual(Object.keys(workspaceEvents ?? {}).sort(), [
     "agenda_updated",
+    "goals_updated",
     "browser_updated",
     "session_presence_updated",
     "session_status_updated",
@@ -524,6 +525,7 @@ test("docs: notification stream documents the client sync protocol and keeps eve
   assert.ok(operation.security?.length);
   assert.deepEqual(Object.keys(operation.responses["200"]["x-sse-events"]).sort(), [
     "agenda_updated",
+    "goals_updated",
     "browser_updated",
     "session_presence_updated",
     "session_status_updated",
@@ -579,6 +581,7 @@ test("docs: /api/events SSE schema carries bounded runtime, presence and invalid
   assert.ok(table, "必须声明 x-sse-events 事件契约");
   assert.deepEqual(Object.keys(table).sort(), [
     "agenda_updated",
+    "goals_updated",
     "browser_updated",
     "session_presence_updated",
     "session_status_updated",

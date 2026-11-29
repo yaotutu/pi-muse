@@ -480,18 +480,18 @@ export const renameSession = async (sessionId: string, title: string): Promise<S
 export const listGoals = async (query?: {
   status?: GoalDto["status"];
   category?: string;
-}): Promise<GoalDto[]> => {
+}, signal?: AbortSignal): Promise<GoalDto[]> => {
   const params = new URLSearchParams();
   if (query?.status) params.set("status", query.status);
   if (query?.category) params.set("category", query.category);
   const suffix = params.size ? `?${params.toString()}` : "";
-  const response = await request(`/api/goals${suffix}`);
+  const response = await request(`/api/goals${suffix}`, { signal });
   if (!response.ok) throw new ApiError(response.status, "无法加载目标列表");
   return ((await response.json()) as GoalsResponseDto).goals;
 };
 
-export const getGoal = async (id: string): Promise<GoalDto> => {
-  const response = await request(`/api/goals/${encodeURIComponent(id)}`);
+export const getGoal = async (id: string, signal?: AbortSignal): Promise<GoalDto> => {
+  const response = await request(`/api/goals/${encodeURIComponent(id)}`, { signal });
   if (!response.ok) throw new ApiError(response.status, "无法加载目标详情");
   return response.json();
 };
@@ -651,6 +651,7 @@ export type WorkspaceEvent =
   | { type: "approval_updated"; data: ApprovalUpdatedEventDto }
   | { type: "session_directory_updated"; data: { instanceId: string } }
   | { type: "conversation_updated"; data: ConversationUpdatedEventDto }
+  | { type: "goals_updated"; data: { instanceId: string } }
   | { type: "subagent_updated"; data: SubagentUpdatedEventDto }
   | { type: "browser_updated"; data: BrowserUpdatedEventDto };
 
@@ -736,6 +737,12 @@ export const subscribeWorkspaceEvents = async (
             const parsed = workspaceEvents.session_directory_updated.safeParse(payload);
             if (!parsed.success) throw invalid();
             event = { type: "session_directory_updated", data: parsed.data };
+            break;
+          }
+          case "goals_updated": {
+            const parsed = workspaceEvents.goals_updated.safeParse(payload);
+            if (!parsed.success) throw invalid();
+            event = { type: "goals_updated", data: parsed.data };
             break;
           }
           case "conversation_updated": {

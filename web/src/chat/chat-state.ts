@@ -3,6 +3,7 @@
  * 运行结束后由服务端权威历史（GET /api/conversation）替换，避免双份事实。
  */
 import type { ApiMessage, SseEvent } from "../lib/api.js";
+import { referencesMatchContent } from "../../../src/shared/business-reference.js";
 import type { MessageFeedbackDto } from "../../../src/conversation/http/messages-contract.js";
 
 export type ToolCallView = {
@@ -24,6 +25,7 @@ export type MessageView = {
   /** 运行中的 assistant 消息（流式聚合）。 */
   streaming?: boolean;
   agendaReceipt?: NonNullable<ApiMessage["agendaReceipt"]>;
+  references?: ApiMessage["references"];
   feedbackAvailable?: boolean;
   feedback?: MessageFeedbackDto;
 };
@@ -60,6 +62,7 @@ export const projectHistory = (messages: ApiMessage[]): MessageView[] => {
           : {}),
         ...(message.feedback ? { feedback: message.feedback } : {}),
       };
+      if (message.references && referencesMatchContent(view.text, message.references)) view.references = message.references;
       views.push(view);
     } else if (message.role === "tool" && message.toolCallId) {
       // 工具结果挂到同 agent 之前出现的对应 toolCall 上。
@@ -162,10 +165,12 @@ export class StreamAggregator {
       }
       case "CUSTOM": {
         if (event.name === "business_references") {
-          // 联调台没有日程视图，仍用权威正文更新已有消息。
-          const { messageId, content } = event.value;
+          const { messageId, content, references } = event.value;
           const reply = this.messages.find((message) => message.role === "assistant" && message.id === messageId);
-          if (reply) reply.text = content;
+          if (reply) {
+            reply.text = content;
+            reply.references = referencesMatchContent(content, references) ? references : undefined;
+          }
           break;
         }
         const receipt = event.value;
