@@ -1,5 +1,4 @@
-export const BUSINESS_REFERENCE_KINDS = ["agenda_item"] as const;
-export type BusinessReferenceKind = typeof BUSINESS_REFERENCE_KINDS[number];
+import type { BusinessReferenceKind } from "../modules/catalog.js";
 
 /** 业务服务读取到的记录，作用域限于当前聊天运行。 */
 export type BusinessReferenceCandidate = {
@@ -27,7 +26,9 @@ export type BusinessReferenceUpdate = {
   references: BusinessReference[];
 };
 
-export const referencesMatchContent = (content: string, references: readonly BusinessReference[]) => {
+export const referencesMatchContent = (
+  content: string, references: readonly Pick<BusinessReference, "start" | "end" | "text">[],
+) => {
   let end = 0;
   for (const reference of references) {
     if (!Number.isInteger(reference.start) || !Number.isInteger(reference.end) ||

@@ -94,7 +94,7 @@ Pi Muse is a single-process modular server built with TypeScript, Hono, and the 
 HTTP handles management and requests. Chat uses an **AG-UI SSE execution stream**; the separate **`/api/events` notification stream** carries shared status and invalidation events. Current HTTP/SSE contracts live in `src/http/contracts/` and generate the running instance's `/docs` and `/openapi.json`—use these to build other clients rather than guessing from screenshots.
 
 - [User manual](docs/manual/en/index.md) — installation and daily use ([Instructions & prompts](docs/manual/en/instructions.md), [Agenda, to-dos, and reminders](docs/manual/en/agenda.md))
-- [Development](docs/development.md) · [Architecture](docs/architecture.md) · [Capability modules](docs/capability-development.md) · [API development](docs/api-development.md) · [Client integration](docs/client-integration-guide.md) · [Client notes](docs/client-notes.md)
+- [Development](docs/development.md) · [Architecture](docs/architecture.md) · [Feature module development guide](docs/capability-development.md) · [API development](docs/api-development.md) · [Client integration](docs/client-integration-guide.md) · [Client notes](docs/client-notes.md)
 - [Flutter Android repository](https://github.com/yaotutu/pi-muse-flutter) · [Server development rules](AGENTS.md)
 
 ## Acknowledgements

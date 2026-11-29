@@ -1,4 +1,4 @@
-import { capabilities, type CapabilityBackgrounds, type CapabilityServices } from "../modules/catalog.js";
+import { capabilities, supportsBusinessReference, type CapabilityBackgrounds, type CapabilityServices } from "../modules/catalog.js";
 import { createPlaywrightBrowserDriver, createBrowserDownloadStore } from "../modules/browser/index.js";
 import { createCompanionStore } from "../modules/companions/index.js";
 import { createDreamProposer } from "../modules/dream/index.js";
@@ -259,7 +259,7 @@ export const createService = async (rawConfig: Config, options: { sharedSkillsDi
   }));
   const conversationHub = createSessionHub(
     async (sessionId, initialPiSessionId) => {
-      const { manager, history } = await createSessionHistory(layout, sessionId, presentation, initialPiSessionId);
+      const { manager, history } = await createSessionHistory(layout, sessionId, supportsBusinessReference, presentation, initialPiSessionId);
       const messages = createMessageFeedbackSession({
         sessionId,
         piSessionId: () => history.piSessionId(),
@@ -299,7 +299,9 @@ export const createService = async (rawConfig: Config, options: { sharedSkillsDi
               runId,
               userText,
               recordAgendaReceipt,
-              recordBusinessReferences,
+              recordBusinessReferences: recordBusinessReferences && ((candidates) => {
+                recordBusinessReferences(candidates.filter(({ kind }) => supportsBusinessReference(kind)));
+              }),
               status,
               presentation,
               modelRuntime,

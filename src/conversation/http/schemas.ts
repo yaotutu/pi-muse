@@ -1,4 +1,4 @@
-import { BUSINESS_REFERENCE_KINDS, referencesMatchContent } from "../../shared/business-reference.js";
+import { referencesMatchContent } from "../../shared/business-reference.js";
 import { AGENDA_RECEIPT_KINDS } from "../../shared/agenda-receipt.js";
 import { z } from "zod";
 import { isSessionId } from "../domain/session-id.js";
@@ -119,8 +119,10 @@ export const agendaReceiptSchema = z.strictObject({
   id: z.string(), itemId: z.string(), title: z.string(),
   kind: z.enum(AGENDA_RECEIPT_KINDS), when: z.string().optional(), timeZone: z.string().optional(),
 }).describe("已保存事项的操作回执；卡片按 id 去重，查看或修改按 itemId 读取事项。");
+// 客户端可以接收尚未支持的类型，继续显示消息正文。
+export const businessReferenceKindSchema = z.string().min(1).describe("业务对象类型");
 const businessReference = z.strictObject({
-  kind: z.enum(BUSINESS_REFERENCE_KINDS).describe("业务对象类型"),
+  kind: businessReferenceKindSchema,
   id: z.uuid().describe("业务记录的稳定 ID"),
   text: z.string().min(1).describe("对应的原文"),
   start: z.number().int().nonnegative().describe("正文中的 UTF-16 起始位置，包含"),

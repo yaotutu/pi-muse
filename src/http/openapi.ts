@@ -5,6 +5,8 @@ import { MCP_SERVER_NAME_PATTERN } from "../agent/mcp/domain/types.js";
 import { SESSION_ID_PATTERN } from "../conversation/domain/session-id.js";
 import { z } from "zod";
 import { endpoints } from "./contracts/endpoints.js";
+import { businessReferenceReaders } from "../modules/catalog.js";
+import { businessReferenceKindSchema } from "../conversation/http/schemas.js";
 import { browserWebSocketContract } from "../modules/browser/http/browser-contract.js";
 import { serviceVersion, type ServiceVersion } from "../bootstrap/service-version.js";
 
@@ -18,7 +20,16 @@ const defaultVersion = await serviceVersion;
  * schema 对象允许内嵌 $defs，无需展开。
  */
 const toSchema = (schema: z.ZodType, io: "input" | "output") =>
-  z.toJSONSchema(schema, { io }) as Record<string, unknown>;
+  z.toJSONSchema(schema, {
+    io,
+    // 实例文档发布实际可读取的类型，共享的客户端解析器只依赖引用格式。
+    override: ({ zodSchema, jsonSchema }) => {
+      if (zodSchema === businessReferenceKindSchema && businessReferenceReaders.size > 0) {
+        delete jsonSchema.minLength;
+        jsonSchema.enum = [...businessReferenceReaders.keys()];
+      }
+    },
+  }) as Record<string, unknown>;
 
 const describePathParam = (path: string, name: string): string => {
   if (path.startsWith("/api/companions/")) {
@@ -172,10 +183,12 @@ const websocketContracts = {
   },
 };
 
+const toOpenApiPath = (path: string) => path.replace(/:([a-zA-Z]+)/g, "{$1}");
+
 export const buildOpenApiDocument = (version: ServiceVersion = defaultVersion) => {
   const paths: Record<string, Record<string, unknown>> = {};
   for (const endpoint of endpoints) {
-    const openapiPath = endpoint.path.replace(/:([a-zA-Z]+)/g, "{$1}");
+    const openapiPath = toOpenApiPath(endpoint.path);
     const operation: Record<string, unknown> = {
       ...(endpoint.operationId ? { operationId: endpoint.operationId } : {}),
       summary: endpoint.summary,
@@ -258,6 +271,9 @@ export const buildOpenApiDocument = (version: ServiceVersion = defaultVersion) =
     servers: [{ url: "/" }],
     components: { securitySchemes: { bearerAuth: { type: "http", scheme: "bearer" } } },
     paths,
+    "x-business-references": Object.fromEntries(
+      Array.from(businessReferenceReaders, ([kind, reader]) => [kind, { ...reader, path: toOpenApiPath(reader.path) }]),
+    ),
     "x-websocket-contracts": websocketContracts,
   };
 };

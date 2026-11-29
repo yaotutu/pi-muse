@@ -17,6 +17,7 @@ export const capability = {
     endpoints: agendaEndpoints,
     routes: (dependencies) => [{ prefix: "/", app: createAgendaRoutes(dependencies) }],
   },
+  businessReferences: [{ kind: "agenda_item", readOperationId: "getAgendaItem" }],
   subagent: createAgendaSubagent,
   background: createAgendaScheduler,
 } as const satisfies Capability;

@@ -164,7 +164,7 @@ Pi Muse 是**单进程、单用户、单一助手身份、多会话上下文、�
    - 正常序列：`RUN_STARTED` → 多组交替的 `TEXT_MESSAGE_START` / `TEXT_MESSAGE_CONTENT*` / `TEXT_MESSAGE_END` 与 `TOOL_CALL_START` / `TOOL_CALL_ARGS*` / `TOOL_CALL_END` / `TOOL_CALL_RESULT` → 终态二选一（`RUN_FINISHED` 或 `RUN_ERROR`）。同成功 `runId` 幂等重放路径会发出 `MESSAGES_SNAPSHOT`。
    - **富交互端**：`TOOL_CALL_START.toolCallName` 用于工具卡片匹配渲染；受控/隐藏策略下的工具可能不发送增量参数甚至整组工具事件，且 `TOOL_CALL_RESULT.content` 已由服务端脱敏/摘要，直接按契约渲染即可。
    - **事项回执**：日程子代理保存成功后，本轮会在终态前额外推送一条 `CUSTOM` 事件（`name: "agenda_receipt"`），`value` 是回执快照。同一份回执也会写进 发起操作的会话历史助手消息的 `agendaReceipt` 字段，两处按回执 `id` 去重，只展示一张卡片；卡片上的时间是保存当时的快照，查看或修改事项一律按 `itemId` 回读权威状态。
-   - **聊天业务引用**：`CUSTOM business_references` 携带对应助手消息的完整正文和已确认引用。按消息 ID 对齐，用事件正文更新流式文本，再以 UTF-16 位置绑定入口。实时流结束或重连后，从权威历史恢复同一引用。`agenda_item` 使用事项详情接口回读。图形客户端按受支持的对象类型和 ID，在当前连接权限下回读记录并在聊天上方预览，用户选择查看详情时打开对应业务视图。无对应视图或无有效引用时保留正文，语音端可直接使用正文。接入约束见[聊天业务引用](capability-development.md#聊天业务引用)。
+   - **聊天业务引用**：`CUSTOM business_references` 携带对应助手消息的完整正文和已确认引用。按消息 ID 对齐，用事件正文更新流式文本，再以 UTF-16 位置绑定入口。实时流结束或重连后，从权威历史恢复同一引用。`/openapi.json` 的 `x-business-references` 按引用类型提供 `path` 和 `idParameter`。把 URL 编码后的引用 ID 填入路径参数，按该 GET 操作的权限和响应契约读取。`agenda_item` 对应 `GET /api/agenda/items/{id}`。图形客户端按受支持的对象类型和 ID，在当前连接权限下回读记录并在聊天上方预览，用户选择查看详情时打开对应业务视图。无对应视图或无有效引用时保留正文，语音端可直接使用正文。接入约束见[聊天业务引用](capability-development.md#聊天业务引用)。
    - **语音 / 嵌入式端**：流式读取只关注 `TEXT_MESSAGE_CONTENT.delta`（可按句分段送入端侧 TTS 降低首字延迟）、`RUN_FINISHED` 和 `RUN_ERROR` 即可；忽略工具增量细节即可安全工作。
    - **重要**：本流只包含主助手执行输出，子代理（`subagent`）和底层模型思维过程不会把内部原始流嵌套进来。
 3. **停止（Stop）与收尾**：

@@ -9,15 +9,18 @@ import type { SqliteModule } from "../storage/sqlite-modules.js";
 
 export type CapabilityBackground = { start: () => void; close: () => Promise<void> };
 
+type CapabilityHttp = {
+  routes: (dependencies: HttpDependencies) => readonly { prefix: string; app: Hono }[];
+  endpoints: readonly EndpointSpec[];
+};
+
+type BusinessReferenceDeclaration = { kind: string; readOperationId: string };
+
 export type Capability = {
   id: string;
   // 各模块的工厂参数由宿主显式传入，保留每个工厂的精确签名。
   createService: (...args: never[]) => object;
   optional?: true;
-  http?: {
-    routes: (dependencies: HttpDependencies) => readonly { prefix: string; app: Hono }[];
-    endpoints: readonly EndpointSpec[];
-  };
   tools?: {
     names: readonly [string, ...string[]];
     order?: number;
@@ -28,4 +31,7 @@ export type Capability = {
   subagent?: (dependencies: BuiltinSubagentsDeps) => SubagentRegistration;
   sqlite?: { schema: SqliteModule; createRepository: (...args: never[]) => object };
   background?: (...args: never[]) => CapabilityBackground;
-};
+} & (
+  | { http?: CapabilityHttp; businessReferences?: never }
+  | { http: CapabilityHttp; businessReferences: readonly BusinessReferenceDeclaration[] }
+);

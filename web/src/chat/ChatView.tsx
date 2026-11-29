@@ -1,5 +1,4 @@
 import { Fragment, useEffect, useLayoutEffect, useRef, useState } from "react";
-import type { BusinessReference } from "../../../src/shared/business-reference.js";
 import type { MessageView, ToolCallView } from "./chat-state";
 import { StreamAggregator, projectHistory } from "./chat-state";
 import {
@@ -110,7 +109,8 @@ const ReferenceText = ({ message, actions }: { message: MessageView; actions: Re
   </p>;
 };
 
-export type ReferenceActions = Partial<Record<BusinessReference["kind"], (reference: BusinessReference) => void>>;
+type DisplayedReference = NonNullable<MessageView["references"]>[number];
+export type ReferenceActions = Partial<Record<string, (reference: DisplayedReference) => void>>;
 
 const MessageBubble = ({
   message,

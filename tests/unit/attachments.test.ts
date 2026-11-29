@@ -127,7 +127,7 @@ test("history projects original text plus per-attachment images and no duplicate
       { type: "image", data: "eHk=", mimeType: "image/png" },
     ],
   });
-  const history = projectConversationHistory(manager.getBranch());
+  const history = projectConversationHistory(manager.getBranch(), () => false);
   assert.equal(history.length, 1);
   const userHistory = history[0] as Extract<HistoryMessage, { role: "user" }>;
   assert.equal(userHistory.content, "");

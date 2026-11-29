@@ -22,7 +22,7 @@ test("notification alone persists a new pi session and survives reopen without m
   t.after(async () => {
     try { await managed.close(); } finally { await rm(root, { recursive: true, force: true }); }
   });
-  const { history } = await createSessionHistory(layout, "main");
+  const { history } = await createSessionHistory(layout, "main", () => false);
   const repository = createMessageFeedbackRepository(managed);
   const make = (port: typeof history) => createConversation({ configured: false, runTimeoutMs: 1000 }, {
     history: port,
@@ -42,7 +42,7 @@ test("notification alone persists a new pi session and survives reopen without m
   assert.equal(files.length, 1);
   const persisted = await readFile(join(directory, files[0]!), "utf8");
   assert.match(persisted, /server-notification/);
-  const reopened = await createSessionHistory(layout, "main");
+  const reopened = await createSessionHistory(layout, "main", () => false);
   assert.deepEqual(reopened.history.history(), [{ id: "stable-notification", role: "assistant", content: "📋 服务端任务完成事实" }]);
   // 标准 pi 上下文也可见服务端事实，不需要伪造用户请求去让模型重述。
   assert.ok(reopened.manager.buildSessionContext().messages.some((message) => JSON.stringify(message).includes("服务端任务完成事实")));
@@ -56,7 +56,7 @@ test("notification alone persists a new pi session and survives reopen without m
 test("server facts keep independent IDs instead of merging into adjacent model replies", async (t) => {
   const root = await mkdtemp(join(tmpdir(), "personal-bot-notification-"));
   t.after(() => rm(root, { recursive: true, force: true }));
-  const { manager, history } = await createSessionHistory(createDataLayout(root), "main");
+  const { manager, history } = await createSessionHistory(createDataLayout(root), "main", () => false);
   manager.appendCustomEntry(TURN_ENTRY_TYPE, { runId: "run", userId: "user", assistantId: "assistant-run", text: "question" });
   const { personalBotNotificationId: _id, ...assistant } = createNotificationMessage({ id: "unused", text: "answer" });
   manager.appendMessage({ ...assistant, provider: "personal", model: "test" });
@@ -71,7 +71,7 @@ test("retrying a failed model turn preserves later independent task notification
   const root = await mkdtemp(join(tmpdir(), "personal-bot-notification-"));
   t.after(() => rm(root, { recursive: true, force: true }));
   const layout = createDataLayout(root);
-  const { manager, history } = await createSessionHistory(layout, "main");
+  const { manager, history } = await createSessionHistory(layout, "main", () => false);
   history.appendTurn({ runId: "failed-run", userId: "question", assistantId: "answer", text: "question" });
   manager.appendMessage({ role: "user", content: "question", timestamp: Date.now() });
   const { personalBotNotificationId: _id, ...assistant } = createNotificationMessage({ id: "unused", text: "partial reply" });
@@ -81,6 +81,6 @@ test("retrying a failed model turn preserves later independent task notification
   history.omitTurn("failed-run");
   assert.deepEqual(history.history(), [{ id: "task-fact", role: "assistant", content: "task result" }]);
   assert.ok(manager.buildSessionContext().messages.some((message) => JSON.stringify(message).includes("task result")));
-  const reopened = await createSessionHistory(layout, "main");
+  const reopened = await createSessionHistory(layout, "main", () => false);
   assert.deepEqual(reopened.history.history(), history.history());
 });

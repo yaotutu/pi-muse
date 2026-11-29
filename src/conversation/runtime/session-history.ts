@@ -39,6 +39,7 @@ const hasSessionFile = async (dir: string): Promise<boolean> => {
 export const createSessionHistory = async (
   layout: DataLayout,
   sessionId: string,
+  supportsReference: (kind: string) => boolean,
   presentation?: ToolPresentation,
   initialPiSessionId?: string,
 ) => {
@@ -57,7 +58,7 @@ export const createSessionHistory = async (
   const history: ConversationHistoryPort = {
     piSessionId: () => manager.getSessionId(),
     history: () => {
-      const projected = projectConversationHistory(manager.getBranch());
+      const projected = projectConversationHistory(manager.getBranch(), supportsReference);
       return presentation ? presentation.presentHistory(projected) : projected;
     },
     messageFacts: () => projectMessageFacts(manager.getBranch()),

@@ -74,7 +74,18 @@ test("agenda references are bound to their own runs and remain stable in history
   assert.deepEqual(references.map(({ id, text }) => [id, text]), [
     [second.id, `${same1.title}（事项 2）`], [milk.id, milk.title], [first.id, `${same1.title}（事项 1）`],
   ]);
-  for (const reference of references) assert.equal(content.slice(reference.start, reference.end), reference.text);
+  const spec = await (await request("/openapi.json")).json();
+  assert.deepEqual(spec["x-business-references"].agenda_item, {
+    moduleId: "agenda", operationId: "getAgendaItem", path: "/api/agenda/items/{id}", idParameter: "id",
+  });
+  for (const { kind, id, start, end, text } of references) {
+    assert.equal(content.slice(start, end), text);
+    const reader = spec["x-business-references"][kind];
+    assert.equal(spec.paths[reader.path].get.operationId, reader.operationId);
+    const response = await request(reader.path.replace(`{${reader.idParameter}}`, encodeURIComponent(id)));
+    assert.equal(response.status, 200);
+    assert.equal(agendaItemView.parse(await response.json()).id, id);
+  }
   const from = (messages: Awaited<ReturnType<typeof snapshot>>["messages"]) => messages.find((message) => message.id === messageId);
   assert.deepEqual(from((await snapshot()).messages)?.references, references);
   const replay = await readEvents(await request("/api/conversation/run", "POST", input));

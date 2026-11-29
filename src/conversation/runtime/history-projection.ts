@@ -11,7 +11,7 @@ import {
   type ConversationResult,
   type ConversationTurn,
 } from "../domain/types.js";
-import { BUSINESS_REFERENCE_KINDS, referencesMatchContent, type BusinessReference } from "../../shared/business-reference.js";
+import { referencesMatchContent, type BusinessReference } from "../../shared/business-reference.js";
 import type { ConversationAttachmentView } from "../domain/attachments.js";
 import type { MessageExecutionFact } from "../messages/types.js";
 import type { DreamMessage } from "../../modules/dream/domain/types.js";
@@ -105,6 +105,7 @@ const attachmentsWithHistoryImages = (
  */
 export const projectConversationHistory = (
   branch: readonly SessionEntry[],
+  supportsReference: (kind: string) => boolean,
 ): ConversationHistory => {
   const omitted = new Set(
     branch
@@ -134,7 +135,7 @@ export const projectConversationHistory = (
       const result = entry.data as ConversationResult;
       if (result.runId === turn.runId && merged.id === turn.assistantId && result.status === "completed") {
         // 历史记录可包含已下线的引用类型，保留正文和仍受支持的引用。
-        const references = result.references?.filter((reference) => BUSINESS_REFERENCE_KINDS.includes(reference.kind));
+        const references = result.references?.filter((reference) => supportsReference(reference.kind));
         if (references?.length && referencesMatchContent(merged.content, references)) merged.references = references;
       }
     }

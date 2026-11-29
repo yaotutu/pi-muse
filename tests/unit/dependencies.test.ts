@@ -5,6 +5,8 @@ import { resolve, relative, dirname, join, posix } from "node:path";
 import { pathToFileURL } from "node:url";
 import ts from "typescript";
 import { loadPrompt } from "../../src/agent/prompts/loader.js";
+import { z } from "zod";
+import { collectBusinessReferenceReaders } from "../../src/modules/business-references.js";
 import { capabilities } from "../../src/modules/catalog.js";
 import type { Capability } from "../../src/modules/contract.js";
 import { mainSqliteModules } from "../../src/storage/sqlite-registry.js";
@@ -116,6 +118,36 @@ test("every capability directory is registered through its public entry", async 
       assert.doesNotThrow(() => loadPrompt(promptPath), `${entry}: could not load ${promptPath}`);
     }
   }
+});
+
+test("business references require a unique detail operation owned by their module", () => {
+  const agenda = capabilities.agenda;
+  const [reference] = agenda.businessReferences;
+  const detail = agenda.http.endpoints.find((endpoint) => endpoint.operationId === reference.readOperationId)!;
+  assert.deepEqual(collectBusinessReferenceReaders([agenda]).get(reference.kind), {
+    moduleId: "agenda", operationId: "getAgendaItem", path: "/api/agenda/items/:id", idParameter: "id",
+  });
+
+  const { http, ...withoutHttp } = agenda;
+  // @ts-expect-error 声明聊天引用时，类型要求同一模块提供 HTTP。
+  const missingHttp: Capability = withoutHttp;
+  const otherModule = { ...agenda, id: "other", http: { ...http, endpoints: [] } };
+  for (const invalid of [missingHttp, otherModule]) {
+    assert.throws(() => collectBusinessReferenceReaders([invalid]),
+      /businessReferences agenda_item: getAgendaItem must name one HTTP operation in the same module/);
+  }
+  for (const invalid of [
+    { ...detail, method: "patch" as const },
+    { ...detail, path: "/api/agenda/items" },
+    { ...detail, path: "/api/agenda/items/:scope/:id" },
+    { ...detail, query: z.object({ scope: z.string() }) },
+  ]) {
+    const module = { ...agenda, http: { ...http, endpoints: [invalid] } };
+    assert.throws(() => collectBusinessReferenceReaders([module]),
+      /src\/modules\/agenda\/index\.ts: businessReferences agenda_item: getAgendaItem must be a GET/);
+  }
+  assert.throws(() => collectBusinessReferenceReaders([agenda, { ...agenda, id: "other" }]),
+    /src\/modules\/other\/index\.ts: businessReferences agenda_item: duplicate kind already registered by agenda/);
 });
 
 test("production imports use capability public entries and contracts", async () => {

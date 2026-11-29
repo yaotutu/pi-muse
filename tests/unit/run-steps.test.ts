@@ -132,7 +132,7 @@ test("createSessionHistory tolerates legacy pi-muse.activity entries and normali
   const dir = await mkdtemp(join(tmpdir(), "pi-muse-legacy-jsonl-"));
   t.after(() => rm(dir, { recursive: true, force: true }));
   const layout = createDataLayout(dir);
-  const { manager, history } = await createSessionHistory(layout, "main");
+  const { manager, history } = await createSessionHistory(layout, "main", () => false);
   history.appendNotification({ id: "seed-msg", text: "seed fact" });
   manager.appendCustomEntry("pi-muse.activity", { id: "act-1", status: "completed" });
   manager.appendCustomEntry(AGENT_STATUS_ENTRY_TYPE, {
@@ -153,7 +153,7 @@ test("createSessionHistory tolerates legacy pi-muse.activity entries and normali
     revision: 2,
   });
 
-  const reopened = await createSessionHistory(layout, "main");
+  const reopened = await createSessionHistory(layout, "main", () => false);
   const statuses = reopened.history.sessionStatuses?.() ?? [];
   assert.equal(statuses.length, 1);
   assert.equal(statuses[0].runId, "legacy-run");
@@ -215,7 +215,7 @@ test("pruneJunkAgentStatusFromJsonlFile physically deletes legacy junk while kee
   const dir = await mkdtemp(join(tmpdir(), "pi-muse-prune-jsonl-"));
   t.after(() => rm(dir, { recursive: true, force: true }));
   const layout = createDataLayout(dir);
-  const { manager, history } = await createSessionHistory(layout, "main");
+  const { manager, history } = await createSessionHistory(layout, "main", () => false);
   history.appendNotification({ id: "msg-before", text: "first message" });
   manager.appendCustomEntry(AGENT_STATUS_ENTRY_TYPE, {
     sessionId: "main", runId: "junk-legacy", source: "chat", jobId: null,
@@ -247,7 +247,7 @@ test("pruneJunkAgentStatusFromJsonlFile physically deletes legacy junk while kee
   assert.doesNotMatch(content, /junk-legacy|junk-plain/);
   assert.match(content, /keep-tool/);
 
-  const reopened = await createSessionHistory(layout, "main");
+  const reopened = await createSessionHistory(layout, "main", () => false);
   assert.equal(reopened.history.history().length, 2);
   const statuses = reopened.history.sessionStatuses?.() ?? [];
   assert.equal(statuses.length, 1);

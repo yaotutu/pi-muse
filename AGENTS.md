@@ -7,7 +7,7 @@
 | 路径 | 职责 |
 | --- | --- |
 | `src/index.ts`、`src/bootstrap/`、`src/config/` | 启动与退出、依赖装配、配置定义和校验。 |
-| `src/modules/<name>/` | 按能力维护业务规则、存储、API、工具、Skill 与提示词，见[能力模块开发规范](docs/capability-development.md)。 |
+| `src/modules/<name>/` | 按能力维护业务规则、存储、API、工具、Skill 与提示词，新模块从[功能模块开发指南](docs/capability-development.md)开始。 |
 | `src/conversation/` | 聊天、会话、消息与反馈、pi 历史投影、运行状态及 AG-UI。 |
 | `src/agent/` | SDK 装配、工具授权、Skill、MCP、Subagent 和模型追踪。 |
 | `src/workspace/`、`src/approvals/`、`src/releases/` | 工作区文件与连接事件、审批、Android 更新镜像及各自接口。 |

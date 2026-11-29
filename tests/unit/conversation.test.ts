@@ -1,3 +1,4 @@
+import { supportsBusinessReference } from "../../src/modules/catalog.js";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { SessionManager } from "@earendil-works/pi-coding-agent";
@@ -49,7 +50,7 @@ test("history projection merges assistant segments with stable IDs and tool link
   manager.appendMessage(assistant([{ type: "text", text: "second" }]));
   const branch = manager.getBranch();
   const before = structuredClone(branch);
-  assert.deepEqual(projectConversationHistory(branch), [
+  assert.deepEqual(projectConversationHistory(branch, supportsBusinessReference), [
     user,
     { id: turn.assistantId, role: "assistant", content: "first\n\nsecond", toolCalls: [{ id: "call-id", type: "function", function: { name: "currentTime", arguments: '{"zone":"UTC"}' } }] },
     { id: "tool-call-id", role: "tool", content: "result", toolCallId: "call-id" },
@@ -68,7 +69,7 @@ test("history keeps text and active links when a saved reference type has been r
     runId: turn.runId, status: "completed",
     references: [{ kind: "goal", id: "old-goal", text: "Old goal", start: 0, end: 8 }, agenda],
   });
-  assert.deepEqual(projectConversationHistory(manager.getBranch()), [
+  assert.deepEqual(projectConversationHistory(manager.getBranch(), supportsBusinessReference), [
     user, { id: turn.assistantId, role: "assistant", content, references: [agenda] },
   ]);
 });
@@ -81,7 +82,7 @@ test("history projection respects omissions and retains old turns across compact
   const visible = manager.appendMessage({ role: "user", content: turn.text, timestamp: 2 });
   manager.appendCompaction("summary", visible, 100);
   manager.appendMessage(assistant([{ type: "text", text: "visible reply" }]));
-  assert.deepEqual(projectConversationHistory(manager.getBranch()), [user, { id: turn.assistantId, role: "assistant", content: "visible reply" }]);
+  assert.deepEqual(projectConversationHistory(manager.getBranch(), supportsBusinessReference), [user, { id: turn.assistantId, role: "assistant", content: "visible reply" }]);
 });
 
 test("records preserve turn order and the latest result for each run", () => {

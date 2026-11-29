@@ -1685,7 +1685,7 @@ test("workspace write and edit apply directly without blocking approval", {
 // 直接预置 pi 用户历史，避免上百次模型调用；检查累计历史不再进入发送请求体。
 test("history larger than 1 MiB still accepts a small incremental turn and rejects full-history bodies", async (t) => {
   const h = await harness(10000, { model: { contextWindow: 2_000_000, maxTokens: 1000 } }, async ({ dataDir }) => {
-    const { manager, history } = await createSessionHistory(createDataLayout(dataDir), "main");
+    const { manager, history } = await createSessionHistory(createDataLayout(dataDir), "main", () => false);
     manager.appendMessage({ role: "user", content: "large historical question: " + "x".repeat(1_100_000), timestamp: Date.now() });
     // pi 在首条 assistant 到来时落盘；用真实通知写法完成预置，不另建历史存储。
     history.appendNotification({ id: "seed-response", text: "Seed history is ready." });
