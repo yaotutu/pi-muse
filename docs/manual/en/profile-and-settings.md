@@ -32,6 +32,8 @@ The client has no management page for assistant profile, goals, long-term memory
 
 Pi Muse does not ask for a second approval when executing MCP tools. Enable only servers you trust. The server returns the names of environment variables and custom HTTP headers, not their saved values. Disabling or deleting a server globally affects all chats and subagents using it.
 
+If a save or other action times out or loses its connection, Android reads the current server configuration again. Check the list and public fields before deciding whether to retry. When replacing a connection, the app keeps the form open if it cannot verify protected values.
+
 ## Assistant and User Profile {#assistant-and-user-profile}
 
 The client currently has no assistant profile page. The assistant name, tone, persona, and user profile stay on the server and are maintained through these interfaces:

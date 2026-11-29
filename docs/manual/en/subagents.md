@@ -34,3 +34,5 @@ The server exposes all registered subagents via `GET /api/subagents`, `GET /api/
 The Agenda Assistant has a fixed tool set (item search, create, update, reminder management, and the current-time query) and does not support MCP bindings; the other subagents can still opt in.
 
 To edit explicit SMS rules, edit the SMS domain instructions under 「设置 → Subagent」 (Settings → Subagent), read and write `subagents/sms/AGENTS.md` through `/api/information/preferences`, or ask the assistant in chat to propose an update.
+
+If a settings request times out or loses its connection, Android reloads the current Subagent. An instruction draft stays in the editor if it differs from the saved text.
