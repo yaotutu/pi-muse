@@ -17,7 +17,7 @@ const execute = async (options: LiveOptions) => {
 
   const raw = JSON.parse(await readFile(options.configPath, "utf8")) as {
     model?: unknown;
-    tools?: { browser?: { executablePath?: string; cdpUrl?: string } };
+    tools?: { browser?: { cdpUrl?: string } };
   };
   const model = createConfig({ server: { host: "127.0.0.1" }, model: raw.model });
   if (!model.configured || !model.baseUrl || !model.modelId) {
@@ -105,7 +105,6 @@ const execute = async (options: LiveOptions) => {
         browser: {
           enabled: true,
           allowPrivateTargets: true,
-          executablePath: raw.tools?.browser?.executablePath,
           cdpUrl: raw.tools?.browser?.cdpUrl,
         },
       },

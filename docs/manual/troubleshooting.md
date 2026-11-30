@@ -66,7 +66,7 @@
 
 ## 真实浏览器无法打开 {#browser-cannot-open}
 
-客户端或手机可通过 `POST /api/browser/viewer-ticket` 换取一次性票据进入 `/browser`（或直接访问 `/browser`），无需配置独立 VNC 端口。若提示未启用或无法启动，请检查服务端是否开启 `tools.browser.enabled`、宿主机/容器内 `google-chrome` 或 `tools.browser.cdpUrl` 是否就绪；若通过 HTTPS 反向代理访问，需确保 `/ws/browser` 转发并保留 WebSocket Upgrade 头（详情见[真实浏览器指南](browser.md)）。
+客户端或手机可通过 `POST /api/browser/viewer-ticket` 换取一次性票据进入唯一操控页 `/browser`（也可直接访问该 URL；手机横屏使用），无需配置独立 VNC 端口。浏览器为附着模式：接口报 `BROWSER_UNAVAILABLE`（503）表示 `tools.browser.cdpUrl` 未配置或目标 Chrome 未启动——先运行 `scripts/attach-browser-chrome.sh` 拉起 Chrome 再重试；Chrome 重启后下一次操作会自动重附着，无需重启服务。若通过 HTTPS 反向代理访问，需确保 `/ws/browser` 转发并保留 WebSocket Upgrade 头（详情见[真实浏览器指南](browser.md)）。
 
 ## 应用更新检查或安装失败 {#app-update-failed}
 

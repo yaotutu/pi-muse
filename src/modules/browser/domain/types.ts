@@ -10,6 +10,7 @@ export class BrowserError extends Error {
       | "HANDOFF_NOT_FOUND"
       | "PAYLOAD_TOO_LARGE"
       | "STALE_REF"
+      | "BROWSER_UNAVAILABLE"
       | "BROWSER_FAILED",
     message: string,
   ) {

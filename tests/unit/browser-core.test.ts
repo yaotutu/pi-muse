@@ -1,9 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { mkdtemp, rm } from "node:fs/promises";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
-import type { BrowserContext, Page } from "playwright-core";
+import type { Browser, Page } from "playwright-core";
 import { createPlaywrightBrowserDriver } from "../../src/modules/browser/driver/playwright-driver.js";
 import { createBrowserService } from "../../src/modules/browser/domain/browser-service.js";
 import { BrowserError } from "../../src/modules/browser/domain/types.js";
@@ -101,6 +98,8 @@ const createDriverHarness = (initialTabs: BrowserTab[] = [tab("one", true)]) => 
   let frameListener: ((frame: BrowserFrame) => void) | undefined;
   const startCalls: string[] = [];
   const stopCalls: string[] = [];
+  /** 投屏启停的先后顺序：视口切换必须先停旧投屏再开新投屏。 */
+  const castCalls: string[] = [];
   const inputCalls: { tabId: string; event: unknown }[] = [];
   const actCalls: { tabId: string; step: BrowserActStep }[] = [];
   let closeCalls = 0;
@@ -152,8 +151,8 @@ const createDriverHarness = (initialTabs: BrowserTab[] = [tab("one", true)]) => 
       };
     },
     wait: async () => ({ ok: true, waited: "delay" }),
-    startScreencast: async (tabId) => { startCalls.push(tabId); },
-    stopScreencast: async (tabId) => { stopCalls.push(tabId); },
+    startScreencast: async (tabId) => { startCalls.push(tabId); castCalls.push(`start:${tabId}`); },
+    stopScreencast: async (tabId) => { stopCalls.push(tabId); castCalls.push(`stop:${tabId}`); },
     listUploads: async () => [],
     setUploadFiles: async () => undefined,
     cancelUpload: async () => undefined,
@@ -165,6 +164,7 @@ const createDriverHarness = (initialTabs: BrowserTab[] = [tab("one", true)]) => 
     driver,
     startCalls,
     stopCalls,
+    castCalls,
     inputCalls,
     actCalls,
     closeCalls: () => closeCalls,
@@ -386,6 +386,42 @@ test("a new viewer immediately receives the latest static frame", async (t) => {
   assert.deepEqual(receivedFrameIds(second.frames), [1, 2]);
 });
 
+test("a viewport switch stops the old cast before reopening it on the new viewport", async (t) => {
+  const harness = createDriverHarness();
+  const service = createBrowserService(harness.driver, downloadStore);
+  t.after(() => service.close());
+
+  // 客户端接入后会开一次投屏。
+  const client = new TestClient();
+  await attachReady(service, client);
+  assert.deepEqual(harness.castCalls, ["start:one"]);
+
+  // 视口切换：先停旧投屏（此后不会再有旧尺寸画面），再按新视口重开。
+  await service.setViewport({ preset: "mobile", width: 390, height: 700, mobile: true });
+  assert.deepEqual(harness.castCalls, ["start:one", "stop:one", "start:one"]);
+});
+
+test("a client that has not confirmed the previous frame still converges to the newest frame", async (t) => {
+  const harness = createDriverHarness();
+  const service = createBrowserService(harness.driver, downloadStore);
+  t.after(() => service.close());
+  const client = new TestClient();
+  const attached = await attachReady(service, client);
+
+  harness.emitFrame(frame(1, "one"));
+  await waitFor(() => client.frames.length === 1, "first frame");
+
+  // 客户端尚未确认第一帧时又来一帧：最新画面不能被丢掉，
+  // 否则画面会停在旧尺寸甚至停在空白。
+  harness.emitFrame(frame(2, "one"));
+  await new Promise<void>((resolve) => setImmediate(resolve));
+  assert.deepEqual(receivedFrameIds(client.frames), [1]);
+
+  attached.handleMessage(JSON.stringify({ type: "frame_ack", frameId: 1, sessionId: "1" }));
+  await waitFor(() => client.frames.length === 2, "queued frame flushed after ack");
+  assert.deepEqual(receivedFrameIds(client.frames), [1, 2]);
+});
+
 test("slow viewer backpressure does not block another viewer", async (t) => {
   const harness = createDriverHarness();
   const service = createBrowserService(harness.driver, downloadStore);
@@ -430,10 +466,19 @@ test("tab switch discards old pending frame and reconnect restarts screencast", 
   await new Promise<void>((resolve) => setImmediate(resolve));
   assert.deepEqual(receivedFrameIds(first.frames), [1, 2]);
 
+  // 确认期间到达的最新画面会被保留并在确认后补发，而不是被丢弃：
+  // 静态页面不会再有后续帧，丢弃就会永远停在旧画面上。
   firstAttached.handleMessage(JSON.stringify({ type: "frame_ack", frameId: 2, sessionId: "2" }));
+  await waitFor(() => first.frames.length === 3, "queued frame flushed after ack");
+  assert.deepEqual(receivedFrameIds(first.frames), [1, 2, 3]);
+
   harness.emitFrame(frame(4, "two"));
-  await waitFor(() => first.frames.length === 3, "new frame after current ack");
-  assert.deepEqual(receivedFrameIds(first.frames), [1, 2, 4]);
+  await new Promise<void>((resolve) => setImmediate(resolve));
+  assert.deepEqual(receivedFrameIds(first.frames), [1, 2, 3]);
+
+  firstAttached.handleMessage(JSON.stringify({ type: "frame_ack", frameId: 3, sessionId: "3" }));
+  await waitFor(() => first.frames.length === 4, "new frame after current ack");
+  assert.deepEqual(receivedFrameIds(first.frames), [1, 2, 3, 4]);
 
   firstAttached.detach();
   await waitFor(() => harness.stopCalls.includes("two"), "stop after last viewer detaches");
@@ -582,6 +627,7 @@ class FakePage {
   url() { return "about:blank"; }
   async title() { return "about:blank"; }
   mainFrame() { return this; }
+  async addInitScript() { return undefined; }
   async evaluate() { return this.visibility; }
   async bringToFront() { this.context.activatePage(this); }
   async close() { this.emit("close"); }
@@ -730,70 +776,98 @@ class FakeContext {
   }
 }
 
+class FakeBrowser {
+  readonly listeners = new Map<string, Set<(...args: any[]) => void>>();
+
+  constructor(private readonly context: FakeContext) {}
+
+  contexts() { return [this.context]; }
+
+  on(event: string, listener: (...args: any[]) => void) {
+    const listeners = this.listeners.get(event) ?? new Set();
+    listeners.add(listener);
+    this.listeners.set(event, listeners);
+  }
+
+  emit(event: string, ...args: any[]) {
+    for (const listener of this.listeners.get(event) ?? []) listener(...args);
+  }
+
+  // 附着模式语义：close 只断开连接（对外表现为 disconnected），不关闭外部 Chrome。
+  async close() { this.emit("disconnected"); }
+}
+
 const createFakePlaywright = async () => {
-  const directory = await mkdtemp(join(tmpdir(), "pimuse-browser-core-"));
   const contexts: FakeContext[] = [];
-  const launches: { profileDir: string; options: any }[] = [];
+  const browsers: FakeBrowser[] = [];
   const driver = createPlaywrightBrowserDriver({
-    profileDir: directory,
+    cdpUrl: "http://127.0.0.1:9222",
     allowPrivateTargets: true,
     timeoutMs: 1000,
   }, {
-    launchPersistentContext: async (profileDir, options) => {
+    connectOverCDP: async () => {
       const context = new FakeContext();
       contexts.push(context);
-      launches.push({ profileDir, options });
-      return context as unknown as BrowserContext;
+      const browser = new FakeBrowser(context);
+      browsers.push(browser);
+      return browser as unknown as Browser;
     },
   });
   return {
-    directory,
     contexts,
-    launches,
+    browsers,
     driver,
-    cleanup: () => rm(directory, { recursive: true, force: true }),
   };
 };
 
-test("driver clears a closed context and can start again explicitly", async (t) => {
-  const previousWindowSize = process.env.BROWSER_WINDOW_SIZE;
-  process.env.BROWSER_WINDOW_SIZE = "1440x900";
+test("driver re-attaches after the attached Chrome disconnects", async (t) => {
   const fake = await createFakePlaywright();
   t.after(async () => {
     await fake.driver.close();
-    await fake.cleanup();
-    if (previousWindowSize === undefined) delete process.env.BROWSER_WINDOW_SIZE;
-    else process.env.BROWSER_WINDOW_SIZE = previousWindowSize;
   });
   const tabsEvents: BrowserTab[][] = [];
   fake.driver.onTabsChanged?.((tabs) => tabsEvents.push(tabs));
 
   const initial = await fake.driver.listTabs();
-  assert.equal(fake.launches.length, 1);
-  assert.deepEqual(fake.launches[0]!.options.viewport, { width: 1280, height: 800 });
-  assert.equal(fake.launches[0]!.options.handleSIGINT, false);
-  assert.equal(fake.launches[0]!.options.handleSIGTERM, false);
-  assert.equal(fake.launches[0]!.options.handleSIGHUP, false);
+  assert.equal(fake.browsers.length, 1);
 
-  fake.contexts[0]!.emit("close");
+  fake.browsers[0]!.emit("disconnected");
   assert.deepEqual(tabsEvents.at(-1), []);
   const afterCrash = await fake.driver.newTab();
-  assert.equal(fake.launches.length, 2);
+  assert.equal(fake.browsers.length, 2);
   assert.notEqual(afterCrash.id, initial[0]!.id);
 
   await fake.driver.close();
   assert.deepEqual(tabsEvents.at(-1), []);
   await fake.driver.start();
   const afterExplicitStart = await fake.driver.listTabs();
-  assert.equal(fake.launches.length, 3);
+  assert.equal(fake.browsers.length, 3);
   assert.notEqual(afterExplicitStart[0]!.id, afterCrash.id);
+});
+
+test("driver reports BROWSER_UNAVAILABLE without cdpUrl or against an unreachable endpoint", async (t) => {
+  const unconfigured = createPlaywrightBrowserDriver({ allowPrivateTargets: true, timeoutMs: 1000 });
+  await assert.rejects(() => unconfigured.listTabs(), (error: unknown) => {
+    assert.ok(error instanceof BrowserError);
+    assert.equal(error.code, "BROWSER_UNAVAILABLE");
+    return true;
+  });
+  const unreachable = createPlaywrightBrowserDriver({
+    cdpUrl: "http://127.0.0.1:1",
+    allowPrivateTargets: true,
+    timeoutMs: 2000,
+  });
+  await assert.rejects(() => unreachable.listTabs(), (error: unknown) => {
+    assert.ok(error instanceof BrowserError);
+    assert.equal(error.code, "BROWSER_UNAVAILABLE");
+    return true;
+  });
 });
 
 test("listTabs follows native tab metadata when every DOM page is visible", async (t) => {
   const fake = await createFakePlaywright();
   t.after(async () => {
     await fake.driver.close();
-    await fake.cleanup();
   });
   const tabsEvents: BrowserTab[][] = [];
   fake.driver.onTabsChanged?.((tabs) => tabsEvents.push(tabs));
@@ -818,7 +892,6 @@ test("newTab brings the real page to front before native tab probing", async (t)
   const fake = await createFakePlaywright();
   t.after(async () => {
     await fake.driver.close();
-    await fake.cleanup();
   });
 
   const [first] = await fake.driver.listTabs();
@@ -835,7 +908,6 @@ test("listTabs gracefully falls back when native tab metadata is missing", async
   const fake = await createFakePlaywright();
   t.after(async () => {
     await fake.driver.close();
-    await fake.cleanup();
   });
   await fake.driver.start();
   fake.contexts[0]!.nativeMetadataAvailable = false;
@@ -849,7 +921,6 @@ test("driver preserves input, viewport, ack and native cast probe lifecycle", as
   const fake = await createFakePlaywright();
   t.after(async () => {
     await fake.driver.close();
-    await fake.cleanup();
   });
   const tabsEvents: BrowserTab[][] = [];
   const frames: BrowserFrame[] = [];
@@ -868,8 +939,6 @@ test("driver preserves input, viewport, ack and native cast probe lifecycle", as
   ]);
 
   await fake.driver.startScreencast(first.id);
-  assert.equal(frames.at(-1)?.width, 1365);
-  assert.equal(frames.at(-1)?.height, 700);
   const cdp = fake.contexts[0]!.cdpFor(fake.contexts[0]!.pagesList[0] as unknown as Page);
   const start = cdp.calls.find((call) => call.method === "Page.startScreencast");
   assert.deepEqual(start?.params, {
@@ -878,14 +947,19 @@ test("driver preserves input, viewport, ack and native cast probe lifecycle", as
     maxWidth: 1365,
     maxHeight: 700,
   });
-  const capture = cdp.calls.find((call) => call.method === "Page.captureScreenshot");
-  assert.deepEqual((capture?.params as any).clip, { x: 0, y: 0, width: 1365, height: 700, scale: 1 });
+  // 投屏不再额外发截图指令：画面由 Chrome 的 screencast 帧提供，
+  // 截图指令在已开投屏的会话上可能一直不返回，会把视口切换和关停流程卡住。
+  assert.equal(cdp.calls.some((call) => call.method === "Page.captureScreenshot"), false);
+  assert.equal(frames.length, 0);
 
   cdp.emit("Page.screencastFrame", {
     data: Buffer.from([0xff, 0xd8, 0xff]).toString("base64"),
     sessionId: 7,
     metadata: { deviceWidth: 1365, deviceHeight: 700, timestamp: 1 },
   });
+  await waitFor(() => frames.length === 1, "screencast frame delivered");
+  assert.equal(frames.at(-1)?.width, 1365);
+  assert.equal(frames.at(-1)?.height, 700);
   await waitFor(
     () => cdp.calls.some((call) => call.method === "Page.screencastFrameAck"),
     "immediate CDP frame ack",
@@ -917,7 +991,6 @@ test("driver keeps a live failed upload retryable and clears detached choosers",
   const fake = await createFakePlaywright();
   t.after(async () => {
     await fake.driver.close();
-    await fake.cleanup();
   });
   let connected = true;
   let failSetFiles = true;

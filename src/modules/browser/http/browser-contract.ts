@@ -47,7 +47,7 @@ export const browserHandoffSchema = z.strictObject({
 
 export const browserStatusResponse = z.strictObject({
   enabled: z.boolean().describe("tools.browser.enabled；false 时 viewerPath 为 null"),
-  running: z.boolean().describe("真实 GUI Chrome 当前是否已启动；查询状态不会触发懒启动"),
+  running: z.boolean().describe("已附着到外部启动的真实 GUI Chrome；查询状态不会触发懒附着"),
   viewerPath: z.string().nullable().describe("同源浏览器操控页路径；enabled 时固定 /browser"),
   tabsCount: z.number().int().min(0).describe("当前已知标签数；未启动时为 0"),
   activeTabId: z.string().nullable().describe("当前激活标签 ID；未启动或无标签时为 null"),
@@ -63,7 +63,7 @@ export const browserViewerTicketResponse = z.strictObject({
 });
 
 export const browserLaunchQuerySchema = z.strictObject({
-  ticket: z.string().min(1).describe("一次性浏览器 viewer ticket"),
+  ticket: z.string().min(1).describe("一次性浏览器 viewer ticket；或配置 tools.browser.viewerTicket 后的固定凭据（可重复使用、永不过期）"),
 });
 
 export const browserLaunchResponse = z.null()
@@ -84,7 +84,7 @@ export const browserNavigationSchema = z.discriminatedUnion("action", [
   z.strictObject({ action: z.literal("reload").describe("重新加载") }),
 ]);
 
-export const browserViewerPageResponse = z.string().describe("服务端自带的响应式真实浏览器操控页 HTML");
+export const browserViewerPageResponse = z.string().describe("服务端自带的唯一真实浏览器操控页 HTML（固定桌面视口外壳，触控/缩放/输入内建）");
 
 const browserFileName = z.string()
   .min(1)

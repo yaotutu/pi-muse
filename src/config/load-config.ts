@@ -79,10 +79,13 @@ const writableSchema = z.object({
 }).strict();
 const browserSchema = z.object({
   enabled: z.boolean().default(true),
-  executablePath: z.string().optional(),
-  // 可选连接外部已启动的真实 Chrome CDP 端点（如 http://127.0.0.1:9222 或 ws://...），
-  // 未设置时由服务端按系统 Chrome / Docker Xvfb Chrome 直接以 headless: false 拉起。
+  // 附着模式（唯一模式）：指向外部以普通方式启动、带远程调试端口的真实 Chrome
+  // （如 http://127.0.0.1:9222，可用 scripts/attach-browser-chrome.sh 拉起）。
+  // 服务端不再自行拉起浏览器；未设置时浏览器工具与操控页返回 BROWSER_UNAVAILABLE。
   cdpUrl: z.string().optional(),
+  // 可选固定操控页启动凭据（如 "redhat"）：/browser/launch?ticket=<值> 可重复使用、永不过期，
+  // 适合把启动链接固定在书签或多台设备；与一次性 viewer ticket 并存。局域网便利凭据，勿用于公网。
+  viewerTicket: z.string().optional(),
   allowPrivateTargets: z.boolean().default(false),
   timeoutMs: positiveInt(120_000, 30_000),
 }).strict();
@@ -263,8 +266,8 @@ export const createConfig = (
   }
   const browser = {
     enabled: file.tools.browser.enabled,
-    executablePath: text(file.tools.browser.executablePath) || undefined,
     cdpUrl,
+    viewerTicket: text(file.tools.browser.viewerTicket) || undefined,
     allowPrivateTargets: file.tools.browser.allowPrivateTargets,
     timeoutMs: file.tools.browser.timeoutMs,
   };

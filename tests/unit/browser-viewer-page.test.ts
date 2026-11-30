@@ -1,11 +1,12 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { runInNewContext } from "node:vm";
-import { browserViewerPage } from "../../src/modules/browser/http/browser-viewer-page.js";
+import { createBrowserViewerPage } from "../../src/modules/browser/http/browser-viewer-page.js";
 
 const extractScript = () => {
-  const match = browserViewerPage.match(/<script>([\s\S]*)<\/script>/);
-  assert.ok(match?.[1], "browserViewerPage must contain inline script");
+  const page = createBrowserViewerPage();
+  const match = page.match(/<script>([\s\S]*)<\/script>/);
+  assert.ok(match?.[1], "viewer page must contain inline script");
   return match[1];
 };
 
@@ -50,6 +51,25 @@ class MockElement {
   oncompositionstart?: () => void;
   oncompositionend?: (event: Record<string, unknown>) => void;
   oninput?: (event: Record<string, unknown>) => void;
+
+  classList = {
+    _set: new Set<string>(),
+    add(name: string) { this._set.add(name); },
+    remove(name: string) { this._set.delete(name); },
+    toggle(name: string, force?: boolean) {
+      const next = force === undefined ? !this._set.has(name) : force;
+      if (next) this._set.add(name); else this._set.delete(name);
+      return next;
+    },
+    contains(name: string) { return this._set.has(name); },
+  };
+  setAttribute(name: string, value: string) {
+    (this as unknown as Record<string, string>)[name] = value;
+  }
+  getAttribute(name: string) {
+    return (this as unknown as Record<string, string>)[name] ?? null;
+  }
+  addEventListener?(_type: string, _fn: () => void): void;
 
   constructor(tag = "div") {
     this.tagName = tag.toUpperCase();
@@ -96,6 +116,17 @@ const encodeBinaryFrame = (meta: object) => {
   return out.buffer;
 };
 
+const readyMessage = (viewport: Record<string, unknown>, tabs?: Array<Record<string, unknown>>) =>
+  JSON.stringify({
+    type: "ready",
+    tabs: tabs ?? [{ id: "tab-1", title: "Home", url: "https://example.test/", active: true, loading: false }],
+    activeTabId: "tab-1",
+    viewport,
+    files: { uploads: [], downloads: [] },
+    handoff: null,
+    frameFormat: "binary",
+  });
+
 const setupViewerHarness = (options: {
   href?: string;
   innerWidth?: number;
@@ -112,6 +143,7 @@ const setupViewerHarness = (options: {
     if (!el) {
       el = new MockElement();
       el.id = id;
+      el.hidden = ["toolDrawer", "drawerBackdrop", "nativeInputBar", "handoffBanner", "handoffDone"].includes(id);
       if (id === "stage") {
         el.clientWidth = options.stageWidth ?? 390;
         el.clientHeight = options.stageHeight ?? 720;
@@ -126,14 +158,16 @@ const setupViewerHarness = (options: {
   };
   for (const id of [
     "status", "loginModal", "loginError", "viewportWrap", "zoomReset",
-    "viewportToggle", "mViewportToggle", "filesBadge", "mFilesBadge", "uploadPrompt",
+    "filesBadge", "uploadPrompt",
     "handoffBanner", "handoffReason", "handoffDone", "back", "forward", "reload", "go",
-    "newTab", "address", "keyboard", "desktopInputToggle", "filesToggle", "mBack", "mForward",
-    "tabsToggle", "keyboardToggle", "gestureToggle", "mFilesToggle", "textInput", "textSend",
-    "keyEnter", "keyBackspace", "keyTab", "keyEsc", "sheetNewTab", "reconnect", "tabs",
-    "mTabsCount", "empty", "canvas", "tabsSheet", "tabsSheetClose", "tabsSheetList",
+    "newTab", "address", "keyboard", "inputToggle", "filesToggle",
+    "gestureToggle", "textInput", "textSend",
+    "keyEnter", "keyBackspace", "keyTab", "keyEsc", "reconnect",
+    "toolHandle", "toolDrawer", "drawerBackdrop", "drawerClose", "inputClose",
+    "tabsList", "empty", "canvas",
     "filesPanel", "filesRefresh", "filesClose", "filesStatus", "uploads", "downloads",
     "uploadPromptOpen", "stage", "tapRipple", "nativeInputBar", "login", "accessKey", "loginSubmit",
+    "secureMark", "pageFrame", "connDot", "emptyText", "emptySpinner", "frameMeta", "gestureLabel",
   ]) {
     ensureEl(id);
   }
@@ -236,11 +270,14 @@ const setupViewerHarness = (options: {
     return { ok: true, status: 200, json: async () => ({ ok: true }) };
   };
 
-  const windowListeners = new Map<string, Array<() => void>>();
+  const windowListeners = new Map<string, Array<(event?: { key?: string }) => void>>();
   const doc = {
-    getElementById: (id: string) => ensureEl(id),
+    // 不按需创建：只有页面 HTML 真正包含的元素才存在，与真实 DOM 语义一致。
+    getElementById: (id: string) => elements.get(id),
     createElement: (tag: string) => new MockElement(tag),
     activeElement: null,
+    visibilityState: "visible",
+    addEventListener: (event: string, fn: () => void) => windowListeners.set(event, [fn]),
     body: new MockElement("body"),
   };
 
@@ -276,13 +313,14 @@ const setupViewerHarness = (options: {
     KeyboardEvent: class { constructor(public type: string, public init: Record<string, unknown>) { Object.assign(this, init); } },
     TextDecoder,
     performance: { now: () => 1000 },
-    setTimeout,
+    AbortController,
+    setTimeout: (fn: () => void, ms: number) => setTimeout(fn, ms).unref(),
     clearTimeout,
     atob,
     btoa,
   });
 
-  return { elements, replacedUrls, fetchCalls, sockets };
+  return { elements, replacedUrls, fetchCalls, sockets, windowListeners, doc };
 };
 
 test("browser viewer strips URL key params, supports silent cookie boot and fallback login modal", async () => {
@@ -294,7 +332,7 @@ test("browser viewer strips URL key params, supports silent cookie boot and fall
   assert.equal(elements.get("loginModal")!.hidden, true);
   assert.equal(sockets.length, 1);
 
-  // When unauthenticated and empty accessKey is rejected, shows login modal and authenticates via POST /api/session
+  // 未登录且空 accessKey 被拒时弹登录框，通过 POST /api/session 认证后自动建流。
   let authed = false;
   const authHarness = setupViewerHarness({
     fetchHandler: (path, init) => {
@@ -336,21 +374,11 @@ test("browser viewer strips URL key params, supports silent cookie boot and fall
   assert.equal(authHarness.sockets.length, 1);
 });
 
-test("browser viewer sends frame_ack with sessionId (not piSessionId) for rendered and inactive frames", async () => {
+test("browser viewer acks every binary frame on arrival (sessionId, no piSessionId), inactive tabs included", async () => {
   const { sockets } = setupViewerHarness();
   await flush();
   const ws = sockets[0]!;
-  ws.onmessage?.({
-    data: JSON.stringify({
-      type: "ready",
-      tabs: [{ id: "tab-1", title: "Home", url: "https://example.test/", active: true, loading: false }],
-      activeTabId: "tab-1",
-      viewport: { preset: "desktop", width: 1280, height: 800, mobile: false },
-      files: { uploads: [], downloads: [] },
-      handoff: null,
-      frameFormat: "binary",
-    }),
-  });
+  ws.onmessage?.({ data: readyMessage({ preset: "desktop", width: 1280, height: 800, mobile: false }) });
 
   ws.onmessage?.({
     data: encodeBinaryFrame({
@@ -362,7 +390,7 @@ test("browser viewer sends frame_ack with sessionId (not piSessionId) for render
       timestamp: 1,
     }),
   });
-  // Inactive tab frame should also ack cleanly with its sessionId
+  // 非活动标签页的迟到帧也要按其 sessionId 干净回执。
   ws.onmessage?.({
     data: encodeBinaryFrame({
       tabId: "tab-other",
@@ -375,20 +403,21 @@ test("browser viewer sends frame_ack with sessionId (not piSessionId) for render
   });
   await flush();
 
+  // 收到即回执：ack 按帧到达顺序同步发出（解码前），携带 sessionId 且不带 piSessionId。
   const acks = ws.sent
     .map((raw) => JSON.parse(raw) as Record<string, unknown>)
     .filter((msg) => msg.type === "frame_ack");
   assert.deepEqual(acks, [
-    { type: "frame_ack", frameId: 2, sessionId: "cast-sess-2" },
     { type: "frame_ack", frameId: 1, sessionId: "cast-sess-1" },
+    { type: "frame_ack", frameId: 2, sessionId: "cast-sess-2" },
   ]);
   for (const ack of acks) {
     assert.equal("piSessionId" in ack, false);
   }
 });
 
-test("browser viewer auto-switches mobile viewport on narrow screen, maps touch gestures & IME input, and updates realtime banners", async () => {
-  const { elements, fetchCalls, sockets } = setupViewerHarness({
+test("viewer maps touch gestures & IME input, never rewrites the shared viewport, and updates realtime banners", async () => {
+  const { elements, fetchCalls, sockets, doc } = setupViewerHarness({
     innerWidth: 390,
     innerHeight: 844,
     stageWidth: 390,
@@ -398,22 +427,12 @@ test("browser viewer auto-switches mobile viewport on narrow screen, maps touch 
   });
   await flush();
   const ws = sockets[0]!;
-  ws.onmessage?.({
-    data: JSON.stringify({
-      type: "ready",
-      tabs: [{ id: "tab-1", title: "Mobile", url: "https://example.test/", active: true, loading: false }],
-      activeTabId: "tab-1",
-      viewport: { preset: "desktop", width: 1280, height: 800, mobile: false },
-      files: { uploads: [], downloads: [] },
-      handoff: null,
-      frameFormat: "binary",
-    }),
-  });
+  ws.onmessage?.({ data: readyMessage({ preset: "desktop", width: 1280, height: 800, mobile: false }) });
 
-  const autoVp = ws.sent.map((s) => JSON.parse(s)).find((m) => m.type === "viewport");
-  assert.deepEqual(autoVp, { type: "viewport", preset: "mobile", width: 390, height: 700, mobile: true });
+  // 视口是服务端全局状态（默认桌面 1280×800）：本页面只读展示，就绪时零 viewport 消息。
+  assert.equal(ws.sent.map((s) => JSON.parse(s)).find((m) => m.type === "viewport"), undefined);
 
-  // Simulate server viewport confirmation + frame metadata for coordinate mapping
+  // 模拟服务端把视口切到手机预设 + 帧元数据，验证坐标映射按当前视口换算。
   ws.onmessage?.({
     data: JSON.stringify({
       type: "viewport",
@@ -433,6 +452,17 @@ test("browser viewer auto-switches mobile viewport on narrow screen, maps touch 
   await flush();
   ws.sent.length = 0;
 
+  // 状态胶囊使用人类可读文案 + 色点，帧号单独放在次要文案里。
+  assert.match(elements.get("status")!.textContent, /^已连接 · 手机 390×700$/);
+  assert.match(elements.get("connDot")!.className, /live/);
+  assert.match(elements.get("frameMeta")!.textContent, /^帧 \d+$/);
+  assert.equal(elements.get("empty")!.hidden, true);
+  // 地址栏安全标记跟随协议：https 显示锁，否则显示地球。
+  assert.equal(elements.get("secureMark")!.textContent, "🔒");
+  elements.get("address")!.value = "http://example.test/";
+  elements.get("address")!.oninput?.({} as never);
+  assert.equal(elements.get("secureMark")!.textContent, "🌐");
+
   const keyboard = elements.get("keyboard")!;
   // 1. Short touch tap -> click at mapped coordinate
   keyboard.onpointerdown?.({ pointerType: "touch", pointerId: 1, clientX: 120, clientY: 200, preventDefault() {} });
@@ -446,6 +476,14 @@ test("browser viewer auto-switches mobile viewport on narrow screen, maps touch 
   keyboard.onpointerdown?.({ pointerType: "touch", pointerId: 3, clientX: 50, clientY: 50, preventDefault() {} });
   keyboard.onpointermove?.({ pointerType: "touch", pointerId: 3, clientX: 80, clientY: 60 });
   keyboard.onpointerup?.({ pointerType: "touch", pointerId: 3, clientX: 80, clientY: 60 });
+  // 3.5 输入条从抽屉弹出时抽屉自动收起，输入区不被遮挡。
+  elements.get("nativeInputBar")!.hidden = true; // 还原真实页面 hidden 属性初始态
+  elements.get("toolHandle")!.click();
+  assert.ok(!elements.get("toolDrawer")!.hidden, "drawer opens from handle");
+  elements.get("inputToggle")!.click();
+  assert.equal(elements.get("nativeInputBar")!.hidden, false, "input bar becomes visible");
+  assert.ok(elements.get("toolDrawer")!.hidden, "drawer auto-collapses when input bar pops out");
+
   // 4. Native input bar sends Chinese text cleanly
   elements.get("textInput")!.value = "你好世界";
   elements.get("textSend")!.click();
@@ -456,6 +494,8 @@ test("browser viewer auto-switches mobile viewport on narrow screen, maps touch 
   assert.ok(sent.some((m) => m.type === "pointer_down") && sent.some((m) => m.type === "pointer_up"));
   assert.ok(sent.some((m) => m.type === "insert_text" && m.text === "你好世界"));
   assert.equal(elements.get("textInput")!.value, "");
+  // 全程（手势 + 输入）不得有任何改写共享视口的消息。
+  assert.equal(sent.find((m) => m.type === "viewport"), undefined);
 
   // 5. Real-time WS files & handoff notifications without polling
   ws.onmessage?.({
@@ -481,4 +521,54 @@ test("browser viewer auto-switches mobile viewport on narrow screen, maps touch 
   await flush();
   assert.ok(fetchCalls.some((c) => c.path === "/api/browser/handoff" && c.init?.method === "DELETE"));
   assert.equal(elements.get("handoffBanner")!.hidden, true);
+  assert.equal(elements.get("handoffDone")!.hidden, true);
+  assert.equal(elements.get("status")!.textContent, "已交回 Agent");
+});
+
+test("viewer keeps input and handoff controls outside the secondary menu", async () => {
+  const page = createBrowserViewerPage();
+  assert.match(page, /<footer[^>]*>[\s\S]*?id="inputToggle"[\s\S]*?id="toolHandle"[\s\S]*?id="handoffDone"[\s\S]*?<\/footer>/);
+  assert.doesNotMatch(page, /drawerPin|drawer-pinned/);
+  const { elements, sockets, windowListeners } = setupViewerHarness({ innerWidth: 390, innerHeight: 780 });
+  await flush();
+  const ws = sockets[0]!;
+  ws.onmessage?.({ data: readyMessage({ preset: "desktop", width: 1280, height: 800, mobile: false }, [
+    { id: "tab-1", title: "Home", url: "https://example.test/", active: true, loading: false },
+    { id: "tab-2", title: "Docs", url: "https://docs.example.test/", active: false, loading: false },
+  ]) });
+  assert.equal(elements.get("toolDrawer")!.hidden, true);
+  elements.get("inputToggle")!.click();
+  assert.equal(elements.get("nativeInputBar")!.hidden, false);
+  elements.get("inputClose")!.click();
+  assert.equal(elements.get("nativeInputBar")!.hidden, true);
+  elements.get("toolHandle")!.click();
+  assert.equal(elements.get("toolDrawer")!.hidden, false);
+  assert.equal(elements.get("tabsList")!.children.length, 2);
+  windowListeners.get("keydown")?.forEach((fn) => fn({ key: "Escape" }));
+  assert.equal(elements.get("toolDrawer")!.hidden, true);
+  assert.equal(elements.get("drawerBackdrop")!.hidden, true);
+  ws.onmessage?.({ data: JSON.stringify({ type: "handoff", handoff: { id: "h-1", tabId: "tab-2", reason: "请登录" } }) });
+  assert.equal(elements.get("handoffDone")!.hidden, false);
+  assert.equal(elements.get("handoffDone")!.disabled, true, "cannot complete on the wrong tab");
+  assert.equal(ws.sent.some((raw) => JSON.parse(raw).type === "viewport"), false);
+});
+
+
+test("returning from lock replaces even an apparently open socket", async () => {
+  const { sockets, doc, windowListeners, elements, fetchCalls } = setupViewerHarness({});
+  await flush();
+  const ready = readyMessage({ preset: "desktop", width: 1280, height: 800, mobile: false });
+  const old = sockets[0]!;
+  old.onmessage?.({ data: ready });
+  doc.visibilityState = "hidden";
+  windowListeners.get("visibilitychange")?.forEach((fn) => fn());
+  assert.equal(sockets.length, 1);
+  doc.visibilityState = "visible";
+  windowListeners.get("visibilitychange")?.forEach((fn) => fn());
+  await flush();
+  assert.equal(sockets.length, 2);
+  assert.equal(fetchCalls.filter((call) => call.path === "/api/browser/ws-ticket").length, 2);
+  sockets[1]!.onmessage?.({ data: ready });
+  old.onmessage?.({ data: JSON.stringify({ type: "error", error: "stale" }) });
+  assert.equal(elements.get("status")!.textContent, "已连接");
 });

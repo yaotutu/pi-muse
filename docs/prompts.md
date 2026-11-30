@@ -11,6 +11,8 @@
 - Dream 和习惯归纳分别装配所需上下文。工作区指令的读取、`include:` 展开和技能加载见[架构规范](architecture.md#提示词与技能)。
 - [日程子助手](../src/modules/agenda/agent/subagent.ts)的 `agenda_search` 按查询条件读取记录，再根据事项的 `completedAt` 生成 `openItems` 和 `completedItems`。只读委派在交接预算内向主助手传递带查询范围的分组事实。涉及写入尝试的委派保留子助手的操作结果与失败说明。所有模型共用这套工具结果和提示词。
 
+- 浏览器 Skill 的外部参考、复核基线和更新方法见[浏览器技能上游参考](../src/modules/browser/docs/skill-upstreams.md)。
+
 ## 文件清单与作用说明
 
 | 文件 | 所属 Agent / 模块 | 作用与关键机制 |

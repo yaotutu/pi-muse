@@ -86,7 +86,7 @@ test("config defaults allow an unconfigured LAN-accessible instance", async (t) 
       },
       weather: { enabled: true, defaultCity: undefined },
       writable: { enabled: true, actionTimeoutMs: 86400000 },
-      browser: { enabled: true, executablePath: undefined, cdpUrl: undefined, allowPrivateTargets: false, timeoutMs: 30000 },
+      browser: { enabled: true, cdpUrl: undefined, viewerTicket: undefined, allowPrivateTargets: false, timeoutMs: 30000 },
       presentation: { default: "hidden", overrides: {} },
     },
   );
@@ -166,7 +166,7 @@ test("config rejects partial models, unsafe hosts and invalid limits", () => {
   );
 });
 
-test("browser config has no headless fallback because Chrome must stay headed", () => {
+test("browser config rejects unknown keys like headless (attach-only, external Chrome)", () => {
   assert.throws(
     () => createConfig({ tools: { browser: { headless: true } } }),
     /headless/,

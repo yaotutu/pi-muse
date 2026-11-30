@@ -894,6 +894,7 @@ test("docs: live GET responses parse against registry schemas (no drift)", async
     .filter((e) => e.path !== "/api/runs" && e.path !== "/api/runs/status")
     .filter((e) => e.path !== "/updates/android/latest") // 缓存可为空；镜像专项测试覆盖成功与 503。
     .filter((e) => e.path !== "/browser/launch") // 需票据，下方单独验证 401 契约。
+    .filter((e) => e.path !== "/api/browser/tabs") // 附着模式：无浏览器时 503，下方单独验证。
     .filter((e) => e.responseContentType !== "text/html") // 调试页与桌面静态页是 HTML/二进制，不参与 JSON response safeParse。
     // 工作区文件 GET 需要显式 selector/path，且 content 需要先准备现存文件；下方单独覆盖。
     .filter((e) => !e.path.startsWith("/api/workspace/files"))
@@ -911,6 +912,13 @@ test("docs: live GET responses parse against registry schemas (no drift)", async
   assert.equal(launchNoTicket.status, 401);
   const launchNoTicketBody = (await launchNoTicket.json()) as { error?: unknown };
   assert.equal(typeof launchNoTicketBody.error, "string");
+
+  // 浏览器 tabs：附着模式未配置/目标 Chrome 未运行时 503 BROWSER_UNAVAILABLE。
+  const tabsNoBrowser = await service.app.request("/api/browser/tabs", { headers });
+  assert.equal(tabsNoBrowser.status, 503);
+  const tabsNoBrowserBody = (await tabsNoBrowser.json()) as { error?: unknown; code?: unknown };
+  assert.equal(tabsNoBrowserBody.code, "BROWSER_UNAVAILABLE");
+  assert.equal(typeof tabsNoBrowserBody.error, "string");
 
   // 运行状态查询：缺参 400、未声明参数 400、不存在的 run 404；均不得建立会话或目录。
   for (const query of ["", "?sessionId=main", "?runId=run-1", "?sessionId=main&runId=run-1&extra=1"]) {
@@ -977,7 +985,7 @@ test("docs: every served route is registered and every registration is served (n
     );
   }
   // 文档基础设施路由：自身即文档面，不进注册表（登记会造成自引用）。
-  const docsInfra = new Set(["get /openapi.json", "get /docs", "get /scalar.js"]);
+  const docsInfra = new Set(["get /openapi.json", "get /docs", "get /scalar.js", "get /favicon.ico"]);
   const registry = new Set<string>();
   for (const { method, path } of endpoints) {
     const key = `${method} ${path}`;
@@ -1054,7 +1062,7 @@ test("docs: browser status, viewer ticket, launch cookie, viewport, handoff and 
   assert.deepEqual(statusOp.security, [{ bearerAuth: [] }]);
   assert.equal(statusOp.tags?.[0], "浏览器");
   assert.match(statusOp.description ?? "", /无论 tools.browser.enabled 是否开启都会注册/);
-  assert.match(statusOp.description ?? "", /不会触发 Chrome 懒启动/);
+  assert.match(statusOp.description ?? "", /不会触发浏览器懒附着/);
   const statusSchema = responseSchema(statusOp);
   assert.deepEqual(Object.keys(statusSchema.properties ?? {}).sort(), [
     "activeTabId",

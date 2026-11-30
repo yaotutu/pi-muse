@@ -98,7 +98,7 @@ The client stores only the server address and the long-lived Token issued by the
 
 ## Real Browser {#real-browser}
 
-The real browser is a server capability, and the client currently has no built-in browser page. The web workspace uses an authenticated session to request a one-time `launchPath` from `POST /api/browser/viewer-ticket`, then opens `/browser/launch?ticket=...` without signing in (you can also open `/browser` directly) to view and operate the same GUI Chrome running on the server. The client does not configure a separate desktop address or password, nor inject an API Token into the URL; the page supports mobile/desktop viewport switching, touch scrolling, and native Chinese input. Closing the viewer does not close the server's Chrome; when a login or verification code requires human takeover, finish it and click 「我已完成」 (I'm done) to continue.
+Access the server's shared real Chrome from mobile (`rich-ui`) or Web: request a one-time `launchPath` from `POST /api/browser/viewer-ticket` and open `/browser/launch?ticket=...` into the single viewer page `/browser` (also directly visitable). No separate host or API Token in URLs is required; the page runs the fixed desktop viewport and supports touch scrolling, pinch zoom, and native IME text input. Closing the viewer keeps server Chrome alive; after completing manual login/CAPTCHA steps requested by `request_handoff`, tap "我已完成" to resume.
 
 See the [Real Browser Guide](browser.md) for deployment and control details.
 

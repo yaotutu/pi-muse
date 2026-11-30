@@ -23,7 +23,7 @@ export const capability = {
     order: 130,
     create: ({ browser }) => browser ? createBrowserTools(browser) : [],
     promptPath: browserAgent.promptPath,
-    skill: { name: browserAgent.skill, directory: `modules/browser/agent/skills/${browserAgent.skill}` },
+    skill: { name: browserAgent.skill, directory: browserAgent.skillDirectory },
   },
   subagent: createBrowserSubagent,
 } as const satisfies Capability;

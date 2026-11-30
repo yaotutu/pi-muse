@@ -1,4 +1,3 @@
-import { mkdir } from "node:fs/promises";
 import { randomUUID } from "node:crypto";
 import {
   chromium,
@@ -26,8 +25,6 @@ import {
 import { serializeAriaSnapshot, type AriaSnapshotNode } from "../domain/snapshot.js";
 
 type DriverConfig = {
-  profileDir: string;
-  executablePath?: string;
   cdpUrl?: string;
   allowPrivateTargets: boolean;
   timeoutMs: number;
@@ -73,18 +70,12 @@ type NativeTargetInfo = {
   embedderData?: Record<string, unknown>;
 };
 
-type LaunchPersistentContext = (
-  profileDir: string,
-  options: Parameters<typeof chromium.launchPersistentContext>[1],
-) => Promise<BrowserContext>;
-
 type ConnectOverCDP = (
   endpointURL: string,
   options?: { timeout?: number },
 ) => Promise<Browser>;
 
 type DriverDependencies = {
-  launchPersistentContext?: LaunchPersistentContext;
   connectOverCDP?: ConnectOverCDP;
 };
 
@@ -117,15 +108,14 @@ const normalizeHttpUrl = (rawUrl: string) => {
 };
 
 /**
- * Playwright 只作为系统 Chrome 的驱动适配层：这里负责进程生命周期、动态视口、
- * CDP screencast 与输入映射，不实现 HTTP/WS 协议，也不暴露任意 JavaScript 给模型。
+ * Playwright 只作为外部真实 Chrome 的附着驱动适配层：服务端不拉起浏览器进程，
+ * 仅连接以普通方式启动、带远程调试端口的 Chrome（附着模式是唯一模式）。这里负责
+ * 动态视口、CDP screencast 与输入映射，不实现 HTTP/WS 协议，也不暴露任意 JavaScript 给模型。
  */
 export const createPlaywrightBrowserDriver = (
   config: DriverConfig,
   dependencies: DriverDependencies = {},
 ): BrowserDriver => {
-  const launchPersistentContext = dependencies.launchPersistentContext ??
-    ((profileDir, options) => chromium.launchPersistentContext(profileDir, options));
   const connectOverCDP = dependencies.connectOverCDP ??
     ((endpointURL, options) => chromium.connectOverCDP(endpointURL, options));
 
@@ -318,6 +308,18 @@ export const createPlaywrightBrowserDriver = (
     };
     tabs.set(record.id, record);
     recordsByPage.set(page, record);
+    // CDP 投屏只捕获页面内容：右键弹出的原生菜单是浏览器 UI，帧流里不可见，还会吞掉后续
+    // 合成输入（表现为操控页"右键没反应、越点越卡"）。统一在文档层 preventDefault 原生菜单；
+    // 页面自定义 DOM 菜单（文档类应用等）照常收到 contextmenu 事件并正常显示。
+    const suppressNativeContextMenu = () => {
+      void page.addInitScript(
+        "document.addEventListener('contextmenu', (event) => { event.preventDefault(); });",
+      ).catch(() => undefined);
+      void page.evaluate(
+        "document.addEventListener('contextmenu', (event) => { event.preventDefault(); });",
+      ).catch(() => undefined);
+    };
+    suppressNativeContextMenu();
     page.on("framenavigated", (frame) => {
       if (context !== owner) return;
       // 主文档或 iframe 导航都会让旧 ref 失去意义；等下一次快照重新发放。
@@ -383,49 +385,32 @@ export const createPlaywrightBrowserDriver = (
     if (context) return;
     if (starting) return starting;
     const pending = (async () => {
-      let launched: BrowserContext;
-      let externalBrowser: Browser | undefined;
-      if (config.cdpUrl) {
+      // 附着模式是唯一模式：服务端不再拉起浏览器进程，只连接外部以普通方式启动、
+      // 带远程调试端口的 Chrome。浏览器本体的启动指纹与日常 Chrome 一致，
+      // 反自动化注入（--enable-automation 等）不再由服务端经手。
+      if (!config.cdpUrl)
+        throw new BrowserError(
+          "BROWSER_UNAVAILABLE",
+          "浏览器未配置：请在 tools.browser.cdpUrl 指向已启动的 Chrome 调试端点（可用 scripts/attach-browser-chrome.sh 拉起）",
+        );
+      let externalBrowser: Browser;
+      try {
         externalBrowser = await connectOverCDP(config.cdpUrl, { timeout: config.timeoutMs });
-        const existingContext = externalBrowser.contexts()[0];
-        launched = existingContext ?? await externalBrowser.newContext({
-          acceptDownloads: true,
-          viewport: { width: currentViewport.width, height: currentViewport.height },
-        });
-        attachedBrowser = externalBrowser;
-        externalBrowser.on("disconnected", () => resetContext(launched));
-      } else {
-        await mkdir(config.profileDir, { recursive: true, mode: 0o700 });
-        const windowSize = process.env.BROWSER_WINDOW_SIZE;
-        const [windowWidth, windowHeight] = windowSize?.split("x") ?? [];
-        launched = await launchPersistentContext(config.profileDir, {
-          // 产品要求固定使用带 GUI 的真实 Chrome；无桌面 Linux 容器由 Xvfb 提供显示，不回退 headless。
-          headless: false,
-          // 进程信号由应用的 shutdown 串行驱动 service.close；Playwright 默认 handler
-          // 会并发关闭同一 Browser，二次 gracefullyClose 会升级为强制 kill。
-          handleSIGINT: false,
-          handleSIGTERM: false,
-          handleSIGHUP: false,
-          acceptDownloads: true,
-          viewport: { width: currentViewport.width, height: currentViewport.height },
-          args: [
-            "--disable-dev-shm-usage",
-            // Linux 容器默认禁止 Chrome 创建 namespace sandbox；本机 macOS 不放宽。
-            ...(process.platform === "linux" ? ["--no-sandbox"] : []),
-            ...(windowSize
-              ? [
-                  "--window-position=0,0",
-                  `--window-size=${windowWidth},${windowHeight}`,
-                  "--hide-crash-restore-bubble",
-                  "--test-type",
-                ]
-              : []),
-          ],
-          ...(config.executablePath
-            ? { executablePath: config.executablePath }
-            : { channel: "chrome" as const }),
-        });
+      } catch (error) {
+        const reason = error instanceof Error ? error.message : String(error);
+        throw new BrowserError(
+          "BROWSER_UNAVAILABLE",
+          `无法附着浏览器（${config.cdpUrl}）：目标 Chrome 未启动或调试端口不可达（${reason}）`,
+        );
       }
+      const existingContext = externalBrowser.contexts()[0];
+      const launched = existingContext ?? await externalBrowser.newContext({
+        acceptDownloads: true,
+        viewport: { width: currentViewport.width, height: currentViewport.height },
+      });
+      attachedBrowser = externalBrowser;
+      // 外部 Chrome 关闭/崩溃/更新重启时只清状态；Chrome 重新可用后下一次操作自动重附着。
+      externalBrowser.on("disconnected", () => resetContext(launched));
       context = launched;
       launched.on("close", () => resetContext(launched));
       try {
@@ -446,7 +431,7 @@ export const createPlaywrightBrowserDriver = (
           const record = registerPage(page, launched);
           await applyViewportToPage(record, launched);
         }
-        if (config.cdpUrl && !tabs.size) {
+        if (!tabs.size) {
           const initialPage = await launched.newPage();
           const record = registerPage(initialPage, launched);
           await applyViewportToPage(record, launched);
@@ -466,8 +451,7 @@ export const createPlaywrightBrowserDriver = (
         });
       } catch (error) {
         if (context === launched) resetContext(launched);
-        if (externalBrowser) await externalBrowser.close().catch(() => undefined);
-        else await launched.close().catch(() => undefined);
+        await externalBrowser.close().catch(() => undefined);
         throw error;
       }
     })();
@@ -692,20 +676,9 @@ export const createPlaywrightBrowserDriver = (
         maxWidth: viewport.width,
         maxHeight: viewport.height,
       });
-      // headed Chrome 的静态页面可能迟迟不触发 screencast 重绘；启动时从真实
-      // GUI 捕一帧，保证切换标签或切换视口后客户端立即看到当前页面而不是空白画布。
-      const captured = await cdp.send("Page.captureScreenshot", {
-        format: "jpeg",
-        quality: 75,
-        fromSurface: true,
-        captureBeyondViewport: false,
-        clip: { x: 0, y: 0, width: viewport.width, height: viewport.height, scale: 1 },
-      }) as { data: string };
-      listener({
-        data: captured.data,
-        sessionId: 0,
-        metadata: { deviceWidth: viewport.width, deviceHeight: viewport.height, timestamp: Date.now() },
-      });
+      // 这里不再额外调 Page.captureScreenshot：Chrome 开启投屏时本身就会送来当前画面
+      // （静态页面同样会收到首帧），而截图指令在已开投屏的会话上可能一直不返回，
+      // 会把视口切换和关停流程一起卡住。
     } catch (error) {
       await stopCast(tabId);
       throw error;
@@ -735,8 +708,8 @@ export const createPlaywrightBrowserDriver = (
         tabs.clear();
         emitTabs();
         if (hadUploads) emitUploadsChanged();
+        // 附着模式：关闭只断开 Playwright 连接，绝不关闭外部 Chrome 进程及其上下文。
         if (currentAttached) await currentAttached.close().catch(() => undefined);
-        else await current?.close().catch(() => undefined);
       })();
       const tracked = pending.finally(() => {
         if (closing === tracked) closing = undefined;

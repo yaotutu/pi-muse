@@ -30,7 +30,7 @@ test("live observer forwards configured credentials only and records actual stre
   const address = upstream.address(); assert.ok(address && typeof address !== "string");
   proxy = await createLiveModel({ baseUrl: `http://127.0.0.1:${address.port}/v1`, apiKey: "configured-test-key" });
   const input = {
-    messages: [{ role: "system", content: "PRIVATE-SYSTEM ## Subagent role" }, { role: "user", content: "Synthetic task" }, { role: "tool", content: "observed prior result" }],
+    messages: [{ role: "system", content: "PRIVATE-SYSTEM You are Pi Muse's specialized" }, { role: "user", content: "Synthetic task" }, { role: "tool", content: "observed prior result" }],
     tools: [{ function: { name: "currentTime" } }], stream: true,
   };
   const response = await fetch(proxy.baseUrl + "/chat/completions", {

@@ -20,6 +20,7 @@ export const createBrowserSubagent = (deps: BrowserSubagentDeps): SubagentRegist
   executionPolicy: { stateless: true, parallelAllowed: false },
   prompts: () => [
     builtinSection("chat", "浏览器操作提示词", "chat", "modules/browser/agent/prompts/subagent.md"),
+    builtinSection("browser-skill", "内置浏览器技能", "chat", browserAgent.skillPath),
   ],
   tools: [
     { name: browserAgent.tools[0], description: "操作共享真实 GUI Chrome（导航、快照、截图、批量交互、等待、人工接管）", triggers: ["chat"] },
@@ -38,7 +39,7 @@ export const createBrowserSubagent = (deps: BrowserSubagentDeps): SubagentRegist
     }).filter((tool) => tool.name === "read" || tool.name === "grep");
     return runStatelessChatSubagent(deps, {
       id: "browser",
-      systemPrompt: loadPrompt("modules/browser/agent/prompts/subagent.md"),
+      systemPrompt: [loadPrompt("modules/browser/agent/prompts/subagent.md"), loadPrompt(browserAgent.skillPath)].join("\n\n"),
       tools: [...createBrowserTools(deps.browser), currentTimeTool, ...readOnlyWorkspaceTools],
       task,
       ctx,

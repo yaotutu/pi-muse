@@ -467,6 +467,8 @@ test("chat subagent isolates exclusive browser agent from parallel mode while al
     JSON.stringify(req.messages).includes("Task: E2E clock single"),
   );
   assert.ok(singleChildReq, "single browser subagent child request must exist");
+  assert.match(JSON.stringify(singleChildReq.messages), /连接 Pi Muse 浏览器/);
+  assert.match(JSON.stringify(singleChildReq.messages), /navigate_and_snapshot/);
   const singleTools = new Set(
     (singleChildReq.tools ?? []).map((tool) => (tool as { function: { name: string } }).function.name),
   );

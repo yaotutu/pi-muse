@@ -161,15 +161,13 @@ export const createService = async (rawConfig: Config, options: {
         maxContentChars: config.web.maxContentChars,
       })
     : undefined;
-  // 浏览器懒启动：仅配置开启且第一次标签/帧流/Agent 工具需要时才拉起真实 GUI Chrome。
+  // 浏览器懒附着：仅配置开启且第一次标签/帧流/Agent 工具需要时才连接外部启动的 Chrome。
   let browser: ReturnType<typeof capabilities.browser.createService> | undefined;
   if (config.browser.enabled) {
     const browserDownloads = createBrowserDownloadStore(layout.browserDownloadsDir);
     await browserDownloads.reconcileOnStart();
     browser = capabilities.browser.createService(
       createPlaywrightBrowserDriver({
-        profileDir: layout.browserProfileDir,
-        executablePath: config.browser.executablePath,
         cdpUrl: config.browser.cdpUrl,
         allowPrivateTargets: config.browser.allowPrivateTargets,
         timeoutMs: config.browser.timeoutMs,
@@ -177,6 +175,7 @@ export const createService = async (rawConfig: Config, options: {
       browserDownloads,
       {
         onStateChange: (scope, handoff) => workspaceEvents.browserChanged(scope, handoff),
+        staticViewerTicket: config.browser.viewerTicket,
       },
     );
   }

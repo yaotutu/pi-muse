@@ -147,7 +147,7 @@ SQLite 的连接所有权、模块命名、当前表语义与演进边界见 [SQ
 
 标准 MCP（stdio 与 Streamable HTTP）配置持久化在实例目录 `DATA_DIR/mcp.json`（标准 `mcpServers` 形状），通过 `/api/mcp/servers*` 鉴权接口进行热增删改、启停与重连。`env` 与自定义 `headers` 明文值只留在服务端安全配置文件与内存，回读接口只返回键名集合；MCP 工具按 `mcp__<server>__<tool>` 暴露给主聊天模型直接执行并在运行步骤记录留痕（不在主服务端另弹二次审批），返回文本统一携带不可信外部数据标记。全局声明的所有已启用服务对主聊天默认全部开启，主聊天可通过 `GET/PUT /api/assistant/mcp`（持久化于 `DATA_DIR/state/assistant/mcp-overrides.json`）独立开关而不影响全局连接；专职子代理默认不继承外部 MCP，聊天路由型 Subagent（如 `sms`、`browser`）可通过 `GET/PUT /api/subagents/:id/mcp`（持久化于 `DATA_DIR/state/subagent-mcp-overrides.json`）按显式允许清单从同一全局目录选用。
 
-浏览器全局复用唯一、懒启动、可见的 Chrome；受保护 profile/downloads 不进入工作区。模型不获得任意 JavaScript evaluate、cookie、localStorage 或密码。HTTP/WS 与浏览器工具共享同一服务；ticket、鉴权、帧背压与生命周期按生成契约执行。
+浏览器全局复用唯一、懒附着（附着模式为唯一模式，服务端不拉起浏览器进程）的可见 Chrome；受保护 profile/downloads 不进入工作区。模型不获得任意 JavaScript evaluate、cookie、localStorage 或密码。HTTP/WS 与浏览器工具共享同一服务；ticket、鉴权、帧背压与生命周期按生成契约执行。
 
 模型 Key 只留受保护配置与内存，不写日志、客户端、auth 文件或 JSONL。模型/工具诊断在进入上下文和持久化前脱敏。trace 是旁路记录，过滤已知 Key、鉴权头与上游 URL 细节，失败不影响执行；不进入模型上下文。
 

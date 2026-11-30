@@ -25,7 +25,7 @@
 
 ## 浏览器 {#browser}
 
-服务端提供完整带界面的真实 Google Chrome 浏览器能力，启用与访问范围由配置控制。详见[真实浏览器指南](browser.md)；网页端通过 `POST /api/browser/viewer-ticket` 获取一次性同源票据并在 `/browser/launch` 免登打开 `/browser`（或直接访问 `/browser`），可动态切换手机/桌面视口、原生输入和完成人工接管。客户端本身没有内置浏览器页，入口说明见[资料与设置](profile-and-settings.md)。
+服务端提供完整带界面的真实 Google Chrome 浏览器能力，启用与访问范围由配置控制。详见[真实浏览器指南](browser.md)；手机端（`rich-ui`）或网页工作台通过 `POST /api/browser/viewer-ticket` 获取一次性同源票据并在 `/browser/launch` 免登打开唯一操控页 `/browser`（也可直接访问该 URL），在固定桌面视口下触控操作、原生输入并完成人工接管。入口见[资料与设置](profile-and-settings.md)。
 
 ## 数据与网络 {#data-and-network}
 

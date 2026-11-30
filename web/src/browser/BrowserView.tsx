@@ -167,6 +167,9 @@ export const BrowserView = ({
 
         {status?.enabled && (
           <div className="ml-auto flex flex-wrap items-center gap-1.5">
+            <span className="hidden text-[11px] text-stone-400 sm:inline">
+              视口为所有连接端共享
+            </span>
             <button
               type="button"
               disabled={Boolean(busyAction)}

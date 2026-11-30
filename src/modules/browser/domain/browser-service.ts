@@ -29,6 +29,8 @@ type ClientState = {
   client: BrowserStreamClient;
   ready: boolean;
   pendingFrame?: { frameId: number; sessionId: string; tabId: string };
+  /** 客户端尚未确认上一帧时保留的最新画面：确认后立刻补发，避免画面停在旧帧。 */
+  queuedFrame?: BrowserFrame;
 };
 
 /**
@@ -156,6 +158,15 @@ const frameMessage = (frame: BrowserFrame) => {
   return output;
 };
 
+const validateWait = (input: BrowserWaitInput) => {
+  if (input.timeoutMs !== undefined && (!isFinite(input.timeoutMs) || input.timeoutMs < 100 || input.timeoutMs > 30_000)) {
+    throw new BrowserError("INVALID_INPUT", "wait timeoutMs must be between 100 and 30000");
+  }
+  if (input.loadState !== undefined && input.loadState !== "domcontentloaded" && input.loadState !== "load") {
+    throw new BrowserError("INVALID_INPUT", "wait loadState must be domcontentloaded or load");
+  }
+};
+
 /**
  * BrowserService 是浏览器能力的唯一业务入口：HTTP、/browser 操控页、WS 与 Agent 工具
  * 都操作同一个懒启动真实 GUI Chrome 实例。这里只保留标签、动态视口、实时文件状态、
@@ -164,7 +175,11 @@ const frameMessage = (frame: BrowserFrame) => {
 export const createBrowserService = (
   driver: BrowserDriver,
   downloadStore: BrowserDownloadStore,
-  options: { onStateChange?: (scope: BrowserUpdateScope, handoff?: BrowserHandoff | null) => void } = {},
+  options: {
+    onStateChange?: (scope: BrowserUpdateScope, handoff?: BrowserHandoff | null) => void;
+    // 配置的固定操控页凭据（tools.browser.viewerTicket）：可重复使用、永不过期，与一次性 ticket 并存。
+    staticViewerTicket?: string;
+  } = {},
 ) => {
   let closed = false;
   let closing: Promise<void> | undefined;
@@ -246,8 +261,26 @@ export const createBrowserService = (
     return pending;
   };
 
+  /**
+   * 停掉当前投屏并等待其真正结束：返回后不会再有旧画面帧到达。
+   * 视口切换先用它断开旧画面，再清帧状态，避免客户端停在旧尺寸画面上。
+   */
+  const stopActiveCast = () => {
+    const pending = screencastSync.then(async () => {
+      if (!screencastTabId) return;
+      const tabId = screencastTabId;
+      screencastTabId = undefined;
+      await driver.stopScreencast(tabId).catch(() => undefined);
+    });
+    screencastSync = pending.catch(() => undefined);
+    return pending;
+  };
+
   const clearPendingFrames = () => {
-    for (const state of clients.values()) state.pendingFrame = undefined;
+    for (const state of clients.values()) {
+      state.pendingFrame = undefined;
+      state.queuedFrame = undefined;
+    }
   };
 
   const clearFrameState = () => {
@@ -255,15 +288,21 @@ export const createBrowserService = (
     clearPendingFrames();
   };
 
-  const sendFrame = (state: ClientState, frame: BrowserFrame, message?: Uint8Array) => {
-    if (!state.ready || state.pendingFrame !== undefined) return;
+  const sendFrame = (state: ClientState, frame: BrowserFrame, encode?: () => Uint8Array) => {
+    if (!state.ready) return;
+    if (state.pendingFrame !== undefined) {
+      // 客户端还没确认上一帧：只保留最新画面，确认后立刻补发，
+      // 否则中间帧被丢弃会让画面停在旧尺寸甚至停在空白。
+      state.queuedFrame = frame;
+      return;
+    }
     if (state.client.bufferedAmount() > MAX_CLIENT_BUFFER_BYTES) {
       state.client.close();
       detachClient(state.client);
       return;
     }
     try {
-      state.client.sendBinary(message ?? frameMessage(frame));
+      state.client.sendBinary(encode ? encode() : frameMessage(frame));
       state.pendingFrame = { frameId: frame.frameId, sessionId: frame.sessionId, tabId: frame.tabId };
     } catch {
       state.client.close();
@@ -305,11 +344,11 @@ export const createBrowserService = (
   driver.onFrame?.((frame) => {
     if (frame.tabId !== activeTabId) return;
     latestFrame = frame;
-    const recipients = [...clients.values()].filter((state) =>
-      state.ready && state.pendingFrame === undefined);
+    const recipients = [...clients.values()].filter((state) => state.ready);
     if (!recipients.length) return;
-    const message = frameMessage(frame);
-    for (const state of recipients) sendFrame(state, frame, message);
+    let message: Uint8Array | undefined;
+    const encode = () => message ??= frameMessage(frame);
+    for (const state of recipients) sendFrame(state, frame, encode);
   });
 
   driver.onDownload?.((download) => {
@@ -414,9 +453,19 @@ export const createBrowserService = (
 
   const consumeViewerTicket = (value: string | undefined) => {
     checkOpen();
+    // 固定凭据分支：直接比对配置值，通过则照常签发浏览器会话 cookie，但不消费、不过期。
+    // 局域网便利凭据用普通相等比较即可，不按加密秘密处理。
+    if (options.staticViewerTicket && value === options.staticViewerTicket) {
+      return issueViewerSession();
+    }
     const ticket = value ? viewerTickets.get(value) : undefined;
     if (value) viewerTickets.delete(value);
     if (!ticket || ticket.expiresAt <= Date.now()) return undefined;
+    return issueViewerSession();
+  };
+
+  // 签发一段新的浏览器会话（HttpOnly cookie 载体），一次性 ticket 与固定凭据共用。
+  const issueViewerSession = () => {
     const id = randomUUID();
     const session: ViewerSession = {
       id,
@@ -445,10 +494,15 @@ export const createBrowserService = (
       const normalized = normalizeBrowserViewport(input);
       const pending = viewportTail.then(async () => {
         checkOpen();
+        // 先停掉旧投屏：此后不会再有旧尺寸画面到达，客户端不会被过期画面干扰。
+        await stopActiveCast();
         clearFrameState();
         const applied = await driver.setViewport(normalized);
         broadcastJson({ type: "viewport", viewport: applied });
         options.onStateChange?.("viewport");
+        // 按新视口重开投屏：Chrome 启动投屏时会立即送来当前画面，
+        // 客户端因此不会停在空白画布上。
+        await syncScreencast();
         return applied;
       });
       viewportTail = pending.then(() => undefined, () => undefined);
@@ -485,10 +539,12 @@ export const createBrowserService = (
         throw new BrowserError("INVALID_INPUT", "handoff reason must be 1-300 characters");
       }
       const targetTabId = await resolveTabId(tabId);
-      const targetTab = lastKnownTabs.find((item) => item.id === targetTabId);
+      let targetTab = lastKnownTabs.find((item) => item.id === targetTabId);
       if (!targetTab) {
         throw new BrowserError("TAB_NOT_FOUND", "Browser tab not found");
       }
+      // 投屏和远程输入只跟随激活标签：先切到待处理页面，再通知接管。
+      if (!targetTab.active) targetTab = await driver.activateTab(targetTabId);
       const handoff: BrowserHandoff = {
         id: randomUUID(),
         tabId: targetTab.id,
@@ -570,6 +626,11 @@ export const createBrowserService = (
         state.pendingFrame.sessionId !== value.sessionId
       ) return;
       state.pendingFrame = undefined;
+      // 客户端确认期间到达的画面在这里补发，保证画面最终收敛到最新一帧。
+      const queued = state.queuedFrame;
+      if (!queued) return;
+      state.queuedFrame = undefined;
+      sendFrame(state, queued);
       return;
     }
     if (value?.type === "viewport") {
@@ -634,6 +695,9 @@ export const createBrowserService = (
         const cachedFrame = latestFrame;
         if (cachedFrame && cachedFrame.tabId === activeTabId) sendFrame(state, cachedFrame);
         await syncScreencast();
+        // 没有缓存帧时不必额外抓帧：投屏本身会送来当前画面（切换标签或视口会重开投屏）。
+        // 额外抓帧会在已开投屏的会话上重复截图，Chrome 可能一直不返回，
+        // 反而把视口切换和关停流程卡住。
       } catch {
         if (!clients.has(client)) return;
         client.sendText(JSON.stringify({ type: "error", error: "Browser operation failed" }));
@@ -678,12 +742,38 @@ export const createBrowserService = (
     listTabs,
     newTab: (url?: string) => run(() => driver.newTab(url)),
     closeTab: (tabId: string) => run(() => driver.closeTab(tabId)),
+    closeTabs: (tabIds: readonly string[]) => run(async () => {
+      const results = [];
+      for (const tabId of new Set(tabIds)) {
+        if (activeHandoff?.tabId === tabId) {
+          results.push({ tabId, status: "handoff_pending" as const });
+          continue;
+        }
+        try {
+          await driver.closeTab(tabId);
+          results.push({ tabId, status: "closed" as const });
+        } catch (error) {
+          if (error instanceof BrowserError && error.code === "TAB_NOT_FOUND") {
+            results.push({ tabId, status: "already_closed" as const });
+          } else {
+            results.push({ tabId, status: "failed" as const, code: error instanceof BrowserError ? error.code : "BROWSER_FAILED" });
+          }
+        }
+      }
+      return { ok: results.every(({ status }) => status === "closed" || status === "already_closed"), results };
+    }),
     activateTab: (tabId: string) => run(() => driver.activateTab(tabId)),
     navigate: (tabId: string | undefined, url: string) =>
       run(async () => {
         const target = tabId ?? (await withActiveTab()).id;
         return driver.navigate(target, url);
       }),
+    navigateAndSnapshot: (tabId: string, url: string, input: BrowserWaitInput) => run(async () => {
+      validateWait(input);
+      const tab = await driver.navigate(tabId, url);
+      const readiness = await driver.wait(tab.id, input);
+      return { ...await driver.snapshot(tab.id), untrusted: true as const, readiness };
+    }),
     history: (tabId: string | undefined, action: "back" | "forward") =>
       run(async () => {
         const target = tabId ?? (await withActiveTab()).id;
@@ -735,12 +825,7 @@ export const createBrowserService = (
       }),
     wait: (tabId: string | undefined, input: BrowserWaitInput) =>
       run(async () => {
-        if (input.timeoutMs !== undefined && (!isFinite(input.timeoutMs) || input.timeoutMs < 100 || input.timeoutMs > 30_000)) {
-          throw new BrowserError("INVALID_INPUT", "wait timeoutMs must be between 100 and 30000");
-        }
-        if (input.loadState !== undefined && input.loadState !== "domcontentloaded" && input.loadState !== "load") {
-          throw new BrowserError("INVALID_INPUT", "wait loadState must be domcontentloaded or load");
-        }
+        validateWait(input);
         const target = await resolveTabId(tabId);
         return driver.wait(target, input);
       }),

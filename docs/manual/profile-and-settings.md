@@ -98,7 +98,7 @@ SOUL/USER 请求内部按顺序保存两段文本，极端情况下可能一段�
 
 ## 真实浏览器 {#real-browser}
 
-真实浏览器是服务端能力，客户端当前没有内置浏览器页。网页端通过已认证会话向 `POST /api/browser/viewer-ticket` 获取一次性 `launchPath`，再以 `/browser/launch?ticket=...` 免登打开 `/browser`（也可以直接访问 `/browser`），查看并操作服务端同一个带 GUI 的真实 Chrome。客户端不单独配置桌面地址或密码，也不把 API Token 注入 URL；页面支持手机/桌面视口切换、触控滚屏与原生中文输入。关闭查看器不会关闭服务端 Chrome；遇到登录/验证码等人工接管请求时，完成后点击「我已完成」即可继续。
+通过移动端或网页入口使用真实浏览器：先用已认证会话向 `POST /api/browser/viewer-ticket` 获取一次性 `launchPath` 并以 `/browser/launch?ticket=...` 免登打开唯一操控页 `/browser`（也可以直接访问该 URL），查看并操作服务端同一个带 GUI 的真实 Chrome。客户端不单独配置桌面地址或密码，也不把 API Token 注入 URL；页面在固定桌面视口下支持触控滚屏、双指缩放与原生中文输入。关闭查看器不会关闭服务端 Chrome；遇到登录/验证码等人工接管请求时，完成后点击「我已完成」即可继续。
 
 部署和操控详情见[真实浏览器指南](browser.md)。
 

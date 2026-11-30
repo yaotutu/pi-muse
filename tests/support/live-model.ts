@@ -1,6 +1,13 @@
 import { createServer } from "node:http";
 import { once } from "node:events";
 
+/**
+ * 子代理系统提示词的特征句（prompts/subagents/*.md 的首句）。
+ * 上游把专职子代理提示词拆成独立文件后，旧的总提示词标记 "## Subagent role"
+ * 已不复存在，用它判断子代理轨迹会把子代理误判成主会话。
+ */
+const SUBAGENT_SYSTEM_MARKER = "You are Pi Muse's specialized";
+
 export type CallTrace = {
   index: number; startedAt: number; endedAt?: number; upstreamStatus?: number; child: boolean;
   users: string[]; toolNames: string[]; toolResults: string[];
@@ -61,13 +68,13 @@ export const createLiveModel = async (model: { baseUrl: string; apiKey?: string 
           .map((entry) => textOf(entry.content).slice(0, 16_384));
         trace = {
           index: traces.length, startedAt: Date.now(),
-          child: systemText.includes("## Subagent role"),
+          child: systemText.includes(SUBAGENT_SYSTEM_MARKER),
           users: messages.filter((entry) => entry.role === "user").map((entry) => textOf(entry.content).slice(0, 16_384)),
           toolNames: (input.tools ?? []).map((tool) => tool.function?.name ?? tool.name ?? ""),
           toolResults: messages.filter((entry) => entry.role === "tool").map((entry) => textOf(entry.content).slice(0, 16_384)),
           calls: [], output: "", disconnected: false,
           systemMarkers: {
-            subagentRole: systemText.includes("## Subagent role"),
+            subagentRole: systemText.includes(SUBAGENT_SYSTEM_MARKER),
             domainAgents: systemText.includes("## Background domain agents"),
             globalIdentitySentinel: normalizedSystemText.includes("LIVE_AGENT_PROMPT_IDENTITY_SENTINEL"),
             longTermMemory: normalizedSystemText.includes("## Long-term memory"),

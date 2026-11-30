@@ -8,12 +8,15 @@ import {
   browserViewportUpdateSchema,
   createBrowserTabSchema,
 } from "./browser-contract.js";
-import { browserViewerPage } from "./browser-viewer-page.js";
+import { createBrowserViewerPage } from "./browser-viewer-page.js";
 
 const securityHeaders = {
   "cache-control": "no-store",
   "referrer-policy": "no-referrer",
 } as const;
+
+// 唯一操控页：桌面外壳 + 固定桌面视口。手机横屏使用（触控手势/双指缩放/输入条内建）。
+const viewerPage = createBrowserViewerPage();
 
 const DEFAULT_VIEWPORT = {
   preset: "desktop" as const,
@@ -30,7 +33,7 @@ export const createBrowserRoutes = (
 
   const error = (caught: unknown): {
     body: { error: string; code: string };
-    status: 400 | 404 | 409 | 413 | 500;
+    status: 400 | 404 | 409 | 413 | 500 | 503;
   } => {
     if (!(caught instanceof BrowserError))
       return { body: { error: "Browser operation failed", code: "BROWSER_FAILED" }, status: 500 };
@@ -44,9 +47,12 @@ export const createBrowserRoutes = (
           ? 409
           : caught.code === "PAYLOAD_TOO_LARGE"
             ? 413
-            : caught.code === "INVALID_INPUT"
-              ? 400
-              : 500;
+            : caught.code === "BROWSER_UNAVAILABLE"
+              ? // 附着目标 Chrome 未启动/未配置：可恢复状态，重试前需先拉起浏览器。
+                503
+              : caught.code === "INVALID_INPUT"
+                ? 400
+                : 500;
     return {
       body: { error: caught.message, code: caught.code },
       status,
@@ -54,7 +60,7 @@ export const createBrowserRoutes = (
   };
 
   app.get("/browser", (c) =>
-    c.html(browserViewerPage, 200, { "cache-control": "no-store" }),
+    c.html(viewerPage, 200, { "cache-control": "no-store" }),
   );
 
   // 一次性免登入口：消费 ticket 后签发仅限于 /api/browser/*（不含 viewer-ticket）的 HttpOnly cookie。

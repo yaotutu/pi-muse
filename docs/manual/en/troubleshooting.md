@@ -66,7 +66,7 @@ First distinguish long-term memory, assistant and user profiles, and Dream pendi
 
 ## The Real Browser Cannot Open {#browser-cannot-open}
 
-Open `/browser` directly or launch `/browser/launch?ticket=...` via `POST /api/browser/viewer-ticket`—no separate VNC port is used. If it reports disabled or fails to start, verify `tools.browser.enabled` is true and system Chrome, Docker Xvfb + Chrome, or `tools.browser.cdpUrl` is healthy; if behind an HTTPS reverse proxy, ensure `/ws/browser` forwards WebSocket Upgrade headers (see [Real Browser Guide](browser.md)).
+Open the single viewer page `/browser` directly (phones: use landscape) or launch `/browser/launch?ticket=...` via `POST /api/browser/viewer-ticket`—no separate VNC port is used. The browser runs in attach mode: a `BROWSER_UNAVAILABLE` (503) response means `tools.browser.cdpUrl` is unset or the target Chrome is not running—start it with `scripts/attach-browser-chrome.sh` and retry; after a Chrome restart the next operation re-attaches automatically, no server restart needed. If behind an HTTPS reverse proxy, ensure `/ws/browser` forwards WebSocket Upgrade headers (see [Real Browser Guide](browser.md)).
 
 ## App Update Check or Installation Failed {#app-update-failed}
 

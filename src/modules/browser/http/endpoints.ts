@@ -8,7 +8,7 @@ export const browserEndpoints: EndpointSpec[] = [
     operationId: "getBrowserStatus",
     method: "get", path: "/api/browser/status", tag: "浏览器", summary: "查询真实浏览器运行与状态概览",
     hint:
-      "无论 tools.browser.enabled 是否开启都会注册；查询不会触发 Chrome 懒启动。" +
+      "无论 tools.browser.enabled 是否开启都会注册；查询不会触发浏览器懒附着。" +
       "返回 enabled、running、viewerPath（enabled 时为 /browser）、当前视口 viewport、已知标签统计、待上传/下载计数及人工接管 handoff。",
     auth: true, response: browser.browserStatusResponse,
   },
@@ -25,10 +25,12 @@ export const browserEndpoints: EndpointSpec[] = [
   },
   {
     operationId: "launchBrowserViewer",
-    method: "get", path: "/browser/launch", tag: "浏览器", summary: "消费一次性 ticket 并进入浏览器操控页",
+    method: "get", path: "/browser/launch", tag: "浏览器", summary: "消费一次性 ticket（或固定凭据）并进入浏览器操控页",
     hint:
       "URL query 携带 POST /api/browser/viewer-ticket 返回的 ticket；有效时签发 HttpOnly 会话 cookie" +
-      "（SameSite=Strict，Path=/，Max-Age=3600，HTTPS 直连带 Secure，仅授权 /api/browser/* 路由不含 viewer-ticket）并 303 到 /browser。" +
+      "（SameSite=Strict，Path=/，Max-Age=3600，HTTPS 直连带 Secure，仅授权 /api/browser/* 路由不含 viewer-ticket）并 303 到 /browser 操控页。" +
+      "配置 tools.browser.viewerTicket 后，/browser/launch?ticket=<配置值> 成为可重复使用、永不过期的固定启动链接，" +
+      "适合书签与多设备收藏（局域网便利凭据，不建议暴露到公网）。" +
       "ticket 无效、过期或重放返回 401；浏览器关闭返回 503。该端点不用 Bearer 鉴权，凭 ticket 自身把关。",
     auth: false, response: browser.browserLaunchResponse,
     successStatus: 303,
@@ -40,8 +42,8 @@ export const browserEndpoints: EndpointSpec[] = [
   },
   {
     operationId: "getBrowserViewerPage",
-    method: "get", path: "/browser", tag: "浏览器", summary: "打开服务端响应式真实浏览器操控页",
-    hint: "免鉴权 HTML 页面，同时适配手机竖屏与桌面端。支持通过 /browser/launch 会话 cookie、无 AccessKey 静默登录或手动输入 AccessKey 调用 POST /api/session 获取 Session Token（清空输入框并移除 URL 中的 accessKey/key）。连接 /ws/browser 实时接收 JPEG 帧流、动态切换手机/桌面视口、原生中文输入、双指缩放与单指滚屏、实时文件上传下载以及人工接管确认。",
+    method: "get", path: "/browser", tag: "浏览器", summary: "打开真实浏览器操控页",
+    hint: "免鉴权 HTML 页面（面向手机人工接管：顶部展示原因、底部提供输入和交回操作，更多操作默认收起）。视口是服务端全局状态，默认桌面 1280×800；操控页不修改它，需要调整时走 PUT /api/browser/viewport 或 WS viewport 消息（Agent/自动化入口）。支持通过 /browser/launch 会话 cookie、无 AccessKey 静默登录或手动输入 AccessKey 调用 POST /api/session 获取 Session Token（清空输入框并移除 URL 中的 accessKey/key）。连接 /ws/browser 实时接收 JPEG 帧流、原生中文输入、实时文件上传下载以及人工接管确认。",
     auth: false, response: browser.browserViewerPageResponse, responseContentType: "text/html",
   },
   {
@@ -62,7 +64,7 @@ export const browserEndpoints: EndpointSpec[] = [
   {
     operationId: "listBrowserTabs",
     method: "get", path: "/api/browser/tabs", tag: "浏览器", summary: "列出真实浏览器标签",
-    hint: "首次调用会懒启动系统 Chrome（或按 tools.browser.cdpUrl 附着外部 Chrome）并使用 DATA_DIR/runtime/browser/profile 持久 profile。返回全局标签列表；只有 active=true 的标签会推送帧。",
+    hint: "附着模式为唯一模式：首次调用按 tools.browser.cdpUrl 懒附着外部以普通方式启动的 Chrome（可用 scripts/attach-browser-chrome.sh 拉起）；未配置或 Chrome 未运行返回 BROWSER_UNAVAILABLE（503）。返回全局标签列表；只有 active=true 的标签会推送帧。",
     auth: true, response: browser.browserTabsResponse,
   },
   {

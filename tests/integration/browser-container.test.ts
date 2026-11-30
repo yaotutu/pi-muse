@@ -27,13 +27,16 @@ test("browser container keeps Chrome headed and slimmed down without VNC/fluxbox
     assert.ok(!dockerfile.includes(legacy), `Dockerfile must not include legacy ${legacy}`);
   }
 
-  // Entrypoint runs Xvfb, drops privileges with setpriv, cleans runtime Singleton locks and wakes Chrome.
+  // Entrypoint runs Xvfb, drops privileges with setpriv, cleans runtime Singleton locks,
+  // launches plain Chrome with a local debug port (attach-only mode) and verifies server attachment.
   await exec("sh", ["-n", join(root, "scripts/container-browser-entrypoint.sh")]);
   assert.match(entrypoint, /Xvfb "\$display"/);
   assert.match(entrypoint, /exec setpriv/);
   assert.match(entrypoint, /rm -f \/app\/\.pi-muse\/runtime\/browser\/profile\/SingletonCookie/);
   assert.match(entrypoint, /SingletonLock/);
   assert.match(entrypoint, /SingletonSocket/);
+  assert.match(entrypoint, /--remote-debugging-port="\$chrome_port"/);
+  assert.match(entrypoint, /config\.tools\.browser\.cdpUrl/);
   assert.match(entrypoint, /fetch\("http:\/\/127\.0\.0\.1:12330\/api\/browser\/tabs"/);
   assert.ok(!entrypoint.includes("6080") && !entrypoint.includes("5900"));
   for (const legacy of ["x11vnc", "fluxbox", "websockify", "novnc"]) {

@@ -39,6 +39,9 @@ const readCookie = (header: string | undefined, name: string): string | undefine
   return undefined;
 };
 
+// 浏览器默认请求 /favicon.ico；用内联 SVG 企鹅图标避免控制台出现无意义的 404。
+const FAVICON_SVG = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><rect width="32" height="32" rx="8" fill="#1c1917"/><ellipse cx="16" cy="18" rx="9" ry="11" fill="#f5f5f4"/><ellipse cx="16" cy="20" rx="6" ry="8" fill="#ffffff"/><circle cx="13" cy="11" r="1.8" fill="#1c1917"/><circle cx="19" cy="11" r="1.8" fill="#1c1917"/><path d="M16 15l-2.4 3.4h4.8z" fill="#f59e0b"/></svg>`;
+
 // 只挂载 HTTP/协议适配：使用已组装的服务，不创建 store，也不启动或关闭调度器。
 export async function createHttpApp(dependencies: HttpDependencies) {
   const { config, auth, conversationHub } = dependencies;
@@ -106,6 +109,13 @@ export async function createHttpApp(dependencies: HttpDependencies) {
   // ---- API 文档（自动生成，免鉴权）----
   app.get("/openapi.json", (c) => c.json(buildOpenApiDocument(version)));
   app.get("/docs", (c) => c.html(docsPage));
+  // 浏览器会自动请求 /favicon.ico；用内联 SVG 响应避免控制台出现无意义的 404。
+  app.get("/favicon.ico", (c) =>
+    c.body(FAVICON_SVG, 200, {
+      "content-type": "image/svg+xml",
+      "cache-control": "public, max-age=86400",
+    }),
+  );
   app.get("/scalar.js", async (c) => {
     const file = await readScalarStandalone();
     return file
@@ -188,6 +198,7 @@ const docsPage = `<!doctype html>
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <link rel="icon" href="/favicon.ico" />
     <title>pi-muse API 文档</title>
   </head>
   <body>

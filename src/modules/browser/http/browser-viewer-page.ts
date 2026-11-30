@@ -1,451 +1,579 @@
-/** 服务端自带 /browser 响应式真实浏览器操控页：同时适配手机竖屏与桌面端。 */
-export const browserViewerPage = `<!doctype html>
+/**
+ * 服务端自带真实浏览器操控页（唯一页面 /browser）：
+ * 面向手机人工接管，保留触控手势和原生输入。
+ * 视口是服务端全局状态（默认桌面 1280×800），本页面只读展示、从不修改；
+ * 需要调整视口时走 PUT /api/browser/viewport 或 WS viewport 消息（Agent/自动化入口）。
+ */
+
+export const createBrowserViewerPage = (): string => `<!doctype html>
 <html lang="zh-CN">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
-  <title>pi-muse browser</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover, interactive-widget=resizes-content">
+  <link rel="icon" href="/favicon.ico" />
+  <title>浏览器接管 · Pi Muse</title>
   <style>
-    :root {
-      color-scheme: dark;
-      --bg: #0e1214;
-      --panel: #171d20;
-      --panel-2: #212a2e;
-      --line: #303d42;
-      --text: #eef4f4;
-      --muted: #98aaad;
-      --accent: #68dcaf;
-      --accent-soft: rgba(104, 220, 175, 0.16);
-      --warn: #f4b860;
-      --danger: #ff8b78;
-    }
-    * { box-sizing: border-box; }
-    html, body {
-      margin: 0;
-      height: 100%;
-      width: 100%;
-      overflow: hidden;
-      background: var(--bg);
-      color: var(--text);
-      font-family: -apple-system, BlinkMacSystemFont, "Avenir Next", "Segoe UI", sans-serif;
-      -webkit-tap-highlight-color: transparent;
-    }
-    body {
-      display: flex;
-      flex-direction: column;
-      height: 100vh;
-      height: 100dvh;
-      padding-top: env(safe-area-inset-top);
-      padding-left: env(safe-area-inset-left);
-      padding-right: env(safe-area-inset-right);
-    }
-    input, button {
-      border: 1px solid var(--line);
-      background: #101517;
-      color: var(--text);
-      border-radius: 8px;
-      padding: 7px 10px;
-      font: inherit;
-      font-size: 13px;
-      min-height: 36px;
-    }
-    button {
-      cursor: pointer;
-      background: var(--panel-2);
-      white-space: nowrap;
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      gap: 4px;
-    }
-    button:disabled { cursor: not-allowed; opacity: .45; }
-    button:hover:not(:disabled) { border-color: var(--accent); color: var(--accent); }
-    button.active { border-color: var(--accent); background: var(--accent-soft); color: var(--accent); }
-    button.danger:hover:not(:disabled) { border-color: var(--danger); color: var(--danger); }
-    .badge {
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      min-width: 18px;
-      height: 18px;
-      padding: 0 5px;
-      border-radius: 999px;
-      background: var(--accent);
-      color: #0b1411;
-      font-size: 11px;
-      font-weight: 700;
-    }
-    .badge[hidden] { display: none; }
-    .toolbar {
-      display: flex;
-      gap: 6px;
-      align-items: center;
-      padding: 8px 10px;
-      background: var(--panel);
-      border-bottom: 1px solid var(--line);
-      flex-shrink: 0;
-    }
-    .toolbar input { flex: 1; min-width: 0; font-size: 14px; }
-    .brand {
-      font-weight: 700;
-      font-size: 13px;
-      letter-spacing: .03em;
-      color: var(--accent);
-      margin-right: 4px;
-    }
-    .tabs {
-      display: flex;
-      gap: 6px;
-      overflow-x: auto;
-      padding: 6px 10px;
-      background: #13181b;
-      border-bottom: 1px solid var(--line);
-      flex-shrink: 0;
-    }
-    .tab {
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-      white-space: nowrap;
-      border: 1px solid var(--line);
-      border-radius: 8px;
-      padding: 5px 9px;
-      background: #101517;
-      color: var(--muted);
-      font-size: 12px;
-      cursor: pointer;
-    }
-    .tab.active {
-      color: var(--text);
-      border-color: var(--accent);
-      box-shadow: inset 0 -2px 0 var(--accent);
-    }
-    .tab button {
-      min-height: 20px;
-      padding: 1px 5px;
-      border: 0;
-      background: transparent;
-      color: inherit;
-    }
-    .banner {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 10px;
-      padding: 8px 12px;
-      font-size: 13px;
-      border-bottom: 1px solid var(--line);
-      flex-shrink: 0;
-    }
-    .banner[hidden] { display: none; }
-    .banner-handoff {
-      background: rgba(244, 184, 96, 0.14);
-      border-bottom-color: rgba(244, 184, 96, 0.45);
-      color: #ffe3b8;
-    }
-    .banner-upload {
-      background: rgba(104, 220, 175, 0.12);
-      border-bottom-color: rgba(104, 220, 175, 0.4);
-      color: #d9fff0;
-    }
-    .banner-text { min-width: 0; flex: 1; overflow-wrap: anywhere; }
-    .banner-btn-ok {
-      border-color: var(--accent);
-      background: var(--accent);
-      color: #0b1411;
-      font-weight: 600;
-    }
-    .banner-btn-ok:hover:not(:disabled) { color: #0b1411; opacity: .9; }
-    .files-panel {
-      border-bottom: 1px solid var(--line);
-      background: var(--panel);
-      padding: 10px 12px;
-      max-height: 36vh;
-      overflow-y: auto;
-      flex-shrink: 0;
-    }
-    .files-panel[hidden] { display: none; }
-    .files-head, .file-row, .file-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-    .files-head { justify-content: space-between; }
-    .files-head h2 { margin: 0; font-size: 14px; }
-    .file-row { padding: 8px 0; border-top: 1px solid var(--line); overflow-wrap: anywhere; }
-    .file-detail { flex: 1 1 200px; min-width: 0; color: var(--muted); font-size: 13px; }
-    .file-actions { flex: 1 1 240px; }
-    .file-actions input { width: min(100%, 260px); }
-    .files-status { min-height: 20px; color: var(--muted); font-size: 12px; margin: 4px 0; }
-    .stage {
-      position: relative;
-      flex: 1;
-      min-height: 0;
-      overflow: hidden;
-      background: #050708;
-      touch-action: none;
-      user-select: none;
-      -webkit-user-select: none;
-    }
-    .viewport-wrap {
-      position: absolute;
-      inset: 0;
-      transform-origin: 0 0;
-      will-change: transform;
-    }
-    canvas, #keyboard {
-      position: absolute;
-      inset: 0;
-      width: 100%;
-      height: 100%;
-    }
-    canvas { object-fit: contain; background: #050708; display: block; pointer-events: none; }
-    #keyboard {
-      opacity: 0;
-      resize: none;
-      border: 0;
-      background: transparent;
-      color: transparent;
-      caret-color: transparent;
-      touch-action: none;
-      z-index: 2;
-    }
-    .status {
-      position: absolute;
-      left: 10px;
-      bottom: 10px;
-      z-index: 3;
-      padding: 4px 8px;
-      border-radius: 6px;
-      background: rgba(14, 18, 20, .82);
-      color: var(--muted);
-      font-size: 11px;
-      pointer-events: none;
-    }
-    .empty {
-      position: absolute;
-      inset: 0;
-      z-index: 3;
-      display: grid;
-      place-items: center;
-      color: var(--muted);
-      pointer-events: none;
-      text-align: center;
-      padding: 20px;
-      font-size: 14px;
-    }
-    .zoom-reset {
-      position: absolute;
-      right: 10px;
-      bottom: 10px;
-      z-index: 4;
-      background: rgba(23, 29, 32, 0.92);
-      border-color: var(--accent);
-      color: var(--accent);
-      font-size: 12px;
-      min-height: 32px;
-      padding: 4px 10px;
-    }
-    .zoom-reset[hidden] { display: none; }
-    .tap-ripple {
-      position: absolute;
-      z-index: 4;
-      width: 26px;
-      height: 26px;
-      margin: -13px 0 0 -13px;
-      border-radius: 999px;
-      border: 2px solid var(--accent);
-      background: rgba(104, 220, 175, 0.2);
-      pointer-events: none;
-      opacity: 0;
-      transition: transform 220ms ease-out, opacity 220ms ease-out;
-    }
-    .native-input-bar {
-      display: flex;
-      gap: 6px;
-      align-items: center;
-      flex-wrap: wrap;
-      padding: 8px 10px;
-      background: var(--panel);
-      border-top: 1px solid var(--line);
-      flex-shrink: 0;
-    }
-    .native-input-bar[hidden] { display: none; }
-    .native-input-bar input { flex: 1 1 160px; min-width: 0; font-size: 16px; }
-    .mobile-bar {
-      display: none;
-      gap: 4px;
-      align-items: center;
-      padding: 6px 6px calc(6px + env(safe-area-inset-bottom));
-      background: var(--panel);
-      border-top: 1px solid var(--line);
-      flex-shrink: 0;
-    }
-    .mobile-bar button {
-      flex: 1;
-      min-width: 0;
-      min-height: 44px;
-      padding: 4px 4px;
-      font-size: 12px;
-    }
-    .tabs-sheet {
-      position: fixed;
-      inset: 0;
-      z-index: 30;
-      background: rgba(0, 0, 0, .55);
-      display: flex;
-      flex-direction: column;
-      justify-content: flex-end;
-    }
-    .tabs-sheet[hidden] { display: none; }
-    .tabs-sheet-card {
-      background: var(--panel);
-      border-top: 1px solid var(--line);
-      border-radius: 16px 16px 0 0;
-      max-height: 70vh;
-      display: flex;
-      flex-direction: column;
-      padding: 12px 12px calc(12px + env(safe-area-inset-bottom));
-      gap: 8px;
-    }
-    .tabs-sheet-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-    .tabs-sheet-head h2 { margin: 0; font-size: 15px; }
-    .tabs-sheet-list { overflow-y: auto; display: flex; flex-direction: column; gap: 8px; }
-    .sheet-tab {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      min-height: 44px;
-      padding: 8px 10px;
-      border: 1px solid var(--line);
-      border-radius: 10px;
-      background: #101517;
-      color: var(--muted);
-    }
-    .sheet-tab.active { border-color: var(--accent); color: var(--text); }
-    .sheet-tab-title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: left; }
-    .login-modal {
-      position: fixed;
-      inset: 0;
-      z-index: 40;
-      background: rgba(8, 11, 13, 0.88);
-      display: grid;
-      place-items: center;
-      padding: 20px;
-    }
-    .login-modal[hidden] { display: none; }
-    .login-card {
-      width: min(100%, 380px);
-      background: var(--panel);
-      border: 1px solid var(--line);
-      border-radius: 14px;
-      padding: 18px;
-      display: flex;
-      flex-direction: column;
-      gap: 10px;
-    }
-    .login-card h1 { margin: 0; font-size: 17px; }
-    .login-card p { margin: 0; font-size: 13px; color: var(--muted); }
-    .login-form { display: flex; gap: 8px; }
-    .login-form input { flex: 1; min-width: 0; font-size: 16px; }
-    .login-error { color: var(--danger); font-size: 12px; min-height: 16px; }
-    .desktop-only { display: inline-flex; }
-    @media (max-width: 767px) {
-      .desktop-only { display: none !important; }
-      .tabs { display: none; }
-      .toolbar { padding: 6px 8px; }
-      .toolbar input { font-size: 16px; }
-      .mobile-bar { display: flex; }
-    }
+        :root {
+          color-scheme: light;
+          --bg: #f4f4f5;
+          --surface: #ffffff;
+          --surface-2: #fafaf9;
+          --surface-3: #f1f1ef;
+          --line: #e7e5e4;
+          --line-strong: #d6d3d1;
+          --text: #1c1917;
+          --text-2: #44403c;
+          --muted: #79716e;
+          --accent: #2563eb;
+          --accent-soft: #eff4ff;
+          --accent-line: #bfdbfe;
+          --ok: #059669;
+          --ok-soft: #ecfdf5;
+          --ok-line: #a7f3d0;
+          --warn: #b45309;
+          --warn-soft: #fffbeb;
+          --warn-line: #fde68a;
+          --danger: #dc2626;
+          --stage-bg: #e7e7e4;
+          --radius: 12px;
+          --radius-lg: 18px;
+          --shadow-1: 0 1px 2px rgba(28, 25, 23, .07);
+          --shadow-2: 0 12px 32px rgba(28, 25, 23, .13);
+        }
+        * { box-sizing: border-box; }
+        [hidden] { display: none !important; }
+        html, body {
+          margin: 0;
+          height: 100%;
+          width: 100%;
+          overflow: hidden;
+          background: var(--bg);
+          color: var(--text);
+          font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+          -webkit-tap-highlight-color: transparent;
+          -webkit-font-smoothing: antialiased;
+        }
+        body {
+          position: relative;
+          display: flex;
+          flex-direction: column;
+          height: 100vh;
+          height: 100dvh;
+          padding-top: env(safe-area-inset-top);
+          padding-left: env(safe-area-inset-left);
+          padding-right: env(safe-area-inset-right);
+        }
+        button, input {
+          font: inherit;
+          font-size: 13px;
+          color: var(--text);
+          border: 1px solid var(--line);
+          background: var(--surface);
+          border-radius: 10px;
+          padding: 0 10px;
+          min-height: 34px;
+          transition: background 120ms ease, border-color 120ms ease, color 120ms ease, transform 120ms ease;
+        }
+        input { padding: 0 12px; }
+        button {
+          cursor: pointer;
+          display: inline-flex;
+          align-items: center;
+          justify-content: center;
+          gap: 5px;
+          font-weight: 500;
+          box-shadow: var(--shadow-1);
+          white-space: nowrap;
+        }
+        button:hover:not(:disabled) { background: var(--surface-3); border-color: var(--line-strong); }
+        button:active:not(:disabled) { transform: translateY(1px); }
+        button:disabled { cursor: not-allowed; opacity: .45; box-shadow: none; }
+        button:focus-visible, input:focus-visible {
+          outline: 2px solid var(--accent);
+          outline-offset: 1px;
+        }
+        .icon-btn {
+          width: 36px;
+          min-width: 36px;
+          padding: 0;
+          font-size: 15px;
+          line-height: 1;
+          color: var(--text-2);
+          background: var(--surface);
+        }
+        .icon-btn.ghost { background: transparent; border-color: transparent; box-shadow: none; color: var(--muted); }
+        .icon-btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+        .icon-btn.primary:hover:not(:disabled) { background: #1d4ed8; border-color: #1d4ed8; color: #fff; }
+        .chip-btn {
+          min-height: 32px;
+          border-radius: 999px;
+          padding: 0 11px;
+          color: var(--text-2);
+          font-size: 12px;
+        }
+        .chip-btn.active {
+          background: var(--accent-soft);
+          border-color: var(--accent-line);
+          color: var(--accent);
+        }
+        /* 接管操作在底部；更多面板不占用画面布局。 */
+        .handoff-bar {
+          display: flex;
+          align-items: center;
+          justify-content: flex-end;
+          gap: 8px;
+          flex-shrink: 0;
+          background: var(--surface);
+          border-top: 1px solid var(--line);
+          padding: 8px 12px calc(8px + env(safe-area-inset-bottom));
+        }
+        .handoff-bar button { min-height: 44px; padding-inline: 14px; }
+        .handoff-bar #handoffDone { flex: 1; max-width: 220px; }
+        .tool-drawer {
+          position: absolute;
+          z-index: 25;
+          right: max(8px, env(safe-area-inset-right));
+          bottom: calc(64px + env(safe-area-inset-bottom));
+          width: min(calc(100% - 16px), 380px);
+          max-height: min(65%, 480px);
+          display: flex;
+          flex-direction: column;
+          gap: 12px;
+          padding: 14px;
+          background: var(--surface);
+          border: 1px solid var(--line);
+          border-radius: var(--radius-lg);
+          box-shadow: var(--shadow-2);
+          overflow: auto;
+        }
+        .drawer-backdrop { position: absolute; inset: 0; z-index: 24; background: rgba(28, 25, 23, .28); }
+        .handoff-heading { margin: 0 0 3px; font-size: 12px; font-weight: 700; }
+        .handoff-reason { max-height: 20vh; overflow: auto; }
+        .native-input-bar:not([hidden]) + .handoff-bar { display: none; }
+        .drawer-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+        .drawer-head h2 { margin: 0; font-size: 15px; font-weight: 700; color: var(--accent); }
+        .drawer-nav { display: flex; gap: 6px; }
+        .drawer-nav .icon-btn { flex: 1; }
+        .drawer-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+        .drawer-actions .chip-btn { flex: 1 1 calc(50% - 3px); }
+        .drawer-section { display: flex; flex-direction: column; gap: 8px; min-height: 0; }
+        .drawer-tabs-label { font-size: 12px; font-weight: 600; color: var(--muted); }
+        .drawer-tabs-list { display: flex; flex-direction: column; gap: 8px; overflow-y: auto; }
+        .drawer-tab {
+          display: flex;
+          align-items: center;
+          gap: 8px;
+          min-height: 46px;
+          padding: 8px 10px;
+          border: 1px solid var(--line);
+          border-radius: var(--radius);
+          background: var(--surface-2);
+          color: var(--muted);
+        }
+        .drawer-tab.active { border-color: var(--accent-line); background: var(--accent-soft); color: var(--text); }
+        .drawer-tab-title {
+          flex: 1;
+          min-width: 0;
+          overflow: hidden;
+          text-overflow: ellipsis;
+          white-space: nowrap;
+          text-align: left;
+          border: 0;
+          background: transparent;
+          box-shadow: none;
+          padding: 0;
+          font-size: 13px;
+          color: inherit;
+        }
+        .omnibox {
+          /* 抽屉是纵向 flex 容器：禁止生长，避免地址栏被拉高成椭圆。 */
+          flex: 0 0 auto;
+          width: 100%;
+          min-width: 0;
+          display: flex;
+          align-items: center;
+          gap: 6px;
+          height: 38px;
+          padding: 0 6px 0 10px;
+          background: var(--surface-2);
+          border: 1px solid var(--line);
+          border-radius: 999px;
+          transition: border-color 140ms ease, box-shadow 140ms ease, background 140ms ease;
+        }
+        .omnibox:focus-within {
+          background: var(--surface);
+          border-color: var(--accent-line);
+          box-shadow: 0 0 0 3px rgba(37, 99, 235, .12);
+        }
+        .omnibox-icon { font-size: 12px; color: var(--muted); flex-shrink: 0; }
+        .omnibox input {
+          flex: 1;
+          min-width: 0;
+          height: 100%;
+          min-height: 0;
+          border: 0;
+          background: transparent;
+          padding: 0;
+          font-size: 13px;
+          box-shadow: none;
+        }
+        .omnibox input:focus-visible { outline: none; }
+        .omnibox input::placeholder { color: var(--muted); }
+
+        /* ---- 横幅 ---- */
+        .banner {
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          gap: 10px;
+          padding: 10px 12px;
+          font-size: 13px;
+          border-bottom: 1px solid var(--line);
+          flex-shrink: 0;
+        }
+        .banner[hidden] { display: none; }
+        .banner-handoff {
+          background: var(--warn-soft);
+          border-bottom-color: var(--warn-line);
+          color: #78350f;
+        }
+        .banner-upload {
+          background: var(--ok-soft);
+          border-bottom-color: var(--ok-line);
+          color: #065f46;
+        }
+        .banner-text { min-width: 0; flex: 1; overflow-wrap: anywhere; }
+        .banner-btn-ok {
+          border-color: var(--accent);
+          background: var(--accent);
+          color: #fff;
+          font-weight: 600;
+          min-height: 32px;
+        }
+        .banner-btn-ok:hover:not(:disabled) { background: #1d4ed8; border-color: #1d4ed8; color: #fff; }
+
+        /* ---- 文件面板 ---- */
+        .files-panel {
+          border-bottom: 1px solid var(--line);
+          background: var(--surface);
+          padding: 12px;
+          max-height: 38vh;
+          overflow-y: auto;
+          flex-shrink: 0;
+        }
+        .files-panel[hidden] { display: none; }
+        .files-head, .file-row, .file-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+        .files-head { justify-content: space-between; margin-bottom: 4px; }
+        .files-head h2 { margin: 0; font-size: 13px; font-weight: 600; }
+        .file-row {
+          padding: 10px 0;
+          border-top: 1px solid var(--line);
+          overflow-wrap: anywhere;
+        }
+        .file-detail { flex: 1 1 200px; min-width: 0; color: var(--text-2); font-size: 12.5px; }
+        .file-actions { flex: 1 1 240px; }
+        .file-actions input { flex: 1 1 160px; min-width: 0; }
+        .files-status { min-height: 18px; color: var(--muted); font-size: 12px; margin: 4px 0; }
+
+        /* ---- 画面舞台 ---- */
+        .stage {
+          position: relative;
+          flex: 1;
+          min-height: 0;
+          overflow: hidden;
+          background: var(--stage-bg);
+          touch-action: none;
+          user-select: none;
+          -webkit-user-select: none;
+        }
+        .viewport-wrap {
+          position: absolute;
+          inset: 0;
+          transform-origin: 0 0;
+          will-change: transform;
+        }
+        .page-frame {
+          position: absolute;
+          left: 0;
+          top: 0;
+          width: 0;
+          height: 0;
+          border-radius: 10px;
+          box-shadow: 0 0 0 1px rgba(28, 25, 23, .1), 0 18px 40px rgba(28, 25, 23, .18);
+          pointer-events: none;
+          opacity: 0;
+          transition: opacity 180ms ease;
+        }
+        canvas, #keyboard {
+          position: absolute;
+          inset: 0;
+          width: 100%;
+          height: 100%;
+        }
+        canvas { object-fit: contain; background: transparent; display: block; pointer-events: none; }
+        #keyboard {
+          opacity: 0;
+          color: transparent;
+          caret-color: transparent;
+          background: transparent;
+          border: 0;
+          resize: none;
+          touch-action: none;
+          z-index: 2;
+        }
+        .status-chip {
+          position: absolute;
+          left: 12px;
+          bottom: 12px;
+          z-index: 3;
+          display: flex;
+          align-items: center;
+          gap: 7px;
+          padding: 6px 11px;
+          border-radius: 999px;
+          background: rgba(255, 255, 255, .92);
+          border: 1px solid var(--line);
+          box-shadow: var(--shadow-1);
+          color: var(--text-2);
+          font-size: 11.5px;
+          pointer-events: none;
+          backdrop-filter: blur(8px);
+        }
+        .status-chip .dot {
+          width: 7px;
+          height: 7px;
+          border-radius: 999px;
+          background: var(--muted);
+          flex-shrink: 0;
+        }
+        .status-chip .dot.live { background: var(--ok); box-shadow: 0 0 0 3px rgba(5, 150, 105, .18); }
+        .status-chip .dot.busy { background: var(--warn); box-shadow: 0 0 0 3px rgba(180, 83, 9, .18); }
+        .status-chip .dot.error { background: var(--danger); box-shadow: 0 0 0 3px rgba(220, 38, 38, .16); }
+        .status-chip .meta { color: var(--muted); }
+        .status-chip .meta + .meta::before { content: "·"; margin-right: 6px; }
+        .stage-overlay {
+          position: absolute;
+          inset: 0;
+          z-index: 3;
+          display: grid;
+          place-items: center;
+          padding: 24px;
+          pointer-events: none;
+        }
+        .stage-overlay[hidden] { display: none; }
+        .overlay-card {
+          pointer-events: auto;
+          display: flex;
+          flex-direction: column;
+          align-items: center;
+          gap: 12px;
+          max-width: 320px;
+          padding: 22px 24px;
+          border-radius: var(--radius-lg);
+          background: rgba(255, 255, 255, .96);
+          border: 1px solid var(--line);
+          box-shadow: var(--shadow-2);
+          text-align: center;
+        }
+        .overlay-card p { margin: 0; font-size: 13px; color: var(--muted); }
+        .spinner {
+          width: 26px;
+          height: 26px;
+          border-radius: 999px;
+          border: 3px solid var(--line);
+          border-top-color: var(--accent);
+          animation: spin 900ms linear infinite;
+        }
+        .spinner[hidden] { display: none; }
+        @keyframes spin { to { transform: rotate(360deg); } }
+        .zoom-reset {
+          position: absolute;
+          right: 12px;
+          bottom: 12px;
+          z-index: 4;
+          background: rgba(255, 255, 255, .95);
+          border-color: var(--accent-line);
+          color: var(--accent);
+          font-size: 12px;
+          min-height: 30px;
+          border-radius: 999px;
+          box-shadow: var(--shadow-1);
+        }
+        .zoom-reset[hidden] { display: none; }
+        .tap-ripple {
+          position: absolute;
+          z-index: 4;
+          width: 26px;
+          height: 26px;
+          margin: -13px 0 0 -13px;
+          border-radius: 999px;
+          border: 2px solid var(--accent);
+          background: rgba(37, 99, 235, .2);
+          pointer-events: none;
+          opacity: 0;
+          transition: transform 220ms ease-out, opacity 220ms ease-out;
+        }
+
+        /* ---- 原生输入条 ---- */
+        .native-input-bar {
+          display: flex;
+          gap: 6px;
+          align-items: center;
+          flex-wrap: wrap;
+          padding: 8px 10px;
+          background: var(--surface);
+          border-top: 1px solid var(--line);
+          flex-shrink: 0;
+        }
+        .native-input-bar[hidden] { display: none; }
+        .native-input-bar input { flex: 1 1 160px; min-width: 0; font-size: 16px; min-height: 38px; }
+        .native-input-bar button { min-height: 38px; }
+
+        .badge {
+          display: inline-flex;
+          align-items: center;
+          justify-content: center;
+          min-width: 16px;
+          height: 16px;
+          padding: 0 4px;
+          border-radius: 999px;
+          background: var(--accent);
+          color: #fff;
+          font-size: 10px;
+          font-weight: 700;
+        }
+        .badge[hidden] { display: none; }
+
+        /* ---- 登录 ---- */
+        .login-modal {
+          position: fixed;
+          inset: 0;
+          z-index: 40;
+          background: rgba(244, 244, 245, .92);
+          display: grid;
+          place-items: center;
+          padding: 20px;
+          backdrop-filter: blur(6px);
+        }
+        .login-modal[hidden] { display: none; }
+        .login-card {
+          width: min(100%, 380px);
+          background: var(--surface);
+          border: 1px solid var(--line);
+          border-radius: var(--radius-lg);
+          padding: 22px;
+          display: flex;
+          flex-direction: column;
+          gap: 10px;
+          box-shadow: var(--shadow-2);
+        }
+        .login-card h1 { margin: 0; font-size: 17px; font-weight: 600; }
+        .login-card p { margin: 0; font-size: 13px; color: var(--muted); }
+        .login-form { display: flex; gap: 8px; }
+        .login-form input { flex: 1; min-width: 0; font-size: 16px; min-height: 38px; }
+        .login-error { color: var(--danger); font-size: 12px; min-height: 16px; }
   </style>
 </head>
-<body>
-  <header class="toolbar">
-    <span class="brand desktop-only">pi-muse</span>
-    <button id="back" class="desktop-only" type="button" title="Back">&#8592;</button>
-    <button id="forward" class="desktop-only" type="button" title="Forward">&#8594;</button>
-    <button id="reload" type="button" title="Reload">&#8635;</button>
-    <input id="address" type="url" placeholder="https://example.com" spellcheck="false">
-    <button id="go" type="button">Go</button>
-    <button id="newTab" class="desktop-only" type="button">+ Tag</button>
-    <button id="viewportToggle" class="desktop-only" type="button">桌面</button>
-    <button id="desktopInputToggle" class="desktop-only" type="button">输入条</button>
-    <button id="filesToggle" class="desktop-only" type="button">Files <span id="filesBadge" class="badge" hidden>0</span></button>
-    <button id="reconnect" type="button">重连</button>
-  </header>
+  <body>
+    <div id="drawerBackdrop" class="drawer-backdrop" hidden></div>
+    <aside id="toolDrawer" class="tool-drawer" aria-label="更多操作" hidden>
+      <div class="drawer-head">
+        <h2>更多操作</h2>
+        <button id="drawerClose" class="icon-btn ghost" type="button" title="收起工具栏" aria-label="收起工具栏">&#10005;</button>
+      </div>
+      <div class="omnibox">
+        <span id="secureMark" class="omnibox-icon" aria-hidden="true">&#128274;</span>
+        <input id="address" type="url" placeholder="搜索或输入网址" spellcheck="false" autocomplete="off" enterkeyhint="go" />
+        <button id="go" class="icon-btn primary" type="button" title="前往" aria-label="前往">&#8594;</button>
+      </div>
+      <div class="drawer-nav">
+        <button id="back" class="icon-btn" type="button" title="后退" aria-label="后退">&#8592;</button>
+        <button id="forward" class="icon-btn" type="button" title="前进" aria-label="前进">&#8594;</button>
+        <button id="reload" class="icon-btn" type="button" title="刷新" aria-label="刷新">&#8635;</button>
+        <button id="newTab" class="icon-btn" type="button" title="新建标签" aria-label="新建标签">&#65291;</button>
+      </div>
+      <div class="drawer-actions">
+        <button id="gestureToggle" class="chip-btn" type="button" title="切换滚屏 / 拖动">&#8645; <span id="gestureLabel">滚屏</span></button>
+        <button id="filesToggle" class="chip-btn" type="button" title="上传与下载">&#128206; 文件 <span id="filesBadge" class="badge" hidden>0</span></button>
+      </div>
+      <div class="drawer-section">
+        <span class="drawer-tabs-label">标签页</span>
+        <div id="tabsList" class="drawer-tabs-list"></div>
+      </div>
+    </aside>
 
-  <nav id="tabs" class="tabs"></nav>
+    <section id="handoffBanner" class="banner banner-handoff" aria-live="polite" hidden>
+      <div class="banner-text">
+        <h1 class="handoff-heading">需要你接手</h1>
+        <div id="handoffReason" class="handoff-reason"></div>
+      </div>
+    </section>
 
-  <section id="handoffBanner" class="banner banner-handoff" hidden>
-    <div id="handoffReason" class="banner-text"></div>
-    <button id="handoffDone" class="banner-btn-ok" type="button">我已完成</button>
-  </section>
+    <section id="uploadPrompt" class="banner banner-upload" hidden>
+      <div id="uploadPromptText" class="banner-text">网页请求选择本地文件上传</div>
+      <button id="uploadPromptOpen" class="banner-btn-ok" type="button">选择文件</button>
+    </section>
 
-  <section id="uploadPrompt" class="banner banner-upload" hidden>
-    <div id="uploadPromptText" class="banner-text">网页请求选择本地文件上传</div>
-    <button id="uploadPromptOpen" class="banner-btn-ok" type="button">选择文件</button>
-  </section>
+    <section id="filesPanel" class="files-panel" hidden>
+      <div class="files-head">
+        <h2>浏览器文件</h2>
+        <div><button id="filesRefresh" type="button">刷新</button> <button id="filesClose" type="button">关闭</button></div>
+      </div>
+      <div id="filesStatus" class="files-status" role="status"></div>
+      <div id="uploads"></div>
+      <div id="downloads"></div>
+    </section>
 
-  <section id="filesPanel" class="files-panel" hidden>
-    <div class="files-head">
-      <h2>浏览器文件（上传 / 下载）</h2>
-      <div><button id="filesRefresh" type="button">刷新</button> <button id="filesClose" type="button">关闭</button></div>
-    </div>
-    <div id="filesStatus" class="files-status" role="status"></div>
-    <div id="uploads"></div>
-    <div id="downloads"></div>
-  </section>
-
-  <main id="stage" class="stage">
-    <div id="viewportWrap" class="viewport-wrap">
-      <canvas id="canvas" width="1280" height="800"></canvas>
-    </div>
-    <textarea id="keyboard" spellcheck="false" autocomplete="off" aria-hidden="true"></textarea>
-    <div id="tapRipple" class="tap-ripple"></div>
-    <button id="zoomReset" class="zoom-reset" type="button" hidden>重置缩放</button>
-    <div id="empty" class="empty">Connecting…</div>
-    <div id="status" class="status">Disconnected</div>
-  </main>
-
-  <section id="nativeInputBar" class="native-input-bar" hidden>
-    <input id="textInput" type="text" placeholder="输入中文 / 英文 / 粘贴内容…" autocomplete="off" enterkeyhint="send">
-    <button id="textSend" class="banner-btn-ok" type="button">发送</button>
-    <button id="keyEnter" type="button">Enter</button>
-    <button id="keyBackspace" type="button">&#9003;</button>
-    <button id="keyTab" type="button">Tab</button>
-    <button id="keyEsc" type="button">Esc</button>
-  </section>
-
-  <nav id="mobileBar" class="mobile-bar">
-    <button id="mBack" type="button" title="后退">&#8592;</button>
-    <button id="mForward" type="button" title="前进">&#8594;</button>
-    <button id="tabsToggle" type="button">标签 <span id="mTabsCount">0</span></button>
-    <button id="keyboardToggle" type="button">键盘</button>
-    <button id="gestureToggle" type="button">滚屏</button>
-    <button id="mViewportToggle" type="button">手机</button>
-    <button id="mFilesToggle" type="button">文件 <span id="mFilesBadge" class="badge" hidden>0</span></button>
-  </nav>
-
-  <div id="tabsSheet" class="tabs-sheet" hidden>
-    <div class="tabs-sheet-card">
-      <div class="tabs-sheet-head">
-        <h2>标签页</h2>
-        <div>
-          <button id="sheetNewTab" type="button">+ 新建</button>
-          <button id="tabsSheetClose" type="button">关闭</button>
+    <main id="stage" class="stage">
+      <div id="viewportWrap" class="viewport-wrap">
+        <div id="pageFrame" class="page-frame"></div>
+        <canvas id="canvas" width="1280" height="800"></canvas>
+      </div>
+      <textarea id="keyboard" spellcheck="false" autocomplete="off" aria-hidden="true"></textarea>
+      <div id="tapRipple" class="tap-ripple"></div>
+      <button id="zoomReset" class="zoom-reset" type="button" hidden>重置缩放</button>
+      <div id="empty" class="stage-overlay">
+        <div class="overlay-card">
+          <div id="emptySpinner" class="spinner"></div>
+          <p id="emptyText">正在连接真实浏览器…</p>
+          <button id="reconnect" type="button" hidden>重新连接</button>
         </div>
       </div>
-      <div id="tabsSheetList" class="tabs-sheet-list"></div>
-    </div>
-  </div>
+      <div class="status-chip">
+        <span id="connDot" class="dot"></span>
+        <span id="status">未连接</span>
+        <span id="frameMeta" class="meta"></span>
+      </div>
+    </main>
 
-  <div id="loginModal" class="login-modal" hidden>
-    <div class="login-card">
-      <h1>Pi Muse 真实浏览器</h1>
-      <p>输入服务端访问密钥（AccessKey）以连接实时浏览器。</p>
-      <form id="login" class="login-form">
-        <input id="accessKey" type="password" placeholder="Workspace access key" autocomplete="current-password">
-        <button id="loginSubmit" type="submit">登录</button>
-      </form>
-      <div id="loginError" class="login-error" role="alert"></div>
+    <section id="nativeInputBar" class="native-input-bar" hidden>
+      <input id="textInput" type="text" placeholder="输入中文 / 英文 / 粘贴内容…" autocomplete="off" enterkeyhint="send" />
+      <button id="textSend" class="banner-btn-ok" type="button">发送</button>
+      <button id="keyEnter" type="button">Enter</button>
+      <button id="keyBackspace" type="button">&#9003;</button>
+      <button id="keyTab" type="button">Tab</button>
+      <button id="keyEsc" type="button">Esc</button>
+      <button id="inputClose" type="button">收起键盘</button>
+    </section>
+
+    <footer class="handoff-bar" aria-label="接管操作">
+      <button id="inputToggle" type="button" aria-controls="nativeInputBar">输入</button>
+      <button id="toolHandle" type="button" aria-controls="toolDrawer" aria-expanded="false">更多</button>
+      <button id="handoffDone" class="banner-btn-ok" type="button" hidden>我已完成</button>
+    </footer>
+
+    <div id="loginModal" class="login-modal" hidden>
+      <div class="login-card">
+        <h1>Pi Muse 真实浏览器</h1>
+        <p>输入服务端访问密钥（AccessKey）以连接实时浏览器。</p>
+        <form id="login" class="login-form">
+          <input id="accessKey" type="password" placeholder="Workspace access key" autocomplete="current-password" />
+          <button id="loginSubmit" type="submit">登录</button>
+        </form>
+        <div id="loginError" class="login-error" role="alert"></div>
+      </div>
     </div>
-  </div>
+
 
 <script>
 (() => {
@@ -463,12 +591,14 @@ export const browserViewerPage = `<!doctype html>
     activeTabId: null,
     tabsVersion: 0,
     viewport: { preset: "desktop", width: 1280, height: 800, mobile: false },
-    autoViewportChecked: false,
     handoff: null,
+    completingHandoff: false,
     frame: null,
     socket: null,
     connected: false,
     connectionId: 0,
+    connecting: false,
+    connectionError: "",
     composing: false,
     pressedPointer: null,
     heldKeys: new Set(),
@@ -492,10 +622,34 @@ export const browserViewerPage = `<!doctype html>
   let pinchStart = null;
   let rippleTimer = null;
 
-  const setStatus = (value) => { $("status").textContent = value; };
+  // 状态胶囊：连接态用色点表达，主文案保持人类可读，帧号等调试信息放在右侧次要文案里。
+  const setStatus = (value, mode = "") => {
+    $("status").textContent = value;
+    const dot = $("connDot");
+    dot.className = "dot" + (mode ? " " + mode : "");
+  };
+  const setFrameMeta = (value) => { $("frameMeta").textContent = value; };
   const setLoginVisible = (visible, err = "") => {
     $("loginModal").hidden = !visible;
     $("loginError").textContent = err;
+  };
+
+  const setDrawer = (open) => {
+    const restoreFocus = !open && !$("toolDrawer").hidden;
+    $("toolDrawer").hidden = !open;
+    $("drawerBackdrop").hidden = !open;
+    $("toolHandle").setAttribute("aria-expanded", String(open));
+    if (open) $("drawerClose").focus();
+    else if (restoreFocus) $("toolHandle").focus();
+  };
+  const closeDrawer = () => setDrawer(false);
+
+  // 地址栏前的安全标记随协议变化，避免用户误以为明文地址也是安全连接。
+  const updateSecureMark = () => {
+    const value = ($("address").value || "").trim();
+    const secure = value.toLowerCase().startsWith("https://");
+    $("secureMark").textContent = secure ? "🔒" : "🌐";
+    $("secureMark").title = secure ? "HTTPS 加密连接" : "非加密连接";
   };
 
   const applyZoom = (nextScale, nextTx, nextTy) => {
@@ -505,69 +659,49 @@ export const browserViewerPage = `<!doctype html>
     state.zoom = { scale: scale <= 1.01 ? 1 : scale, tx, ty };
     $("viewportWrap").style.transform = "translate(" + state.zoom.tx + "px, " + state.zoom.ty + "px) scale(" + state.zoom.scale + ")";
     $("zoomReset").hidden = state.zoom.scale <= 1.01;
+    layoutPageFrame();
   };
   const resetZoom = () => applyZoom(1, 0, 0);
-
-  const mobileViewportSize = () => {
-    const stageEl = $("stage");
-    const rawW = (stageEl && stageEl.clientWidth) || window.innerWidth || 390;
-    const rawH = (stageEl && stageEl.clientHeight) || window.innerHeight || 720;
-    return {
-      width: Math.max(360, Math.min(480, Math.round(rawW))),
-      height: Math.max(520, Math.min(900, Math.round(rawH))),
-    };
-  };
-
-  const updateViewportLabels = () => {
-    const isMobilePreset = state.viewport?.preset === "mobile";
-    $("viewportToggle").textContent = isMobilePreset ? "📱 手机" : "🖥️ 桌面";
-    $("mViewportToggle").textContent = isMobilePreset ? "切桌面" : "切手机";
-    $("viewportToggle").className = "desktop-only" + (isMobilePreset ? " active" : "");
-    $("mViewportToggle").className = isMobilePreset ? "active" : "";
-  };
 
   const updateFileBadges = () => {
     const pendingUploads = state.files?.uploads?.length || 0;
     const badge = $("filesBadge");
-    const mBadge = $("mFilesBadge");
     badge.textContent = String(pendingUploads);
-    mBadge.textContent = String(pendingUploads);
     badge.hidden = pendingUploads === 0;
-    mBadge.hidden = pendingUploads === 0;
     $("uploadPrompt").hidden = !(state.connected && pendingUploads > 0 && !state.filesOpen);
   };
 
   const updateHandoffBanner = () => {
     const active = Boolean(state.handoff);
     $("handoffBanner").hidden = !active;
-    $("handoffReason").textContent = state.handoff ? ("需要人工处理：" + state.handoff.reason) : "";
-    $("handoffDone").disabled = !active;
+    $("handoffReason").textContent = state.handoff?.reason || "";
+    $("handoffDone").hidden = !active;
+    $("handoffDone").disabled = state.completingHandoff || !state.connected || !active || state.handoff.tabId !== state.activeTabId;
   };
 
   const updateControls = () => {
     const ready = state.connected && state.socket?.readyState === WebSocket.OPEN;
     for (const id of [
       "back", "forward", "reload", "go", "newTab", "address", "keyboard",
-      "viewportToggle", "desktopInputToggle", "filesToggle",
-      "mBack", "mForward", "tabsToggle", "keyboardToggle", "gestureToggle", "mViewportToggle", "mFilesToggle",
-      "textInput", "textSend", "keyEnter", "keyBackspace", "keyTab", "keyEsc", "sheetNewTab",
+      "inputToggle", "filesToggle", "gestureToggle",
+      "textInput", "textSend", "keyEnter", "keyBackspace", "keyTab", "keyEsc",
     ]) {
       const el = $(id);
       if (el) el.disabled = !ready;
     }
-    $("reconnect").disabled = !state.authed && !state.token;
-    $("tabs").style.pointerEvents = ready ? "auto" : "none";
-    $("tabs").style.opacity = ready ? "1" : ".5";
-    $("gestureToggle").textContent = state.gestureMode === "drag" ? "拖动中" : "滚屏";
-    $("gestureToggle").className = state.gestureMode === "drag" ? "active" : "";
-    $("mTabsCount").textContent = String(state.tabs.length);
-    $("empty").textContent = !state.authed && !state.token
-      ? "Login to start Chrome"
+    $("reconnect").hidden = ready || state.connecting || !state.authed;
+    $("gestureLabel").textContent = state.gestureMode === "drag" ? "拖动" : "滚屏";
+    $("gestureToggle").className = "chip-btn" + (state.gestureMode === "drag" ? " active" : "");
+    // 加载态用旋转指示 + 文案表达，不再用纯文字调试串。
+    const waiting = !state.authed && !state.token
+      ? "需要访问密钥才能连接真实浏览器"
       : ready
-        ? "No browser tab"
-        : "Disconnected — tap 重连 to sync Chrome";
-    $("empty").style.display = ready && state.tabs.length ? "none" : "grid";
-    updateViewportLabels();
+        ? (state.tabs.length ? "" : "真实浏览器已连接，暂无标签页")
+        : state.connectionError || "正在连接真实浏览器…";
+    const emptyEl = $("empty");
+    emptyEl.hidden = ready && state.tabs.length > 0;
+    $("emptySpinner").hidden = ready || Boolean(state.connectionError) || !state.authed && !state.token;
+    $("emptyText").textContent = waiting;
     updateFileBadges();
     updateHandoffBanner();
   };
@@ -576,6 +710,29 @@ export const browserViewerPage = `<!doctype html>
     state.frame = null;
     state.frameId++;
     $("canvas").getContext("2d").clearRect(0, 0, $("canvas").width, $("canvas").height);
+    $("pageFrame").style.opacity = "0";
+    setFrameMeta("");
+  };
+
+  // 画面按 contain 缩放后真实占用的区域，用描边卡片表现“正在看的网页”。
+  const layoutPageFrame = () => {
+    const frameEl = $("pageFrame");
+    const canvas = $("canvas");
+    if (!frameEl || !canvas) return;
+    const boxWidth = canvas.clientWidth || 0;
+    const boxHeight = canvas.clientHeight || 0;
+    const imageWidth = canvas.width || 0;
+    const imageHeight = canvas.height || 0;
+    if (!boxWidth || !boxHeight || !imageWidth || !imageHeight) { frameEl.style.opacity = "0"; return; }
+    // object-fit: contain 会把画面按比例居中，两侧留白；描边必须贴合真实画面而不是整个画布。
+    const scale = Math.min(boxWidth / imageWidth, boxHeight / imageHeight);
+    const drawWidth = imageWidth * scale;
+    const drawHeight = imageHeight * scale;
+    frameEl.style.width = drawWidth + "px";
+    frameEl.style.height = drawHeight + "px";
+    frameEl.style.left = (boxWidth - drawWidth) / 2 + "px";
+    frameEl.style.top = (boxHeight - drawHeight) / 2 + "px";
+    frameEl.style.opacity = "1";
   };
 
   // 仅主动放弃当前连接或窗口失焦时释放输入；已断开的 socket 不宣称释放成功。
@@ -590,15 +747,25 @@ export const browserViewerPage = `<!doctype html>
     activeTouches.clear(); touchTrack = null; pinchStart = null;
   };
 
-  const disconnect = (message, releaseInput = false) => {
+  let connectTimer;
+  let retryTimer;
+  let retryCount = 0;
+  let ticketRequest;
+  const disconnect = (message, releaseInput = false, mode = "error") => {
+    clearTimeout(connectTimer);
+    clearTimeout(retryTimer);
+    ticketRequest?.abort();
+    state.connecting = mode === "busy";
+    state.connectionError = state.connecting ? "" : message;
     closeFiles();
-    $("tabsSheet").hidden = true;
+    closeDrawer();
     if (releaseInput) releaseHeldInput();
     state.connectionId++;
     const socket = state.socket; state.socket = null; state.connected = false;
     if (socket) socket.close();
     state.pressedPointer = null; state.heldKeys.clear(); state.lastPointer = null; clearFrame();
-    setStatus(message); updateControls();
+    setStatus(message, mode);
+    updateControls();
   };
 
   const api = async (path, options = {}) => {
@@ -606,6 +773,7 @@ export const browserViewerPage = `<!doctype html>
     if (state.token) headers.Authorization = "Bearer " + state.token;
     if (options.body) headers["Content-Type"] = "application/json";
     const response = await fetch(path, { credentials: "same-origin", ...options, headers });
+    if (options.signal?.aborted) throw new Error("请求已取消");
     if (response.status === 401) {
       state.token = "";
       state.authed = false;
@@ -767,39 +935,21 @@ export const browserViewerPage = `<!doctype html>
     state.filesOpen = true; $("filesPanel").hidden = false; renderFiles(); fileStatus("Loading files…");
     return refreshFiles(true);
   };
-  $("filesToggle").onclick = openFiles;
-  $("mFilesToggle").onclick = openFiles;
+  $("filesToggle").onclick = () => { closeDrawer(); return openFiles(); };
   $("uploadPromptOpen").onclick = () => { if (!state.filesOpen) openFiles(); };
   $("filesClose").onclick = closeFiles;
   $("filesRefresh").onclick = () => refreshFiles(true);
 
   const activeTab = () => state.tabs.find((tab) => tab.id === state.activeTabId);
   const renderTabs = () => {
-    $("tabs").replaceChildren(...state.tabs.map((tab) => {
-      const item = document.createElement("div");
-      item.className = "tab" + (tab.id === state.activeTabId ? " active" : "");
-      item.role = "button";
-      item.tabIndex = 0;
-      item.textContent = (tab.title || tab.url || tab.id).slice(0, 32);
-      item.onclick = () => activate(tab.id);
-      item.onkeydown = (event) => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); activate(tab.id); } };
-      const close = document.createElement("button");
-      close.type = "button"; close.textContent = "x"; close.title = "Close"; close.className = "danger";
-      close.onclick = (event) => { event.stopPropagation(); writeAndRefresh("/api/browser/tabs/" + tab.id, { method: "DELETE" }); };
-      item.appendChild(close);
-      return item;
-    }));
-    $("tabsSheetList").replaceChildren(...state.tabs.map((tab) => {
+    $("tabsList").replaceChildren(...state.tabs.map((tab) => {
       const row = document.createElement("div");
-      row.className = "sheet-tab" + (tab.id === state.activeTabId ? " active" : "");
+      row.className = "drawer-tab" + (tab.id === state.activeTabId ? " active" : "");
       const titleBtn = document.createElement("button");
       titleBtn.type = "button";
-      titleBtn.className = "sheet-tab-title";
-      titleBtn.style.border = "0";
-      titleBtn.style.background = "transparent";
-      titleBtn.style.justifyContent = "flex-start";
+      titleBtn.className = "drawer-tab-title";
       titleBtn.textContent = (tab.title || tab.url || tab.id).slice(0, 60);
-      titleBtn.onclick = () => { $("tabsSheet").hidden = true; activate(tab.id); };
+      titleBtn.onclick = () => { closeDrawer(); activate(tab.id); };
       const close = document.createElement("button");
       close.type = "button"; close.textContent = "关闭"; close.className = "danger";
       close.onclick = (event) => { event.stopPropagation(); writeAndRefresh("/api/browser/tabs/" + tab.id, { method: "DELETE" }); };
@@ -808,21 +958,23 @@ export const browserViewerPage = `<!doctype html>
     }));
     const tab = activeTab();
     if (tab && document.activeElement !== $("address")) $("address").value = tab.url === "about:blank" ? "" : tab.url;
+    updateSecureMark();
     updateControls();
   };
-  const showError = (error) => setStatus(error.message || String(error));
-  const renderTabsFromResponse = (body) => {
+  const showError = (error) => setStatus(error.message || String(error), "error");
+  const applyTabs = (tabs, activeTabId) => {
     const previous = state.activeTabId;
-    state.tabs = body.tabs;
-    state.activeTabId = (state.tabs.find((tab) => tab.active) || {}).id || null;
-    if (previous !== state.activeTabId) clearFrame();
-    renderTabs();
+    state.tabs = tabs;
+    state.activeTabId = activeTabId;
+    if (previous !== activeTabId) { clearFrame(); resetZoom(); }
   };
   const refresh = async () => {
     const version = state.tabsVersion;
     const body = await api("/api/browser/tabs");
     // WS ready/tabs 比并发中的旧 GET 更权威，不能用迟到快照覆盖它。
-    if (version === state.tabsVersion) renderTabsFromResponse(body);
+    if (version !== state.tabsVersion) return;
+    applyTabs(body.tabs, body.tabs.find((tab) => tab.active)?.id || null);
+    renderTabs();
   };
   // 写请求即使网络失败也可能已执行：只读列表核对结果，绝不自动重发写请求。
   const writeAndRefresh = async (path, options) => {
@@ -831,64 +983,64 @@ export const browserViewerPage = `<!doctype html>
   };
   const activate = (tabId) => writeAndRefresh("/api/browser/tabs/" + tabId + "/activate", { method: "POST" });
   const navigation = async (actionName, targetUrl) => {
+    closeDrawer();
     const tab = activeTab(); if (!tab) return;
     await writeAndRefresh("/api/browser/tabs/" + tab.id + "/navigation", {
       method: "POST",
       body: JSON.stringify(actionName === "navigate" ? { action: actionName, url: targetUrl } : { action: actionName }),
     });
   };
-  const toggleViewport = () => {
-    const nextMobile = state.viewport?.preset !== "mobile";
-    if (nextMobile) {
-      const target = mobileViewportSize();
-      send({ type: "viewport", preset: "mobile", width: target.width, height: target.height, mobile: true });
-    } else {
-      resetZoom();
-      send({ type: "viewport", preset: "desktop", width: 1280, height: 800, mobile: false });
+  const openInputBar = () => {
+    closeDrawer();
+    $("nativeInputBar").hidden = false;
+    $("textInput").focus();
+  };
+  const closeInputBar = () => {
+    $("nativeInputBar").hidden = true;
+    $("textInput").value = "";
+    $("inputToggle").focus();
+  };
+  const connectionFailed = (message) => {
+    disconnect(message);
+    if (state.authed && document.visibilityState !== "hidden" && retryCount < 3) {
+      retryTimer = setTimeout(connect, 1000 * 2 ** retryCount++);
     }
   };
-  const toggleInputBar = () => {
-    const bar = $("nativeInputBar");
-    bar.hidden = !bar.hidden;
-    if (!bar.hidden) $("textInput").focus();
-  };
   const connect = async () => {
-    disconnect("Connecting…", true);
+    disconnect("正在连接…", true, "busy");
     const connectionId = state.connectionId;
+    ticketRequest = new AbortController();
+    connectTimer = setTimeout(() => connectionFailed("连接超时，可以重新连接"), 10000);
     try {
-      const { ticket } = await api("/api/browser/ws-ticket", { method: "POST", body: "{}" });
+      const { ticket } = await api("/api/browser/ws-ticket", { method: "POST", body: "{}", signal: ticketRequest.signal });
       if (connectionId !== state.connectionId) return;
       const protocol = location.protocol === "https:" ? "wss:" : "ws:";
       const socket = new WebSocket(protocol + "//" + location.host + "/ws/browser?ticket=" + encodeURIComponent(ticket));
       socket.binaryType = "arraybuffer";
       state.socket = socket;
       const current = () => state.socket === socket && state.connectionId === connectionId;
-      socket.onopen = () => { if (current()) setStatus("Synchronizing…"); };
-      socket.onclose = () => { if (current()) disconnect("Disconnected — tap 重连"); };
-      socket.onerror = () => { if (current()) disconnect("Connection failed — tap 重连"); };
+      socket.onopen = () => { if (current()) setStatus("正在同步浏览器…", "busy"); };
+      socket.onclose = () => { if (current()) connectionFailed("连接已断开"); };
+      socket.onerror = () => { if (current()) connectionFailed("连接失败"); };
       socket.onmessage = (event) => {
         if (!current()) return;
         if (typeof event.data === "string") {
           let message;
-          try { message = JSON.parse(event.data); } catch { disconnect("Invalid browser message — tap 重连"); return; }
+          try { message = JSON.parse(event.data); } catch { connectionFailed("浏览器消息格式错误"); return; }
           if (message.type === "ready" || message.type === "tabs") {
             if (!Array.isArray(message.tabs)) return;
-            const oldTab = state.activeTabId;
-            state.tabs = message.tabs; state.activeTabId = message.activeTabId; state.tabsVersion++;
-            if (oldTab !== state.activeTabId) clearFrame();
+            applyTabs(message.tabs, message.activeTabId);
+            state.tabsVersion++;
             if (message.type === "ready") {
+              clearTimeout(connectTimer);
+              state.connecting = false;
+              retryCount = 0;
               state.connected = true;
               if (message.viewport) state.viewport = message.viewport;
               if (message.files) state.files = message.files;
               state.handoff = message.handoff || null;
-              setStatus("Connected");
-              if (!state.autoViewportChecked) {
-                state.autoViewportChecked = true;
-                if (window.innerWidth < 768 && state.viewport?.preset === "desktop") {
-                  const target = mobileViewportSize();
-                  socket.send(JSON.stringify({ type: "viewport", preset: "mobile", width: target.width, height: target.height, mobile: true }));
-                }
-              }
+              // 视口是服务端全局状态（默认桌面 1280×800）：本页面只读展示，从不修改。
+              setStatus("已连接", "live");
             }
             renderTabs();
             if (message.type === "ready" && state.filesOpen) renderFiles();
@@ -907,7 +1059,8 @@ export const browserViewerPage = `<!doctype html>
             state.handoff = message.handoff || null;
             updateHandoffBanner();
           } else if (message.type === "error") {
-            setStatus(message.error);
+            if (state.connecting) connectionFailed(message.error);
+            else setStatus(message.error, "error");
           }
           return;
         }
@@ -918,34 +1071,34 @@ export const browserViewerPage = `<!doctype html>
           metadataLength = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength).getUint32(0);
           if (metadataLength > bytes.byteLength - 4) throw new Error("invalid metadata length");
           metadata = JSON.parse(new TextDecoder().decode(bytes.subarray(4, 4 + metadataLength)));
-        } catch { disconnect("Invalid frame — tap 重连"); return; }
-        let acknowledged = false;
-        const ackFrame = () => {
-          if (acknowledged || !current() || socket.readyState !== WebSocket.OPEN) return;
-          acknowledged = true;
-          socket.send(JSON.stringify({ type: "frame_ack", frameId: metadata.frameId, sessionId: metadata.sessionId }));
-        };
-        // 当前 socket 的有效帧即使不绘制，也必须释放服务端 pendingFrame。
-        if (!state.connected || metadata.tabId !== state.activeTabId) { ackFrame(); return; }
+        } catch { disconnect("画面数据格式错误"); return; }
+        // 收到帧立即回执（不等解码/绘制）：解码与网络传输并行，滚动时服务端
+        // 不必等本端画完上一帧才补发下一帧，帧率不再被「回执环」卡死。
+        // 绘制端始终只画最新帧（frameId 守卫），画面最终收敛到最新画面的语义不变。
+        if (!current() || socket.readyState !== WebSocket.OPEN) return;
+        socket.send(JSON.stringify({ type: "frame_ack", frameId: metadata.frameId, sessionId: metadata.sessionId }));
+        // 非活跃标签的帧同样已在上方回执，释放服务端 pendingFrame，只是不绘制。
+        if (!state.connected || metadata.tabId !== state.activeTabId) return;
         const frameId = ++state.frameId;
         const image = new Image();
         const imageUrl = URL.createObjectURL(new Blob([bytes.subarray(4 + metadataLength)], { type: "image/jpeg" }));
         image.onload = () => {
           URL.revokeObjectURL(imageUrl);
-          if (!current() || socket.readyState !== WebSocket.OPEN) return;
-          try {
-            if (state.connected && frameId === state.frameId && metadata.tabId === state.activeTabId) {
-              const canvas = $("canvas"); canvas.width = image.width; canvas.height = image.height;
-              canvas.getContext("2d").drawImage(image, 0, 0);
-              state.frame = metadata;
-              setStatus((state.viewport?.preset === "mobile" ? "Mobile " : "") + metadata.width + "x" + metadata.height + " · Frame " + metadata.frameId);
-            }
-          } finally { ackFrame(); }
+          if (!current()) return;
+          if (state.connected && frameId === state.frameId && metadata.tabId === state.activeTabId) {
+            const canvas = $("canvas"); canvas.width = image.width; canvas.height = image.height;
+            canvas.getContext("2d").drawImage(image, 0, 0);
+            state.frame = metadata;
+            layoutPageFrame();
+            const preset = state.viewport?.preset === "mobile" ? "手机" : "桌面";
+            setStatus("已连接 · " + preset + " " + metadata.width + "×" + metadata.height, "live");
+            setFrameMeta("帧 " + metadata.frameId);
+          }
         };
-        image.onerror = () => { URL.revokeObjectURL(imageUrl); if (current()) { ackFrame(); setStatus("Frame decode failed"); } };
+        image.onerror = () => { URL.revokeObjectURL(imageUrl); if (current()) setStatus("画面解码失败", "error"); };
         image.src = imageUrl;
       };
-    } catch (error) { if (connectionId === state.connectionId) disconnect(error.message || "Connection failed"); }
+    } catch (error) { if (connectionId === state.connectionId) connectionFailed(error.message || "连接失败"); }
   };
 
   const stageLocalPoint = (event) => {
@@ -1012,29 +1165,51 @@ export const browserViewerPage = `<!doctype html>
   };
 
   $("newTab").onclick = () => writeAndRefresh("/api/browser/tabs", { method: "POST", body: "{}" });
-  $("sheetNewTab").onclick = () => { $("tabsSheet").hidden = true; writeAndRefresh("/api/browser/tabs", { method: "POST", body: "{}" }); };
-  $("reconnect").onclick = () => connect();
-  $("viewportToggle").onclick = toggleViewport;
-  $("mViewportToggle").onclick = toggleViewport;
-  $("desktopInputToggle").onclick = toggleInputBar;
-  $("keyboardToggle").onclick = toggleInputBar;
+  const reconnect = () => {
+    if (!state.authed || document.visibilityState === "hidden") return;
+    retryCount = 0;
+    return connect();
+  };
+  $("reconnect").onclick = reconnect;
+  // 锁屏后旧 WS 可能仍显示 OPEN，却收不到帧；回到前台必须换票重连。
+  document.addEventListener?.("visibilitychange", () => {
+    if (document.visibilityState === "visible") reconnect();
+  });
+  window.addEventListener?.("pageshow", (event) => {
+    if (event.persisted && !state.connecting) reconnect();
+  });
+  window.addEventListener?.("online", () => {
+    if (!state.connecting && !state.connected) reconnect();
+  });
+  $("toolHandle").onclick = () => setDrawer($("toolDrawer").hidden);
+  $("drawerClose").onclick = closeDrawer;
+  $("drawerBackdrop").onclick = closeDrawer;
+  window.addEventListener?.("keydown", (event) => { if (event?.key === "Escape") closeDrawer(); });
+  $("address").oninput = updateSecureMark;
+  window.addEventListener?.("resize", () => {
+    layoutPageFrame();
+  });
+  $("inputToggle").onclick = openInputBar;
+  $("inputClose").onclick = closeInputBar;
   $("gestureToggle").onclick = () => {
     state.gestureMode = state.gestureMode === "scroll" ? "drag" : "scroll";
     updateControls();
   };
-  $("tabsToggle").onclick = () => { $("tabsSheet").hidden = !$("tabsSheet").hidden; };
-  $("tabsSheetClose").onclick = () => { $("tabsSheet").hidden = true; };
-  $("tabsSheet").onclick = (event) => { if (event.target === $("tabsSheet")) $("tabsSheet").hidden = true; };
   $("zoomReset").onclick = resetZoom;
   $("handoffDone").onclick = async () => {
-    $("handoffDone").disabled = true;
+    const pending = state.handoff;
+    if (!pending || $("handoffDone").disabled) return;
+    state.completingHandoff = true;
+    updateHandoffBanner();
     try {
       await api("/api/browser/handoff", { method: "DELETE" });
-      state.handoff = null;
-      updateHandoffBanner();
+      if (state.handoff?.id === pending.id) state.handoff = null;
+      setStatus("已交回 Agent", "live");
     } catch (error) {
-      $("handoffDone").disabled = false;
       showError(error);
+    } finally {
+      state.completingHandoff = false;
+      updateHandoffBanner();
     }
   };
   $("address").onkeydown = (event) => {
@@ -1046,9 +1221,7 @@ export const browserViewerPage = `<!doctype html>
   };
   $("go").onclick = () => $("address").dispatchEvent(new KeyboardEvent("keydown", { key: "Enter" }));
   $("back").onclick = () => navigation("back");
-  $("mBack").onclick = () => navigation("back");
   $("forward").onclick = () => navigation("forward");
-  $("mForward").onclick = () => navigation("forward");
   $("reload").onclick = () => navigation("reload");
 
   const insertText = (value) => { for (let offset = 0; offset < value.length; offset += 2000) send({ type: "insert_text", text: value.slice(offset, offset + 2000) }); };
@@ -1266,7 +1439,7 @@ export const browserViewerPage = `<!doctype html>
       }
       if (!res.ok) {
         setLoginVisible(true);
-        setStatus("Login required");
+        setStatus("需要登录", "error");
         updateControls();
         return;
       }
@@ -1277,7 +1450,7 @@ export const browserViewerPage = `<!doctype html>
       setLoginVisible(false);
       updateControls();
       if (!statusData.enabled) {
-        setStatus("Browser disabled on server");
+        setStatus("服务端未启用浏览器", "error");
         return;
       }
       await refresh();

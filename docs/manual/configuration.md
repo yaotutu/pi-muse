@@ -113,8 +113,8 @@ chmod 600 .pi-muse/config.json
 | `tools.weather.enabled` | `true` | 是否向模型声明 `get_weather` |
 | `tools.weather.defaultCity` | 空 | 用户未指定城市时使用的默认城市；为空时模型会追问城市 |
 | `tools.browser.enabled` | `true` | 是否启用真实浏览器域与统一 `browser` 工具 |
-| `tools.browser.executablePath` | 空 | 系统 Chrome 可执行文件路径；省略时使用 Playwright 的 `chrome` channel |
-| `tools.browser.cdpUrl` | 空 | 可选外部真实 Chrome 的 CDP 调试地址（无凭据 `http(s)` / `ws(s)`）；设置后直接附着而非另起进程 |
+| `tools.browser.cdpUrl` | 空 | 附着模式（唯一模式）目标：外部以普通方式启动的真实 Chrome CDP 调试地址（无凭据 `http(s)` / `ws(s)`，如 `http://127.0.0.1:9222`）。服务端不自行拉起浏览器；未配置或 Chrome 未启动时浏览器接口返回 `BROWSER_UNAVAILABLE`。可用 `scripts/attach-browser-chrome.sh` 拉起 |
+| `tools.browser.viewerTicket` | 空 | 可选固定操控页启动凭据（如 `redhat`）：`/browser/launch?ticket=<值>` 可重复使用、永不过期，适合书签与多设备收藏；与一次性 viewer ticket 并存。局域网便利凭据，任何持有链接者都能操控浏览器，不建议暴露到公网 |
 | `tools.browser.allowPrivateTargets` | `false` | 仅本机联调/测试时允许回环与私网页面；默认保持公网 HTTP(S) 边界 |
 | `tools.browser.timeoutMs` | `30000` | 标签导航和元素操作超时 |
 | `tools.presentation.default` | `hidden` | 客户端实时流与历史投影的工具展示策略：`hidden` 隐藏工具调用，`summary` 只发送受控摘要 |
@@ -213,9 +213,9 @@ GitHub 发布成功后可向 `POST /updates/android/refresh` 发送空请求，�
 
 ## 真实浏览器 {#real-browser}
 
-浏览器域使用 `playwright-core` 驱动完整带 GUI 的真实 Google Chrome（固定 `headless: false`，不提供无头替代；或按 `tools.browser.cdpUrl` 附着外部 Chrome）。Chrome 懒启动，profile 固定在 `DATA_DIR/runtime/browser/profile/`；响应式操控页 `/browser`、工作台「浏览器」页与 Agent 的统一 `browser` 工具共享同一实例和持久登录态。服务关闭时会结束 WS 订阅并优雅关闭 Chrome。无桌面 Linux 服务器可使用精简 Docker 容器（仅 `Xvfb + google-chrome-stable + Node`），见[真实浏览器指南](browser.md)。
+浏览器域使用 `playwright-core` **附着**一个完整带 GUI 的真实 Google Chrome（附着模式是唯一模式：服务端不拉起浏览器进程，Chrome 由 `scripts/attach-browser-chrome.sh` 或用户以普通命令行预先启动）。浏览器本体因此不带任何自动化注入标志——没有 `--enable-automation`、没有 Playwright 注入参数，`navigator.webdriver` 为 `false`，启动指纹与日常 Chrome 一致，避免 Google 等站点的风控误拦个人助手的正常使用。Chrome 懒附着（第一次标签/帧流/工具调用时连接），Chrome 关闭/崩溃后状态干净清理，重新可用后下一次操作自动重附着；未配置 `tools.browser.cdpUrl` 时浏览器接口返回 `BROWSER_UNAVAILABLE`（HTTP 503）。profile 由启动脚本决定（默认 `DATA_DIR/runtime/browser/profile/`）；操控页 `/browser`、工作台「浏览器」页与 Agent 的统一 `browser` 工具共享同一实例和持久登录态。服务关闭时只断开附着连接，不关闭外部 Chrome。无桌面 Linux 服务器可使用精简 Docker 容器（仅 `Xvfb + google-chrome-stable + Node`，容器入口负责拉起 Chrome），见[真实浏览器指南](browser.md)。
 
-`/browser` 与 `web/` 均不内置固定地址：按当前访问协议调用相对 REST API，并使用同源的 `ws://` 或 `wss://` 连接 `/ws/browser` 帧流与双向输入，同时支持动态切换手机/桌面视口、触控滚屏/双指缩放、原生中文输入条和实时文件/人工接管推送；因此 HTTP 局域网与 HTTPS 反向代理均可使用（HTTPS 反代需转发 `/ws/browser` Upgrade 头）。需要免输密钥从应用内跳转打开时，客户端先以 Bearer Token 调用 `POST /api/browser/viewer-ticket` 换取 10 分钟有效的一次性 `launchPath` 并访问 `/browser/launch?ticket=...`，服务端签发仅限 `/api/browser/*`（不含 `viewer-ticket`）的 `HttpOnly; SameSite=Strict` 会话 cookie 后 `303` 重定向到 `/browser`；直接打开 `/browser` 时若未配置 `server.accessKey` 会静默登录，已配置则弹出 AccessKey 表单（URL 中的 `accessKey`/`key` 参数会被立即移除）。`GET /api/browser/status` 可随时无副作用查询浏览器开关、运行状态与当前视口。
+`/browser` 与 `web/` 均不内置固定地址：按当前访问协议调用相对 REST API，并使用同源的 `ws://` 或 `wss://` 连接 `/ws/browser` 帧流与双向输入；操控页按服务端全局视口（默认桌面 `1280×800`，页面只读不改写）投屏，并提供触控滚屏/双指缩放、原生中文输入条和实时文件/人工接管推送；因此 HTTP 局域网与 HTTPS 反向代理均可使用（HTTPS 反代需转发 `/ws/browser` Upgrade 头）。需要免输密钥从应用内跳转打开时，客户端先以 Bearer Token 调用 `POST /api/browser/viewer-ticket` 换取 10 分钟有效的一次性 `launchPath` 并访问 `/browser/launch?ticket=...`，服务端签发仅限 `/api/browser/*`（不含 `viewer-ticket`）的 `HttpOnly; SameSite=Strict` 会话 cookie 后 `303` 重定向到 `/browser`；直接打开 `/browser` 时若未配置 `server.accessKey` 会静默登录，已配置则弹出 AccessKey 表单（URL 中的 `accessKey`/`key` 参数会被立即移除）。`GET /api/browser/status` 可随时无副作用查询浏览器开关、运行状态与当前视口。
 
 默认只允许公网 HTTP(S)；需要访问本机测试页面时显式设置 `tools.browser.allowPrivateTargets: true`。该地址规则只是与 web 工具共享的基础实现，浏览器域不依赖 `web_fetch`。浏览器不向模型暴露任意 JavaScript evaluate，也不返回 cookie、localStorage 或密码值；外部页面标题、文本、元素名称与 `screenshot` 画面都按不可信数据处理。
 

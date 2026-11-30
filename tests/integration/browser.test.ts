@@ -1,7 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { once } from "node:events";
-import { mkdtemp, rm, stat } from "node:fs/promises";
+import { spawn } from "node:child_process";
+import { mkdtemp, readFile, rm, stat } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createServer, type Server } from "node:http";
@@ -34,6 +35,14 @@ const fixtureHtml = `<!doctype html>
     </select>
     <a id="dl" href="/download" download="hello.txt">Download File</a>
     <main id="status">Clicks:0</main>
+    <button id="ctx" style="position:fixed;left:600px;top:400px;width:140px;height:44px" onclick="window.__n=(window.__n||0)+1;document.getElementById('status').textContent='Clicks:'+window.__n">Right Then Left</button>
+    <div id="ctxmenu" hidden style="position:fixed;left:620px;top:460px;padding:8px;background:#fee;border:1px solid #c00">Custom Context Menu</div>
+    <script>
+      // 模拟页面自定义右键菜单：右键显示 DOM 菜单（会触发重绘 → 新帧）。
+      document.getElementById("ctx").addEventListener("contextmenu", () => {
+        document.getElementById("ctxmenu").hidden = false;
+      });
+    </script>
   </body>
 </html>`;
 
@@ -102,6 +111,106 @@ const extractRef = (tree: string, pattern: RegExp): string => {
 
 const hasChrome = await stat(chromeExecutable).then(() => true, () => false);
 
+// 附着模式（唯一模式）：集成测试自己以普通命令行拉起带随机调试端口的 Chrome
+//（--remote-debugging-port=0 时 Chrome 把实际端口写入 profile 的 DevToolsActivePort），
+// 服务端通过 tools.browser.cdpUrl 附着，不再经由 Playwright 拉起浏览器进程。
+const startAttachedChrome = async () => {
+  const profileDir = await mkdtemp(join(tmpdir(), "pi-muse-attached-chrome-"));
+  const proc = spawn(chromeExecutable, [
+    "--remote-debugging-port=0",
+    `--user-data-dir=${profileDir}`,
+    "--no-first-run",
+    "--no-default-browser-check",
+    "--disable-blink-features=AutomationControlled",
+    "--hide-crash-restore-bubble",
+  ], { stdio: "ignore" });
+  const portFile = join(profileDir, "DevToolsActivePort");
+  const deadline = Date.now() + 20_000;
+  while (Date.now() < deadline) {
+    if (proc.exitCode !== null) {
+      await rm(profileDir, { recursive: true, force: true }).catch(() => undefined);
+      throw new Error(`Attached Chrome exited early with code ${proc.exitCode}`);
+    }
+    const rawPort = await readFile(portFile, "utf8")
+      .then((content) => Number(content.trim().split("\n")[0]))
+      .catch(() => undefined);
+    const port = typeof rawPort === "number" && Number.isInteger(rawPort) && rawPort > 0 ? rawPort : undefined;
+    if (port !== undefined) {
+      return {
+        cdpUrl: `http://127.0.0.1:${port}`,
+        close: async () => {
+          proc.kill("SIGTERM");
+          await once(proc, "exit").then(() => undefined, () => undefined);
+          await rm(profileDir, { recursive: true, force: true }).catch(() => undefined);
+        },
+      };
+    }
+    await new Promise((resolve) => setTimeout(resolve, 100));
+  }
+  proc.kill("SIGTERM");
+  await rm(profileDir, { recursive: true, force: true }).catch(() => undefined);
+  throw new Error("Attached Chrome did not publish DevToolsActivePort in time");
+};
+
+test("configured static viewer ticket launches /browser/launch repeatedly and never expires", async (t) => {
+  const dataDir = await mkdtemp(join(tmpdir(), "pi-muse-browser-static-"));
+  t.after(() => rm(dataDir, { recursive: true, force: true }));
+  const service = await createService(createConfig({
+    runtime: { dataDir },
+    // ticket 语义测试从不触发浏览器附着（懒连接），cdpUrl 只需通过配置校验。
+    tools: { browser: { enabled: true, viewerTicket: "redhat", cdpUrl: "http://127.0.0.1:9222" } },
+  }));
+  t.after(() => service.close());
+  const apiServer = serve({ fetch: service.app.fetch, hostname: "127.0.0.1", port: 0 });
+  if (!apiServer.listening) await once(apiServer, "listening");
+  t.after(async () => {
+    if ("closeAllConnections" in apiServer) apiServer.closeAllConnections();
+    await new Promise<void>((resolve) => apiServer.close(() => resolve()));
+  });
+  const addr = apiServer.address();
+  assert.ok(addr && typeof addr !== "string");
+  const apiUrl = `http://127.0.0.1:${addr.port}`;
+  const token = service.auth.login()!;
+
+  // 固定凭据可无限次复用：每次都 303 并签发全新会话 cookie。
+  const sessionIds = new Set<string>();
+  for (let round = 0; round < 3; round += 1) {
+    const res = await fetch(`${apiUrl}/browser/launch?ticket=redhat`, { redirect: "manual" });
+    assert.equal(res.status, 303);
+    // launch 直接落到唯一操控页 /browser（桌面视口，手机横屏使用）。
+    assert.equal(res.headers.get("location"), "/browser");
+    const setCookie = res.headers.get("set-cookie") ?? "";
+    assert.match(setCookie, /pi_muse_browser=([^;]+)/);
+    assert.match(setCookie, /HttpOnly/i);
+    assert.match(setCookie, /SameSite=Strict/i);
+    sessionIds.add(setCookie.split(";")[0]!.split("=")[1]!);
+  }
+  assert.equal(sessionIds.size, 3, "each static launch must mint a fresh session id");
+
+  // 固定凭据签发的 cookie 只授权 /api/browser/*（不含 viewer-ticket），与一次性 ticket 相同边界。
+  const staticRes = await fetch(`${apiUrl}/browser/launch?ticket=redhat`, { redirect: "manual" });
+  const staticCookie = (staticRes.headers.get("set-cookie") ?? "").split(";")[0]!;
+  assert.equal((await fetch(`${apiUrl}/api/browser/status`, { headers: { Cookie: staticCookie } })).status, 200);
+  assert.equal((await fetch(`${apiUrl}/api/sessions`, { headers: { Cookie: staticCookie } })).status, 401);
+
+  // 错误值与缺失参数仍是 401。
+  assert.equal((await fetch(`${apiUrl}/browser/launch?ticket=wrong-value`, { redirect: "manual" })).status, 401);
+  assert.equal((await fetch(`${apiUrl}/browser/launch`, { redirect: "manual" })).status, 401);
+
+  // 与一次性 ticket 并存：签发→消费→重放 401，固定凭据不受影响。
+  const oneTime = browserViewerTicketResponse.parse(await (
+    await fetch(`${apiUrl}/api/browser/viewer-ticket`, {
+      method: "POST",
+      headers: { Authorization: `Bearer ${token}`, "content-type": "application/json" },
+      body: "{}",
+    })
+  ).json());
+  const consumed = await fetch(`${apiUrl}${oneTime.launchPath}`, { redirect: "manual" });
+  assert.equal(consumed.status, 303);
+  assert.equal((await fetch(`${apiUrl}${oneTime.launchPath}`, { redirect: "manual" })).status, 401);
+  assert.equal((await fetch(`${apiUrl}/browser/launch?ticket=redhat`, { redirect: "manual" })).status, 303);
+});
+
 test("browser REST, cookie boundary, viewport sync, WS frames, SSE events and unified tool drive real system Chrome", {
   skip: hasChrome ? false : `Chrome executable not found at ${chromeExecutable}`,
   timeout: 90_000,
@@ -162,9 +271,11 @@ test("browser REST, cookie boundary, viewport sync, WS frames, SSE events and un
   // 2. Enabled live service with HTTP + WS upgrade handler + SSE stream
   const dataDir = await mkdtemp(join(tmpdir(), "pi-muse-browser-int-"));
   t.after(() => rm(dataDir, { recursive: true, force: true }));
+  const attachedChrome = await startAttachedChrome();
+  t.after(() => attachedChrome.close());
   const service = await createService(createConfig({
     runtime: { dataDir },
-    tools: { browser: { enabled: true, allowPrivateTargets: true, executablePath: chromeExecutable } },
+    tools: { browser: { enabled: true, allowPrivateTargets: true, cdpUrl: attachedChrome.cdpUrl } },
   }));
   t.after(() => service.close());
 
@@ -312,6 +423,22 @@ test("browser REST, cookie boundary, viewport sync, WS frames, SSE events and un
     "WS desktop viewport confirmation",
   );
 
+  // 右键回归：服务端在驱动页抑制原生右键菜单（CDP 投屏捕获不到浏览器 UI，原生菜单不可见且
+  // 会吞掉后续合成输入）。ctx 按钮固定在 (600,400)-(740,444)：右键触发页面自定义 DOM 菜单
+  // （重绘出新帧），随后左键点击同一按钮，计数 DOM 变化再次出帧——右键后输入链路必须仍然可用。
+  const clickAt = (x: number, y: number, button: "left" | "right") => {
+    ws.send(JSON.stringify({ type: "pointer_move", x, y, button }));
+    ws.send(JSON.stringify({ type: "pointer_down", x, y, button }));
+    ws.send(JSON.stringify({ type: "pointer_up", x, y, button }));
+  };
+  const desktopFrames = () => frames.filter((f) => f.tabId === tab.id && f.width === 1280).length;
+  const baseFrames = desktopFrames();
+  clickAt(670, 420, "right");
+  await waitFor(() => desktopFrames() > baseFrames, "custom context menu repaint frame after right click");
+  const afterMenuFrames = desktopFrames();
+  clickAt(670, 420, "left");
+  await waitFor(() => desktopFrames() > afterMenuFrames, "left click repaint after right click");
+
   // Upload & Download + realtime WS files broadcast
   await reqJson(`/api/browser/tabs/${tab.id}/navigation`, { action: "navigate", url: `${fixtureUrl}/upload` });
   const uploadSnap = await service.browser!.snapshot(tab.id);
@@ -343,8 +470,8 @@ test("browser REST, cookie boundary, viewport sync, WS frames, SSE events and un
     return { raw: result, json: JSON.parse(textBlock.text) as Record<string, unknown> };
   };
 
-  await callTool({ action: "navigate", tabId: tab.id, url: fixtureUrl });
-  const snapRes = await callTool({ action: "snapshot", tabId: tab.id });
+  const snapRes = await callTool({ action: "navigate_and_snapshot", tabId: tab.id, url: fixtureUrl });
+  assert.equal((snapRes.json.readiness as { ok: boolean }).ok, true);
   const tree = String(snapRes.json.tree);
   const inputRef = extractRef(tree, /textbox "Text input"/);
   const selectRef = extractRef(tree, /combobox "Color"/);
@@ -384,8 +511,11 @@ test("browser REST, cookie boundary, viewport sync, WS frames, SSE events and un
   assert.equal(waitRes.json.waited, "text");
 
   // request_handoff -> WS handoff push + SSE browser_updated -> DELETE /api/browser/handoff clears both
+  const otherTab = browserTab.parse(await reqJson("/api/browser/tabs", {}, "POST"));
+  assert.equal(browserStatusResponse.parse(await reqJson("/api/browser/status")).activeTabId, otherTab.id);
   const handoffRes = await callTool({ action: "request_handoff", tabId: tab.id, reason: "Please verify SMS code" });
   assert.equal(handoffRes.json.ok, true);
+  assert.equal(browserStatusResponse.parse(await reqJson("/api/browser/status")).activeTabId, tab.id);
   await waitFor(
     () => wsMessages.some((m) => m.type === "handoff" && (m.handoff as { reason?: string } | null)?.reason === "Please verify SMS code"),
     "WS handoff request",
@@ -394,6 +524,12 @@ test("browser REST, cookie boundary, viewport sync, WS frames, SSE events and un
     () => sseEvents.some((e) => e.event === "browser_updated" && e.data.scope === "handoff" && e.data.handoff !== null),
     "SSE browser_updated handoff",
   );
+  const cleanup = await callTool({ action: "close_tabs", tabIds: [tab.id, otherTab.id, otherTab.id, "missing"] });
+  assert.deepEqual(cleanup.json.results, [
+    { tabId: tab.id, status: "handoff_pending" },
+    { tabId: otherTab.id, status: "closed" },
+    { tabId: "missing", status: "already_closed" },
+  ]);
   await reqJson("/api/browser/handoff", undefined, "DELETE");
   const statusAfterResolve = browserStatusResponse.parse(await reqJson("/api/browser/status"));
   assert.equal(statusAfterResolve.handoff, null);

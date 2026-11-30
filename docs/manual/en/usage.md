@@ -25,7 +25,7 @@ The Settings screen currently offers appearance, server connection, MCP servers,
 
 ## Browser {#browser}
 
-The server provides a full headed Google Chrome browser, with availability and target boundaries controlled by configuration. See the [Real Browser Guide](browser.md). The web workspace obtains a one-time ticket via `POST /api/browser/viewer-ticket` to open `/browser/launch` into the responsive `/browser` page (with dynamic mobile/desktop viewports, touch scrolling, native IME input, and handoff completion). The client itself has no built-in browser page; see [Profile and settings](profile-and-settings.md) for the entry point.
+The server provides a full headed Google Chrome browser, with availability and target boundaries controlled by configuration. See the [Real Browser Guide](browser.md). Clients obtain a one-time ticket via `POST /api/browser/viewer-ticket` to open `/browser/launch` into the single viewer page `/browser` (also directly visitable — fixed desktop viewport with touch gestures, native IME input, and handoff completion). See [Profile and settings](profile-and-settings.md) for the entry point.
 
 ## Data and Network {#data-and-network}
 
