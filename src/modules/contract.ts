@@ -29,7 +29,7 @@ export type Capability = {
     skill?: { name: string; directory: string };
   };
   subagent?: (dependencies: BuiltinSubagentsDeps) => SubagentRegistration;
-  sqlite?: { schema: SqliteModule; createRepository: (...args: never[]) => object };
+  sqlite?: { database?: "private"; schema: SqliteModule; createRepository: (...args: never[]) => object };
   background?: (...args: never[]) => CapabilityBackground;
 } & (
   | { http?: CapabilityHttp; businessReferences?: never }

@@ -151,6 +151,8 @@ test("docs: generated OpenAPI document is structurally complete", () => {
       assert.equal(respObj.content, undefined, `${path} 303 response must have no content body`);
       assert.ok(respObj.headers?.location, `${path} 303 response must declare Location header`);
       assert.ok(respObj.headers?.["set-cookie"], `${path} 303 response must declare set-cookie header`);
+    } else if (endpoint.successStatus === 204) {
+      assert.equal((successResp as { content?: unknown }).content, undefined, `${path} 204 response must have no content body`);
     } else if (!endpoint.sse) {
       const contentType = endpoint.responseContentType ?? "application/json";
       const schema = (successResp as { content?: Record<string, { schema?: unknown }> }).content?.[contentType]?.schema;
@@ -245,6 +247,7 @@ test("docs: run execution endpoints are read-only JSON operations and legacy /ap
   const workspaceEvents = paths["/api/events"]?.get?.responses["200"]?.["x-sse-events"];
   assert.deepEqual(Object.keys(workspaceEvents ?? {}).sort(), [
     "agenda_updated",
+    "health_updated",
     "schedules_updated",
     "notification_updated",
     "browser_updated",
@@ -517,6 +520,7 @@ test("docs: notification stream documents the client sync protocol and keeps eve
   assert.ok(operation.security?.length);
   assert.deepEqual(Object.keys(operation.responses["200"]["x-sse-events"]).sort(), [
     "agenda_updated",
+    "health_updated",
     "schedules_updated",
     "notification_updated",
     "browser_updated",
@@ -574,6 +578,7 @@ test("docs: /api/events SSE schema carries bounded runtime, presence and invalid
   assert.ok(table, "必须声明 x-sse-events 事件契约");
   assert.deepEqual(Object.keys(table).sort(), [
     "agenda_updated",
+    "health_updated",
     "schedules_updated",
     "notification_updated",
     "browser_updated",

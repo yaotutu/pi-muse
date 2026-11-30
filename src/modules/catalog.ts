@@ -2,6 +2,7 @@ import { capability as agenda } from "./agenda/index.js";
 import { capability as browser } from "./browser/index.js";
 import { capability as companions } from "./companions/index.js";
 import { capability as dream } from "./dream/index.js";
+import { capability as health } from "./health/index.js";
 import { capability as habits } from "./habits/index.js";
 import { capability as identity } from "./identity/index.js";
 import { capability as information } from "./information/index.js";
@@ -15,7 +16,7 @@ import { collectBusinessReferenceReaders } from "./business-references.js";
 /** 新能力只登记一次。宿主从这里取得 HTTP、模型工具、Skill、角色和迁移入口。 */
 export const capabilities = {
   memory, jobs, weather, web, information, browser,
-  companions, habits, dream, identity, agenda,
+  companions, habits, dream, identity, agenda, health,
 } as const;
 
 export const capabilityList: readonly Capability[] = Object.values(capabilities);

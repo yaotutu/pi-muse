@@ -527,3 +527,19 @@ test("subagent mutations emit coalesced subagent_updated events on /api/events",
   assert.equal(habitRes.status, 200);
   await nextDomainEvent("sms", "habits");
 });
+
+
+test("committed health edits invalidate without carrying personal data", { timeout: 5000 }, async (t) => {
+  const { service, headers } = await fixture(t);
+  const stream = await connect(t, service, headers);
+  const profilePath = "/api/health/profile";
+  const written = await service.app.request(profilePath, {
+    method: "PATCH", headers: { ...headers, "Content-Type": "application/json" },
+    body: JSON.stringify({ heightCm: 162 }),
+  });
+  assert.equal(written.status, 200);
+  assert.deepEqual(await stream.nextFrame(), {
+    event: "health_updated", data: { instanceId: stream.ready.instanceId },
+  });
+  assert.deepEqual(await (await service.app.request(profilePath, { headers })).json(), { heightCm: 162 });
+});

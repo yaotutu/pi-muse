@@ -11,6 +11,7 @@ export type WorkspaceUpdate =
   | { event: "approval_pending" | "approval_updated"; approval: PendingAction }
   | { event: "session_directory_updated" }
   | { event: "agenda_updated" }
+  | { event: "health_updated" }
   | { event: "schedules_updated" }
   | { event: "notification_updated"; notificationId: string }
   | { event: "conversation_updated"; conversation: { sessionId: string; piSessionId: string } }
@@ -88,6 +89,9 @@ export const createWorkspaceEvents = (recency?: { initial: Record<string, string
     conversationHistoryChanged: (conversation: { sessionId: string; piSessionId: string }) => {
       if (closed) return;
       publish({ event: "conversation_updated", conversation });
+    },
+    healthChanged: () => {
+      if (!closed) publish({ event: "health_updated" });
     },
     agendaChanged: () => {
       if (!closed) publish({ event: "agenda_updated" });

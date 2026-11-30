@@ -110,6 +110,8 @@ export const workspaceEvents = {
         "客户端只应对对应 sessionId/piSessionId 标记历史失效并读取 GET /api/conversation 权威历史，不得伪造状态事件。" +
         "没有实际历史变更的重放、排队或同 ID 幂等 noop 不产生失效事件。",
     ),
+  health_updated: z.strictObject({ instanceId: instanceIdSchema })
+    .describe("健康档案或记录提交后的失效信号，不包含健康数据。接入端应回读健康档案和记录；ready 后也应重读以恢复漏帧。"),
   agenda_updated: z.strictObject({ instanceId: instanceIdSchema })
     .describe("事项保存或提醒触发后发布。接入端重读 GET /api/agenda/items；ready 后也应重读以恢复漏帧。"),
   schedules_updated: z.strictObject({ instanceId: instanceIdSchema })

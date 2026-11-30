@@ -237,6 +237,7 @@ export const buildOpenApiDocument = (version: ServiceVersion = defaultVersion) =
                 "set-cookie": { description: "会话 cookie（如有）", schema: { type: "string" } },
               },
             }
+          : endpoint.successStatus === 204 ? { description: "成功（无响应正文）" }
           : {
               description: "成功",
               // 响应头语义由端点声明（缓存/摘要策略不属于媒体类型的共同性质）。

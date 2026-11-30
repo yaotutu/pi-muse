@@ -232,6 +232,12 @@ Pi Muse 是**单进程、单用户、单一助手身份、多会话上下文、�
 - **聊天回执**：日程子代理保存成功后，服务端在当前运行内推送 AG-UI `CUSTOM` 事件（`name: "agenda_receipt"`，`value` 为回执对象），并把同一条回执写入 发起操作的会话历史助手消息的 `agendaReceipt` 字段。回执只含保存当时的快照（`id`、`itemId`、`title`、`kind`、`when?`、`timeZone?`），卡片按 `id` 去重，查看或修改事项按 `itemId` 读取权威状态。
 - **子代理边界**：`agenda` 是聊天路由型专职子代理（每次调用独立内存会话，不允许并发），工具集固定为 `agenda_search`、`agenda_create`、`agenda_update`、`agenda_reminder` 与当前时间查询，不绑定任何 MCP 服务。主助手通过 `subagent` 工具派发任务，自身不直接持有事项写入工具。
 
+### 健康档案与记录（`rich-ui`）
+
+健康业务接口位于 `/api/health/profile` 和 `/api/health/records`。它们沿用连接会话鉴权。档案与记录的读写以服务端结果为准。记录保留实际发生时间与稳定 ID，接入端按 ID 读取、修改或删除。收到 `health_updated` 或重连 `ready` 时回读。每种记录的字段、筛选和校验以 `/docs`「健康记录」分组与 `/openapi.json` 为准。
+
+应用在内存中展示当前连接的健康数据。健康聊天引用的 `kind` 为 `health_record`，预览与详情按记录 ID 回读，记录已删除时提示不可用。连接变更时清除旧连接的读取结果。写入结果未确认时，先读取最新状态再决定下一步。接入端日志与通知只使用必要的状态和标识信息。
+
 ### 6.6 其他可选领域与通用规则
 
 - **定时任务（`/api/jobs*`，`rich-ui` / `webhook`）**：

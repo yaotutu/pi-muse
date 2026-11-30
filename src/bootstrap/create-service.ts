@@ -385,6 +385,18 @@ export const createService = async (rawConfig: Config, options: {
     synthesizeBriefing: createInformationBriefingRunner({ config, layout, modelRuntime }),
     repository: informationRepository,
   });
+  // 健康记录使用独立连接，通用模型 SQL 入口只能访问 main.sqlite。
+  const healthDatabase = await openSqliteDatabase(layout.healthDatabaseFile).catch(async (error) => {
+    await Promise.allSettled([mainDatabase.close()]);
+    throw error;
+  });
+  const health = await capabilities.health.sqlite.createRepository(healthDatabase).then(
+    (repository) => capabilities.health.createService(repository, workspaceEvents.healthChanged),
+    async (error) => {
+      await Promise.allSettled([mainDatabase.close(), healthDatabase.close()]);
+      throw error;
+    },
+  );
   let databasesClosing = false;
   const database = createDatabaseService(createDatabaseToolStore(async () => {
     if (databasesClosing) throw new Error("Managed databases are closing");
@@ -392,7 +404,7 @@ export const createService = async (rawConfig: Config, options: {
   }));
   const closeDatabases = async () => {
     databasesClosing = true;
-    return Promise.allSettled([mainDatabase.close()]);
+    return Promise.allSettled([mainDatabase.close(), healthDatabase.close()]);
   };
   const informationScheduler = capabilities.information.background(information, {
     isEnabled: () => subagents?.isEnabled("sms") ?? true,
@@ -419,6 +431,7 @@ export const createService = async (rawConfig: Config, options: {
       },
       browser,
       agenda,
+      health,
       mcp,
     }),
     mcp,
@@ -567,7 +580,7 @@ export const createService = async (rawConfig: Config, options: {
   const traces = createModelTraceReader(layout.tracesDir);
   const androidUpdates = createAndroidReleaseMirror(layout.androidUpdatesDir);
   const services = {
-    agenda, browser, companions, dream, habits, identity, information, jobs, memory, weather, web,
+    agenda, browser, companions, dream, habits, health, identity, information, jobs, memory, weather, web,
   } satisfies CapabilityServices;
   const dependencies = { ...services, androidUpdates, traces, config, layout, auth, actions, notifications, conversationHub, scheduler, scheduledRuns, presentation, lifecycle, skills, workspaceEvents, workspaceFiles, workspaceCommits, dreamScheduler, habitsScheduler, informationScheduler, subagents, mcp, database, sessions, messageFeedbackRepository };
   const close = () => {

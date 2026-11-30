@@ -15,5 +15,5 @@ export const mainSqliteModules: readonly SqliteModule[] = [
   messageFeedbackModule,
   notificationsModule,
   scheduledRunsModule,
-  ...capabilityList.flatMap(({ sqlite }) => sqlite ? [sqlite.schema] : []),
+  ...capabilityList.flatMap(({ sqlite }) => sqlite && sqlite.database !== "private" ? [sqlite.schema] : []),
 ];

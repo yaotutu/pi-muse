@@ -16,6 +16,7 @@ export type DataLayout = {
   memoryMarkdownFile: string; identityFile: string;
   mcpConfigFile: string;
   mainDatabaseFile: string;
+  healthDatabaseFile: string;
   soulFile: string; userFile: string; bootstrapFile: string; authKeyFile: string;
   androidUpdatesDir: string; browserProfileDir: string; browserDownloadsDir: string; skillsDir: string; tracesDir: string;
 };
@@ -42,6 +43,7 @@ export const createDataLayout = (dataDir: string): DataLayout => {
     memoryMarkdownFile: join(profileDir, "memory.md"), identityFile: join(profileDir, "identity.json"),
     mcpConfigFile: join(root, "mcp.json"),
     mainDatabaseFile: join(stateDir, "main.sqlite"),
+    healthDatabaseFile: join(stateDir, "health.sqlite"),
     soulFile: join(assistant, "SOUL.md"), userFile: join(assistant, "USER.md"),
     bootstrapFile: join(assistant, "BOOTSTRAP.md"),
     authKeyFile: join(runtime, "auth", "auth.key"),
