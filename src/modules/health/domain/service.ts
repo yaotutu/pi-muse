@@ -7,11 +7,12 @@ export type HealthRepository = {
   list(query: RecordListQuery, limit?: number): Promise<HealthRecord[]>;
   get(id: string): Promise<HealthRecord | undefined>;
   insert(record: HealthRecord): Promise<HealthRecord>;
-  update(id: string, patch: RecordPatch): Promise<HealthRecord | undefined>;
+  update(id: string, patch: RecordPatch, expectedVersion: number): Promise<HealthRecord | undefined>;
   remove(id: string): Promise<boolean>;
 };
 
 export class InvalidRecordDetails extends Error {}
+export class HealthRecordConflict extends Error {}
 const utc = (value: string) => new Date(value).toISOString();
 
 export const createHealthService = (repository: HealthRepository, onChanged: () => void) => {
@@ -38,10 +39,10 @@ export const createHealthService = (repository: HealthRepository, onChanged: () 
     })),
     list: (query: RecordListQuery = {}, limit?: number) => repository.list(query, limit),
     get: (id: string) => repository.get(id),
-    create: (input: RecordCreate) => notify(repository.insert({ ...input, id: randomUUID(), occurredAt: utc(input.occurredAt) })),
-    update: (id: string, patch: RecordPatch) => notify(repository.update(id, {
+    create: (input: RecordCreate) => notify(repository.insert({ ...input, id: randomUUID(), version: 1, occurredAt: utc(input.occurredAt) })),
+    update: (id: string, patch: RecordPatch, expectedVersion: number) => notify(repository.update(id, {
       ...patch, ...(patch.occurredAt === undefined ? {} : { occurredAt: utc(patch.occurredAt) }),
-    })),
+    }, expectedVersion)),
     remove: (id: string) => notify(repository.remove(id)),
   };
 };

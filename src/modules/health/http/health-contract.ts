@@ -26,9 +26,10 @@ const occurredAt = z.iso.datetime({ offset: true }).refine((value) => {
 }, { message: "UTC year must have four digits" });
 const recordFields = { title: z.string().trim().min(1).max(200), occurredAt };
 export const recordId = z.uuid();
+const recordVersion = z.number().int().positive();
 const inputFor = <K extends z.infer<typeof recordKind>>(kind: K) =>
   z.strictObject({ ...recordFields, kind: z.literal(kind), details: details[kind] });
-const viewFor = <K extends z.infer<typeof recordKind>>(kind: K) => inputFor(kind).extend({ id: recordId });
+const viewFor = <K extends z.infer<typeof recordKind>>(kind: K) => inputFor(kind).extend({ id: recordId, version: recordVersion });
 export const recordCreateSchema = z.discriminatedUnion("kind", [
   inputFor("body"), inputFor("diet"), inputFor("exercise"), inputFor("sleep"),
   inputFor("water"), inputFor("medication"), inputFor("symptom"), inputFor("chronic"),
@@ -41,6 +42,7 @@ export const recordPatchSchema = z.strictObject({
   ...recordFields,
   details: z.union([details.body, details.diet, details.exercise, details.sleep, details.water, details.medication, details.symptom, details.chronic]),
 }).partial();
+export const versionedRecordPatchSchema = recordPatchSchema.extend({ expectedVersion: recordVersion });
 export const recordListQuery = z.strictObject({ kind: recordKind.optional().describe("仅返回指定类型"),
   from: z.iso.date().optional().describe("起始 UTC 日期，含当天"),
   to: z.iso.date().optional().describe("结束 UTC 日期，不含当天") })

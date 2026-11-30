@@ -660,6 +660,21 @@ export const createMcpService = (deps: {
         return buildAssistantSelection();
       }),
 
+    setAssistantServerEnabled: (name, enabled) =>
+      runExclusive(async () => {
+        if (closed) throw new McpError("CONNECTION_FAILED", "MCP service is closing", 502);
+        validateServerName(name);
+        await ensureLoaded();
+        if (!Object.hasOwn(document.mcpServers, name)) {
+          throw new McpError("NOT_FOUND", `MCP server "${name}" not found`, 404);
+        }
+        // 在同一写队列内读取并更新覆盖值，避免覆盖其他客户端的修改。
+        const nextOverrides = { ...assistantOverrides, [name]: enabled };
+        await overridesRepo.save(nextOverrides);
+        assistantOverrides = nextOverrides;
+        return buildAssistantSelection();
+      }),
+
     describeSubagentSelection: async (subagentId) => {
       await ensureLoaded();
       return buildSubagentSelection(subagentId);

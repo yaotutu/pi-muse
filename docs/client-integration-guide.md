@@ -216,6 +216,7 @@ Pi Muse 是**单进程、单用户、单一助手身份、多会话上下文、�
 ### 6.4 专职 Subagent、通知与短信
 
 - 专职 Subagent 使用所属模块中的系统提示词和各自的执行配置。短信用户规则保存在 `workspace/subagents/sms/AGENTS.md`，长期习惯由习惯归纳模块管理。主助手通过 `subagent` 工具路由已启用的聊天型 Subagent。
+- 主聊天 MCP 选用清单通过 `GET /api/assistant/mcp` 读取；单项开关使用 `PATCH /api/assistant/mcp/:name`（`{ enabled }`），不会覆盖其他服务的设置。`PUT /api/assistant/mcp` 仅用于整份替换。
 - 后台重要通知写入 `main` 历史，带有 `metadata.source === "notification"`、`metadata.notificationId` 和 `metadata.subagentId`。通知对主模型可见，客户端可按元数据呈现来源。
 - **信息/短信与 Subagent 统一接入（`/api/subagents/*`、`/api/information/*`，适合 `webhook` / 投喂端 / `rich-ui`）**：
   - 全部专职 Subagent 统一通过 `GET /api/subagents`、`GET /api/subagents/:id`、`PATCH /api/subagents/:id`（`{ enabled }` 同时控制主聊天路由与后台调度）和 `GET/PUT /api/subagents/:id/mcp`（按 Subagent 独立勾选 MCP）检视与管理。
@@ -236,7 +237,7 @@ Pi Muse 是**单进程、单用户、单一助手身份、多会话上下文、�
 
 健康业务接口位于 `/api/health/profile` 和 `/api/health/records`。它们沿用连接会话鉴权。档案与记录的读写以服务端结果为准。记录保留实际发生时间与稳定 ID，接入端按 ID 读取、修改或删除。收到 `health_updated` 或重连 `ready` 时回读。每种记录的字段、筛选和校验以 `/docs`「健康记录」分组与 `/openapi.json` 为准。
 
-应用在内存中展示当前连接的健康数据。健康聊天引用的 `kind` 为 `health_record`，预览与详情按记录 ID 回读，记录已删除时提示不可用。连接变更时清除旧连接的读取结果。写入结果未确认时，先读取最新状态再决定下一步。接入端日志与通知只使用必要的状态和标识信息。
+应用在内存中展示当前连接的健康数据。健康聊天引用的 `kind` 为 `health_record`，预览与详情按记录 ID 回读，记录已删除时提示不可用。连接变更时清除旧连接的读取结果。记录详情和列表返回 `version`；修改记录时将编辑起点的 `version` 作为 PATCH 请求的 `expectedVersion`。遇到 `409 HEALTH_RECORD_CONFLICT` 时不自动重试或替换草稿，请保留改动并引导用户查看最新记录。写入结果未确认时，先读取最新状态再决定下一步。接入端日志与通知只使用必要的状态和标识信息。
 
 ### 6.6 其他可选领域与通用规则
 

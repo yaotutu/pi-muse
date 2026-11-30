@@ -38,6 +38,8 @@ While a reply is being generated, the composer shows 「停止回复」 (Stop re
 
 When sending or writing has an unknown outcome, synchronize authoritative history/state before acting again. When the server did not save a message, the client reports it and restores the text and attachments to the draft instead of resending automatically. Page changes do not automatically resend messages.
 
+Tap an underlined Agenda or Health link in a chat reply to open a preview, then choose View details to open the record. Web addresses and Markdown web links in replies are displayed as plain text.
+
 ## Message feedback {#message-feedback}
 
 Saved historical messages (user messages, assistant replies, and notifications) support like, dislike (mutually exclusive and toggleable), independent bookmarking (`saved`), comment management (1–4000 characters after trimming), and filtered feedback listing by `saved` or `reaction`. Generating messages and tool results do not accept feedback. The client offers like, dislike, and bookmark controls; comments are a server capability that the client does not yet expose.

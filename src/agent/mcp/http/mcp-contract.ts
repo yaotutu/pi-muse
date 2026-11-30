@@ -87,6 +87,10 @@ export const mcpAssistantSelectionResponseSchema = z.strictObject({
   overrides: z.record(z.string(), z.boolean()).describe("已保存的主聊天显式覆盖开关映射"),
 });
 
+export const mcpAssistantServerPatchRequest = z.strictObject({
+  enabled: z.boolean().describe("主聊天是否选用此 MCP 服务"),
+});
+
 export const mcpAssistantOverridesRequest = z.strictObject({
   overrides: z.record(z.string(), z.boolean()).describe("主聊天 MCP 独立选用覆盖映射；未列出的全局服务默认开启"),
 });

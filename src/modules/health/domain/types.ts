@@ -12,6 +12,6 @@ export type RecordDetails = {
 };
 export type RecordKind = keyof RecordDetails;
 export type RecordCreate = { [K in RecordKind]: { kind: K; title: string; occurredAt: string; details: RecordDetails[K] } }[RecordKind];
-export type HealthRecord = RecordCreate & { id: string };
+export type HealthRecord = RecordCreate & { id: string; version: number };
 export type RecordPatch = Partial<Pick<RecordCreate, "title" | "occurredAt" | "details">>;
 export type RecordListQuery = { kind?: RecordKind; from?: string; to?: string };

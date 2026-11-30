@@ -27,7 +27,7 @@ The client has no management page for assistant profile, long-term memory, Dream
 ## Manage MCP servers {#manage-mcp-servers}
 
 1. Open **设置 → MCP 服务** (Settings → MCP servers). Tap **新增** (Add) to configure a trusted server, or edit or reconnect an existing server. See [Standard MCP configuration](configuration.md#mcp-servers) for connection types and fields.
-2. In a server's details, use **聊天可用** (Available in chat) to control whether the main chat can call its tools. This does not change the global connection. Newly enabled servers are available to the main chat by default and off for subagents.
+2. In a server's details, use **聊天可用** (Available in chat) to control whether the main chat can call its tools. This affects only that server’s availability in the main chat, without changing other servers’ settings or the global connection. Newly enabled servers are available to the main chat by default and off for subagents.
 3. To opt in a chat-capable subagent, open its details under **设置 → Subagent** (Settings → Subagent) and select the server. Background-only subagents cannot attach external MCP servers.
 
 Pi Muse does not ask for a second approval when executing MCP tools. Enable only servers you trust. The server returns the names of environment variables and custom HTTP headers, not their saved values. Disabling or deleting a server globally affects all chats and subagents using it.

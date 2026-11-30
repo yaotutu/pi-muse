@@ -6,6 +6,9 @@ export const assistantMcpEndpoints: EndpointSpec[] = [
     hint: "只读，不新建文件。全局唯一列表在 DATA_DIR/mcp.json 声明；主聊天默认开启全局已启用的服务（defaultEnabled=true），可在此独立开关而不影响全局连接及其他子代理。" },
   { operationId: "saveAssistantMcp", method: "put", path: "/api/assistant/mcp", tag: "助手设置", summary: "保存主聊天的 MCP 独立选用开关", auth: true, request: mcp.mcpAssistantOverridesRequest, response: mcp.mcpAssistantSelectionResponseSchema,
     hint: "overrides 整份替换，未知 MCP 服务名返回 400 INVALID_INPUT。关闭某服务仅阻止主聊天下一轮对话加载该 MCP，不影响其全局在线状态与子代理使用权限。" },
+  { operationId: "patchAssistantMcpServer", method: "patch", path: "/api/assistant/mcp/:name", tag: "助手设置", summary: "修改主聊天对单个 MCP 服务的选用开关", auth: true, request: mcp.mcpAssistantServerPatchRequest, response: mcp.mcpAssistantSelectionResponseSchema,
+    errorResponses: { 400: mcp.mcpErrorResponses[400], 404: mcp.mcpErrorResponses[404] },
+    hint: "原子更新指定服务的主聊天选用开关，不修改其他服务、全局连接或子代理权限。未知服务返回 404 NOT_FOUND。" },
 ];
 
 export const mcpEndpoints: EndpointSpec[] = [

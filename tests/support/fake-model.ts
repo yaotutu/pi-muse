@@ -320,16 +320,21 @@ export async function createFakeModel() {
       return;
     }
     if (last.includes("HEALTH-CHAT-FIXTURE")) {
+      const sample = last.includes("sleep")
+        ? { kind: "sleep", details: { durationMinutes: 450 }, phrase: "共睡 7小时30分钟" }
+        : last.includes("body")
+          ? { kind: "body", details: { weightKg: 68.4 }, phrase: "体重68.4公斤" }
+          : { kind: "water", details: { volumeMl: 300 }, phrase: "饮水 300 毫升" };
       if (!pendingToolResult && declaresTool("subagent")) {
         event(toolCall("subagent", { mode: "single", tasks: [{ agent: "health", task: last }] }));
         event({}, "tool_calls");
       } else if (!pendingToolResult && declaresTool("health_create_record")) {
         event(toolCall("health_create_record", {
-          kind: "water", title: "健康引用测试", occurredAt: "2026-07-02T08:00:00Z", details: { volumeMl: 300 },
+          kind: sample.kind, title: "健康引用测试", occurredAt: "2026-07-02T08:00:00Z", details: sample.details,
         }));
         event({}, "tool_calls");
       } else {
-        event({ content: "已记录健康引用测试" });
+        event({ content: `已记录${sample.phrase}。` });
         event({}, "stop");
       }
       res.end("data: [DONE]\n\n");

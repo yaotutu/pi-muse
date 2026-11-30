@@ -164,6 +164,32 @@ rl.on("line", (line) => {
   assert.equal(muteRes.status, 200);
   assert.equal(((await muteRes.json()) as { servers: Array<{ effectiveEnabled: boolean }> }).servers[0]?.effectiveEnabled, false);
 
+  const secondServer = await fetchApp("/api/mcp/servers/extra", {
+    method: "PUT",
+    headers: authHeaders,
+    body: JSON.stringify({ command: process.execPath, enabled: false }),
+  });
+  assert.equal(secondServer.status, 200);
+  const setAssistant = (name: string, body: unknown, headers: HeadersInit = authHeaders) =>
+    fetchApp(`/api/assistant/mcp/${name}`, { method: "PATCH", headers, body: JSON.stringify(body) });
+  assert.equal((await setAssistant("demo_echo", { enabled: true }, {})).status, 401);
+  assert.equal((await setAssistant("demo_echo", { enabled: "true" })).status, 400);
+  const missing = await setAssistant("missing", { enabled: false });
+  assert.equal(missing.status, 404);
+  assert.equal((await missing.json() as { code: string }).code, "NOT_FOUND");
+  const writes = await Promise.all([
+    setAssistant("demo_echo", { enabled: true }),
+    setAssistant("extra", { enabled: false }),
+  ]);
+  assert.deepEqual(writes.map((response) => response.status), [200, 200]);
+  const merged = await fetchApp("/api/assistant/mcp", { headers: authHeaders });
+  assert.deepEqual((await merged.json() as { overrides: Record<string, boolean> }).overrides, {
+    demo_echo: true,
+    extra: false,
+  });
+  assert.equal((await setAssistant("demo_echo", { enabled: false })).status, 200);
+  assert.equal((await fetchApp("/api/mcp/servers/extra", { method: "DELETE", headers: authHeaders })).status, 200);
+
   // 全局连接仍然保持 connected
   const globalGet = await fetchApp("/api/mcp/servers/demo_echo", { headers: { Authorization: `Bearer ${token}` } });
   assert.equal(((await globalGet.json()) as { server: { status: string } }).server.status, "connected");

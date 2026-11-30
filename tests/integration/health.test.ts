@@ -3,6 +3,7 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
+import { DatabaseSync } from "node:sqlite";
 import { createConfig } from "../../src/config/load-config.js";
 import { recordListSchema, recordSchema } from "../../src/modules/health/http/health-contract.js";
 import { sseEventSchema } from "../../src/conversation/http/sse-events-contract.js";
@@ -72,11 +73,22 @@ test("health API persists typed records and profile separately from generic SQL"
   const symptom = await create("symptom", { severity: 2, resolved: false, relatedRecordId: diet.id });
   const body = await create("body", { weightKg: 67, bodyFatPercent: 23 }, "2026-07-01T20:00:00Z");
   const symptomPath = `${recordsPath}/${symptom.id}`;
-  assert.equal((await request(symptomPath, "PATCH", { kind: "body" })).status, 400);
-  assert.equal((await request(symptomPath, "PATCH", { details: { volumeMl: 200 } })).status, 400);
-  assert.equal((await request(symptomPath, "PATCH", { details: { relatedRecordId: body.id } })).status, 400);
+  const expectedVersion = symptom.version;
+  assert.equal(expectedVersion, 1);
+  assert.equal((await request(symptomPath, "PATCH", { title: "unversioned" })).status, 400);
+  assert.equal((await request(symptomPath, "PATCH", { expectedVersion, kind: "body" })).status, 400);
+  assert.equal((await request(symptomPath, "PATCH", { expectedVersion, details: { volumeMl: 200 } })).status, 400);
+  assert.equal((await request(symptomPath, "PATCH", { expectedVersion, details: { relatedRecordId: body.id } })).status, 400);
   assert.equal(events.length, 6);
-  const patched = recordSchema.parse(await (await request(symptomPath, "PATCH", { details: { resolved: true, relatedRecordId: diet.id } })).json());
+  const edit = { expectedVersion, details: { resolved: true, relatedRecordId: diet.id } };
+  const writes = await Promise.all([
+    request(symptomPath, "PATCH", edit),
+    request(symptomPath, "PATCH", edit),
+  ]);
+  assert.deepEqual(writes.map(({ status }) => status).sort(), [200, 409]);
+  const patched = recordSchema.parse(await writes.find(({ status }) => status === 200)!.json());
+  assert.equal(patched.version, 2);
+  assert.equal((await writes.find(({ status }) => status === 409)!.json() as { code: string }).code, "HEALTH_RECORD_CONFLICT");
   assert.deepEqual(patched.details, { resolved: true, relatedRecordId: diet.id });
   const list = await request(`${recordsPath}?from=2026-07-02&to=2026-07-03&kind=symptom`);
   assert.deepEqual(recordListSchema.parse(await list.json()).records, [patched]);
@@ -86,6 +98,8 @@ test("health API persists typed records and profile separately from generic SQL"
   assert.equal(removed.status, 204);
   assert.equal(await removed.text(), "");
   assert.equal((await request(`${recordsPath}/${diet.id}`, "DELETE")).status, 404);
+  const staleAfterUnlink = await request(symptomPath, "PATCH", { expectedVersion: patched.version, title: "stale" });
+  assert.equal(staleAfterUnlink.status, 409);
   assert.equal(events.length, 8);
 
   assert.deepEqual(await service.database.execute({ action: "list" }), { databases: [{ name: "main", default: true }] });
@@ -96,8 +110,33 @@ test("health API persists typed records and profile separately from generic SQL"
   await start();
   assert.deepEqual(await (await request(profilePath)).json(), expectedProfile);
   const reloaded = recordSchema.parse(await (await request(symptomPath)).json());
+  assert.equal(reloaded.version, 3);
   assert.deepEqual(reloaded.details, { resolved: true });
   assert.deepEqual(recordListSchema.parse(await (await request(recordsPath)).json()).records, [reloaded, body]);
+});
+
+test("health migrates existing records to version 1 without discarding their data", async (t) => {
+  const { start, request } = await setup(t);
+  const service = await start();
+  const before = recordSchema.parse(await (await request(recordsPath, "POST", {
+    kind: "water", title: "water", occurredAt: "2026-11-30T00:00:00Z", details: { volumeMl: 300 },
+  })).json());
+  await service.close();
+
+  const db = new DatabaseSync(service.layout.healthDatabaseFile);
+  try {
+    db.exec(`ALTER TABLE health_records DROP COLUMN version;
+      UPDATE app_schema_migrations SET version = 1 WHERE module = 'health';`);
+  } finally {
+    db.close();
+  }
+
+  await start();
+  const path = `${recordsPath}/${before.id}`;
+  assert.deepEqual(recordSchema.parse(await (await request(path)).json()), before);
+  const patched = await request(path, "PATCH", { expectedVersion: 1, title: "updated" });
+  assert.equal(patched.status, 200);
+  assert.equal(recordSchema.parse(await patched.json()).version, 2);
 });
 
 test("health registers a typed reference reader and a payload-free event in OpenAPI", async (t) => {
@@ -111,6 +150,7 @@ test("health registers a typed reference reader and a payload-free event in Open
     moduleId: "health", operationId: "getHealthRecord", path: "/api/health/records/{id}", idParameter: "id",
   });
   assert.ok(spec.paths[recordsPath]?.post?.responses["201"]);
+  assert.ok(spec.paths[`${recordsPath}/{id}`]?.patch?.responses["409"]);
   const removed = spec.paths[`${recordsPath}/{id}`]?.delete?.responses["204"];
   assert.ok(removed && !("content" in removed));
   const stream = spec.paths["/api/events"]?.get?.responses["200"] as {
@@ -120,28 +160,37 @@ test("health registers a typed reference reader and a payload-free event in Open
 });
 
 
-test("explicit health chat creation binds a durable typed record reference", async (t) => {
-  const model = await createFakeModel();
-  t.after(() => model.close());
-  const { start, request } = await setup(t, model.baseUrl);
-  await start();
-  const history = await (await request("/api/conversation")).json() as { revision: string };
-  const response = await request("/api/conversation/run", "POST", {
-    runId: "health-chat-fixture", expectedRevision: history.revision,
-    message: { id: "health-chat-message", content: "HEALTH-CHAT-FIXTURE 请新增一条健康饮水记录" },
+for (const { kind, phrase, details } of [
+  { kind: "water", phrase: "饮水 300 毫升", details: { volumeMl: 300 } },
+  { kind: "body", phrase: "体重68.4公斤", details: { weightKg: 68.4 } },
+  { kind: "sleep", phrase: "共睡 7小时30分钟", details: { durationMinutes: 450 } },
+]) {
+  test(`health chat links the natural ${kind} confirmation without the stored title`, async (t) => {
+    const model = await createFakeModel();
+    t.after(() => model.close());
+    const { start, request } = await setup(t, model.baseUrl);
+    await start();
+    const history = await (await request("/api/conversation")).json() as { revision: string };
+    const response = await request("/api/conversation/run", "POST", {
+      runId: `health-chat-${kind}`, expectedRevision: history.revision,
+      message: { id: `health-message-${kind}`, content: `HEALTH-CHAT-FIXTURE ${kind}` },
+    });
+    assert.equal(response.status, 200);
+    const events = (await response.text()).split("\n").filter((line) => line.startsWith("data: "))
+      .map((line) => sseEventSchema.parse(JSON.parse(line.slice(6))));
+    const update = events.find((event) => event.type === "CUSTOM" && event.name === "business_references");
+    assert.ok(update);
+    assert.equal(events.at(-1)?.type, "RUN_FINISHED");
+    const [reference] = update.value.references;
+    assert.equal(reference?.kind, "health_record");
+    assert.equal(reference.text, phrase);
+    assert.equal(update.value.content, `已记录${phrase}。`);
+    assert.equal(update.value.content.slice(reference.start, reference.end), phrase);
+    const saved = recordSchema.parse(await (await request(`${recordsPath}/${reference.id}`)).json());
+    assert.equal(saved.kind, kind);
+    assert.equal(saved.title, "健康引用测试");
+    assert.deepEqual(saved.details, details);
+    const after = await (await request("/api/conversation")).json() as { messages: { id: string; references?: unknown }[] };
+    assert.deepEqual(after.messages.find(({ id }) => id === update.value.messageId)?.references, update.value.references);
   });
-  assert.equal(response.status, 200);
-  const events = (await response.text()).split("\n").filter((line) => line.startsWith("data: "))
-    .map((line) => sseEventSchema.parse(JSON.parse(line.slice(6))));
-  const update = events.find((event) => event.type === "CUSTOM" && event.name === "business_references");
-  assert.ok(update);
-  assert.equal(events.at(-1)?.type, "RUN_FINISHED");
-  const [reference] = update.value.references;
-  assert.equal(reference?.kind, "health_record");
-  assert.equal(reference.text, "健康引用测试");
-  assert.equal(update.value.content.slice(reference.start, reference.end), reference.text);
-  const saved = recordSchema.parse(await (await request(`${recordsPath}/${reference.id}`)).json());
-  assert.deepEqual(saved.details, { volumeMl: 300 });
-  const after = await (await request("/api/conversation")).json() as { messages: { id: string; references?: unknown }[] };
-  assert.deepEqual(after.messages.find(({ id }) => id === update.value.messageId)?.references, update.value.references);
-});
+}

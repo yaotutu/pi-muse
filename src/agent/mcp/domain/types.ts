@@ -213,6 +213,7 @@ export type McpService = {
   remove: (name: string) => Promise<{ ok: true; name: string }>;
   reconnect: (name: string) => Promise<McpServerView>;
   describeAssistantSelection: () => Promise<McpAssistantSelectionResponse>;
+  setAssistantServerEnabled: (name: string, enabled: boolean) => Promise<McpAssistantSelectionResponse>;
   updateAssistantOverrides: (overrides: Record<string, boolean>) => Promise<McpAssistantSelectionResponse>;
   describeSubagentSelection: (subagentId: string) => Promise<McpSubagentSelectionResponse>;
   updateSubagentServers: (subagentId: string, servers: readonly string[]) => Promise<McpSubagentSelectionResponse>;

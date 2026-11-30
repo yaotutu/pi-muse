@@ -1,6 +1,6 @@
 import { Hono, type Context } from "hono";
-import { InvalidRecordDetails, type HealthService } from "../domain/service.js";
-import { profilePatchSchema, recordCreateSchema, recordPatchSchema, recordListQuery, recordId } from "./health-contract.js";
+import { HealthRecordConflict, InvalidRecordDetails, type HealthService } from "../domain/service.js";
+import { profilePatchSchema, recordCreateSchema, versionedRecordPatchSchema, recordListQuery, recordId } from "./health-contract.js";
 
 const invalid = (c: Context) => c.json({ error: "Invalid health request", code: "INVALID_REQUEST" }, 400);
 const missing = (c: Context) => c.json({ error: "Health record not found", code: "HEALTH_RECORD_NOT_FOUND" }, 404);
@@ -40,12 +40,16 @@ export const createHealthRoutes = (health: HealthService) => {
   app.patch("/api/health/records/:id", async (c) => {
     const id = recordId.safeParse(c.req.param("id"));
     if (!id.success) return missing(c);
-    const parsed = recordPatchSchema.safeParse(await c.req.json().catch(() => undefined));
+    const parsed = versionedRecordPatchSchema.safeParse(await c.req.json().catch(() => undefined));
     if (!parsed.success) return invalid(c);
     try {
-      const record = await health.update(id.data, parsed.data);
+      const { expectedVersion, ...patch } = parsed.data;
+      const record = await health.update(id.data, patch, expectedVersion);
       return record ? c.json(record) : missing(c);
     } catch (error) {
+      if (error instanceof HealthRecordConflict) {
+        return c.json({ error: "Health record changed", code: "HEALTH_RECORD_CONFLICT" }, 409);
+      }
       if (error instanceof InvalidRecordDetails) return invalid(c);
       throw error;
     }
