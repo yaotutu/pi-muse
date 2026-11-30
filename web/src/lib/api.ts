@@ -4,7 +4,7 @@ import type { ChatMessageDto, ConversationSnapshotDto, SessionDto } from "../../
 import type { DreamOverviewDto } from "../../../src/modules/dream/http/schemas.js";
 import type { InstructionsDto } from "../../../src/agent/instructions/http/schemas.js";
 import type { MemoriesResponseDto, MemoryDto } from "../../../src/modules/memory/http/schemas.js";
-import type { JobDto, JobsResponseDto } from "../../../src/modules/jobs/http/schemas.js";
+import type { JobDto, JobsResponseDto, SchedulesDto } from "../../../src/modules/jobs/http/schemas.js";
 import type { TraceDetailDto, TraceSummaryDto, TracesQueryDto, TracesResponseDto } from "../../../src/agent/traces/http/traces-contract.js";
 export type { TraceDetailDto, TraceSummaryDto, TracesQueryDto, TracesResponseDto };
 import type { RunRequestDto } from "../../../src/conversation/http/schemas.js";
@@ -333,6 +333,21 @@ export const listJobs = async (
   return data.jobs;
 };
 
+export const listSchedules = async (signal?: AbortSignal): Promise<SchedulesDto> => {
+  const response = await request("/api/schedules", { signal });
+  if (!response.ok) throw new ApiError(response.status, "无法加载工作区定时任务");
+  return response.json();
+};
+
+export const updateAgendaReminder = async (itemId: string, reminderId: string, input:
+  { kind: "absolute"; at: string } | { kind: "before_start" | "before_due"; offsetMinutes: number },
+): Promise<void> => {
+  const response = await request(`/api/agenda/items/${encodeURIComponent(itemId)}/reminders/${encodeURIComponent(reminderId)}`, {
+    method: "PATCH", body: JSON.stringify(input),
+  });
+  if (!response.ok) throw new ApiError(response.status, "日程提醒修改失败");
+};
+
 export const controlJob = async (
   id: string,
   action: "pause" | "resume" | "cancel" | "retry",
@@ -346,6 +361,11 @@ export const controlJob = async (
     return { ok: false, error: data.error ?? `操作失败 (${response.status})` };
   }
   return { ok: true };
+};
+
+export const updateJob = async (id: string, input: { prompt: string; at: string }): Promise<void> => {
+  const response = await request(`/api/jobs/${encodeURIComponent(id)}`, { method: "PATCH", body: JSON.stringify(input) });
+  if (!response.ok) throw new ApiError(response.status, "定时任务修改失败，请检查内容和时间");
 };
 
 export const deleteJob = async (id: string): Promise<void> => {

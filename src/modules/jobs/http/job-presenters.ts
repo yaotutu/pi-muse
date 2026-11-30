@@ -23,6 +23,8 @@ export const presentJob = (job: Job, run?: ScheduledJobOutcome): JobDto => ({
   title: job.prompt.slice(0, 80),
   prompt: job.prompt,
   kind: "job" as const,
+  source: "user",
+  access: "editable",
   daily: job.daily,
   at: job.at,
   enabled: job.enabled,

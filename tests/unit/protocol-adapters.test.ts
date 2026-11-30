@@ -15,7 +15,7 @@ const job: Job = {
 test("task presenter exposes only recorded business facts without mutating the job", () => {
   const before = structuredClone(job);
   assert.deepEqual(presentJob(job), {
-    id: job.id, title: "x".repeat(80), prompt: job.prompt, kind: "job",
+    id: job.id, title: "x".repeat(80), prompt: job.prompt, kind: "job", source: "user", access: "editable",
     daily: job.daily, at: job.at, enabled: job.enabled,
     status: "scheduled",
     createdAt: job.createdAt, updatedAt: job.createdAt, nextRunAt: job.nextRunAt,

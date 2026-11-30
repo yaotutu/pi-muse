@@ -193,7 +193,7 @@ export const createService = async (rawConfig: Config, options: {
   });
   const agenda = capabilities.agenda.createService(
     capabilities.agenda.sqlite.createRepository(mainDatabase, notifications.publishWith),
-    { timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone, onChanged: workspaceEvents.agendaChanged },
+    { timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone, onChanged: () => { workspaceEvents.agendaChanged(); workspaceEvents.schedulesChanged(); } },
   );
   const actions = createActionService(createActionRepository(mainDatabase), { onChange: (action) => workspaceEvents.approvalChanged(action) });
   const skills = createSkillsService(createSkillRepository(layout, options.sharedSkillsDir));

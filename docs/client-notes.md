@@ -139,3 +139,5 @@
 ## 历史记录
 
 已沉淀到接入指南或被后续版本替换的早期条目见[接入变更归档](archive/client-notes-20261122-20261125.md)。
+
+- `GET /api/schedules` 提供工作区排期来源和权限。`GET /api/jobs` 继续查询可管理的会话任务，响应也包含 `source` 和 `access`。

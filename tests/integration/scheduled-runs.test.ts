@@ -5,6 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import test from "node:test";
+import { schedulesResponse } from "../../src/modules/jobs/http/schemas.js";
 import { createConfig } from "../../src/config/load-config.js";
 import { createFakeModel } from "../support/fake-model.js";
 import { createService } from "../support/test-service.js";
@@ -107,4 +108,37 @@ test("scheduled runs execute alongside chat and independently choose conversatio
   assert.equal((await readOutputs()).length, 2);
   assert.equal((await json("/api/notifications")).notifications.length, 2);
   assert.equal((await json(`/api/runs?sessionId=${sessionId}`)).runs.filter(({ source }: { source: string }) => source === "job").length, 5);
+});
+
+test("workspace schedules read their source facts and only user jobs accept job mutations", async (t) => {
+  const dataDir = await mkdtemp(join(tmpdir(), "pi-muse-schedule-sources-"));
+  const service = await createService(createConfig({ runtime: { dataDir } }));
+  t.after(async () => { await service.close(); await rm(dataDir, { recursive: true, force: true }); });
+  const user = await service.jobs.add("Personal task", false, "2099-01-01T00:00:00Z");
+  const item = await service.agenda.create({ title: "Agenda item", reminders: [{ kind: "absolute", at: "2099-01-01T09:00:00Z" }] });
+  const reminder = item.reminders[0]!;
+  const headers = { Authorization: `Bearer ${service.auth.login()}`, "Content-Type": "application/json" };
+  const call = (path: string, method = "GET", body?: object) => service.app.request(path, { headers, method, ...(body ? { body: JSON.stringify(body) } : {}) });
+  const read = async () => {
+    const response = await call("/api/schedules");
+    assert.equal(response.status, 200);
+    return schedulesResponse.parse(await response.json());
+  };
+  const first = await read();
+  assert.ok(first.jobs.some(({ id, source, access }) => id === user.id && source === "user" && access === "editable"));
+  const agenda = first.managed.find((row) => row.source === "agenda");
+  assert.equal(agenda?.source, "agenda");
+  assert.equal(agenda.access, "open_source");
+  assert.equal(agenda.itemId, item.id);
+  const system = first.managed.find((row) => row.source === "system");
+  assert.equal(system?.access, "read_only");
+  for (const id of [agenda.id, system.id]) {
+    assert.equal((await call(`/api/jobs/${id}`, "PATCH", { prompt: "overwrite" })).status, 404);
+    assert.equal((await call(`/api/jobs/${id}/control`, "POST", { action: "pause" })).status, 404);
+    assert.equal((await call(`/api/jobs/${id}`, "DELETE")).status, 404);
+  }
+  const nextAt = "2099-01-02T09:00:00.000Z";
+  assert.equal((await call(`/api/agenda/items/${item.id}/reminders/${reminder.id}`, "PATCH", { kind: "absolute", at: nextAt })).status, 200);
+  assert.deepEqual((await read()).managed.find((row) => row.id === agenda.id), { ...agenda, fireAt: nextAt });
+  assert.equal((await call(`/api/jobs/${user.id}`, "PATCH", { prompt: "Edited user task" })).status, 200);
 });

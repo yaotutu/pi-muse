@@ -59,3 +59,7 @@ The default scan period means execution may start slightly later. If a tool resu
 | An operation result is unknown | Tool result and current-session state | Verify whether the record still exists and its state before retrying. Do not resend automatically. |
 
 When deleting a session, choose whether to delete its scheduled jobs or move them to the default session. Moving keeps their schedule, control state, and latest results. Wait for any job running in that session to finish before moving it. Resetting a session keeps its schedules and stops in-flight runs and pending outputs attached to the old history.
+
+## Schedule sources
+
+Open Tasks on Web or Settings → Scheduled tasks on Android to see workspace schedules. You can edit user-created tasks and change agenda reminders through their agenda item. System schedules are read-only. Session details shows user tasks owned by that conversation.

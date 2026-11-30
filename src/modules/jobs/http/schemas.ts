@@ -24,6 +24,8 @@ export const jobItem = z.object({
   title: z.string().describe("任务简短标题（由 prompt 截断）"),
   prompt: z.string().describe("到点后作为用户消息发给模型的内容"),
   kind: z.literal("job").describe("固定为 job"),
+  source: z.literal("user"),
+  access: z.literal("editable"),
   daily: z.boolean().describe("是否每天重复"),
   at: z.string().describe("定时设定时刻（daily 为 HH:mm，按服务端本地时区解释，前端无需转换；一次性为 ISO 8601 时间戳）"),
   enabled: z.boolean().describe("是否处于启用/调度状态"),
@@ -69,3 +71,33 @@ export type JobDetailDto = z.infer<typeof jobDetail>;
 export type JobsResponseDto = z.infer<typeof jobsResponse>;
 export type DeleteJobResponseDto = z.infer<typeof deleteJobResponse>;
 export type RunEventDto = z.infer<typeof runEvent>;
+
+const agendaSchedule = z.object({
+  source: z.literal("agenda"),
+  access: z.literal("open_source"),
+  id: z.string(),
+  itemId: z.string(),
+  reminderId: z.string(),
+  title: z.string(),
+  fireAt: z.string(),
+  triggeredAt: z.string().nullable(),
+  status: z.enum(["pending", "triggered", "cancelled"]),
+  reminderKind: z.enum(["absolute", "before_start", "before_due"]),
+  offsetMinutes: z.number().optional(),
+});
+
+const systemSchedule = z.object({
+  source: z.literal("system"),
+  access: z.literal("read_only"),
+  id: z.enum(["system:dream", "system:habits", "system:sms"]),
+  title: z.string(),
+  description: z.string(),
+  enabled: z.boolean(),
+  lastRun: z.object({ at: z.string(), status: z.string() }).optional(),
+});
+
+export const schedulesResponse = z.object({
+  jobs: z.array(jobItem),
+  managed: z.array(z.discriminatedUnion("source", [agendaSchedule, systemSchedule])),
+});
+export type SchedulesDto = z.infer<typeof schedulesResponse>;

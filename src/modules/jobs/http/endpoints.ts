@@ -1,7 +1,12 @@
-import { jobsQuerySchema, jobControlSchema, updateJobSchema, jobsResponse, jobDetail, jobItem, deleteJobResponse } from "./schemas.js";
+import { jobsQuerySchema, jobControlSchema, updateJobSchema, jobsResponse, jobDetail, jobItem, deleteJobResponse, schedulesResponse } from "./schemas.js";
 import type { EndpointSpec } from "../../../http/contracts/endpoint-spec.js";
 
 export const jobsEndpoints: EndpointSpec[] = [
+  {
+    operationId: "listWorkspaceSchedules", method: "get", path: "/api/schedules", tag: "任务",
+    summary: "查询工作区定时任务及来源", auth: true, response: schedulesResponse,
+    hint: "用户任务可由任务接口操作，日程提醒须通过事项入口修改，系统任务在定时任务页只读。",
+  },
   // ---- 定时任务（Jobs）----
   {
     operationId: "listJobs",

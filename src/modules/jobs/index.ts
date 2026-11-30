@@ -1,4 +1,5 @@
 import { createJobService } from "./domain/job-service.js";
+import { createSchedulesRoutes } from "./http/schedules.js";
 import { createJobsRoutes } from "./http/jobs.js";
 import { createJobRepository } from "./storage/job-repository.js";
 import { createScheduler } from "./domain/scheduler.js";
@@ -12,7 +13,10 @@ export const capability = {
   createService: createJobService,
   http: {
     endpoints: jobsEndpoints,
-    routes: (dependencies) => [{ prefix: "/", app: createJobsRoutes(dependencies) }],
+    routes: (dependencies) => [
+      { prefix: "/", app: createJobsRoutes(dependencies) },
+      { prefix: "/", app: createSchedulesRoutes(dependencies) },
+    ],
   },
   tools: {
     names: scheduleAgent.tools,

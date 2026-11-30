@@ -304,8 +304,8 @@ const workspaceReducer = (state: WorkspaceState, action: WorkspaceAction): Works
     }
     case "session_directory_updated":
     case "notification_updated":
-    case "subagent_updated":
       return state;
+    case "subagent_updated":
     case "schedules_updated":
       return state.instanceId === action.data.instanceId
         ? { ...state, schedulesSyncVersion: state.schedulesSyncVersion + 1 } : state;

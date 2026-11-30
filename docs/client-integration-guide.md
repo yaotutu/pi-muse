@@ -282,3 +282,7 @@ Pi Muse 是**单进程、单用户、单一助手身份、多会话上下文、�
 - [ ] **审批安全闭环**：文件差异审批完整展示了 `before`/`after` 原文，受控操作仅由人工触发决定；界面清晰区分“已批准（`approved`）”与“实际写入状态（`execution.status`）”；手动工作区写文本前明确展示并取得用户确认后才传 `confirmed: true`。
 - [ ] **不可信内容防护**：工作区中的 SVG/HTML、短信正文及网页标题均按纯文本/沙箱隔离呈现，未直接作为可信脚本/HTML 注入执行；异步回包已按连接代次及 `(sessionId, piSessionId)` 过滤迟到响应。
 - [ ] **日程事项一致性**：收到 `agenda_updated` 后重读 `GET /api/agenda/items`；聊天回执按 `id` 去重，查看与修改按 `itemId` 回读权威状态；提醒写操作结果未明时先回读，不重发。
+
+### 工作区定时任务来源
+
+`GET /api/schedules` 汇总工作区排期。`jobs` 为 `source: user`、`access: editable` 的会话任务。`managed` 中 `source: agenda`、`access: open_source` 的提醒带 `itemId` 和 `reminderId`，通过日程接口编辑。`source: system`、`access: read_only` 的项目由系统管理。`/api/jobs` 的修改、控制和删除只接收用户任务 ID。

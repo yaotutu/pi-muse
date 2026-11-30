@@ -2,7 +2,9 @@ import { useEffect, useState } from "react";
 import {
   controlJob,
   deleteJob,
-  listJobs,
+  listSchedules,
+  updateAgendaReminder,
+  updateJob,
   stopConversation,
   type JobDto,
 } from "../lib/api";
@@ -26,9 +28,15 @@ const formatTime = (iso?: string) => {
     : date.toLocaleString("zh-CN", { hour12: false });
 };
 
+const localDateTime = (iso: string) => {
+  const date = new Date(iso);
+  return new Date(date.getTime() - date.getTimezoneOffset() * 60_000).toISOString().slice(0, 16);
+};
+
 /** 任务页：仅展示定时任务（job）及其控制；新定时提醒请在聊天里说“X 点提醒我 Y”。 */
 export const JobsView = ({ refreshKey }: { refreshKey: number }) => {
-  const [tasks, setTasks] = useState<JobDto[]>([]);
+  const [schedules, setSchedules] = useState<Awaited<ReturnType<typeof listSchedules>>>({ jobs: [], managed: [] });
+  const tasks = schedules.jobs;
   const [error, setError] = useState("");
   const [readError, setReadError] = useState("");
   const [reloadVersion, setReloadVersion] = useState(0);
@@ -37,9 +45,9 @@ export const JobsView = ({ refreshKey }: { refreshKey: number }) => {
   useEffect(() => {
     const controller = new AbortController();
     const { signal } = controller;
-    void listJobs(undefined, signal).then((jobs) => {
+    void listSchedules(signal).then((result) => {
       if (signal.aborted) return;
-      setTasks(jobs);
+      setSchedules(result);
       setReadError("");
     }, () => {
       if (!signal.aborted) setReadError("无法读取定时任务");
@@ -127,7 +135,7 @@ export const JobsView = ({ refreshKey }: { refreshKey: number }) => {
             {readError}，点此重试
           </button>
         )}
-        {tasks.length === 0 && !error && !readError && (
+        {tasks.length === 0 && schedules.managed.length === 0 && !error && !readError && (
           <div className="rounded-2xl border border-dashed border-stone-300 py-12 text-center text-sm text-stone-400">
             还没有定时任务
           </div>
@@ -146,6 +154,7 @@ export const JobsView = ({ refreshKey }: { refreshKey: number }) => {
                 <div className="min-w-0">
                   <p className="truncate text-sm font-medium text-stone-800">{task.prompt}</p>
                   <p className="mt-1 text-xs text-stone-400">
+                    用户创建 ·
                     下次 {formatTime(task.nextRunAt)} · 更新 {formatTime(task.updatedAt)}
                   </p>
                 </div>
@@ -166,7 +175,27 @@ export const JobsView = ({ refreshKey }: { refreshKey: number }) => {
                   {task.error}
                 </p>
               )}
-              <div className="mt-3 flex gap-2">
+              {task.access === "editable" && <details className="mt-3 text-sm">
+                <summary className="cursor-pointer">编辑任务</summary>
+                <form className="mt-2 grid gap-2" onSubmit={async (event) => {
+                  event.preventDefault();
+                  const form = new FormData(event.currentTarget);
+                  setBusy(task.id);
+                  try {
+                    const value = String(form.get("at"));
+                    await updateJob(task.id, { prompt: String(form.get("prompt")), at: task.daily ? value : new Date(value).toISOString() });
+                    setError("");
+                    reload();
+                  } catch (failure) {
+                    setError(failure instanceof Error ? failure.message : "定时任务修改失败");
+                  } finally { setBusy(""); }
+                }}>
+                  <label className="grid gap-1">任务内容<textarea key={task.prompt} name="prompt" required maxLength={2000} defaultValue={task.prompt} className="rounded border px-2 py-1" /></label>
+                  <label className="grid gap-1">执行时刻<input key={task.at} name="at" required type={task.daily ? "time" : "datetime-local"} defaultValue={task.daily ? task.at : localDateTime(task.at)} className="rounded border px-2 py-1" /></label>
+                  <button disabled={Boolean(busy)} className="justify-self-start rounded border px-2 py-1">保存任务</button>
+                </form>
+              </details>}
+              {task.access === "editable" && <div className="mt-3 flex gap-2">
                 {task.enabled && (
                   <Button id={task.id} action="pause" label="暂停" />
                 )}
@@ -196,10 +225,51 @@ export const JobsView = ({ refreshKey }: { refreshKey: number }) => {
                 >
                   删除
                 </button>
-              </div>
+              </div>}
             </div>
           );
         })}
+        {schedules.managed.map((entry) => (
+          <article key={entry.id} className="rounded-2xl border border-stone-200 bg-white p-4">
+            <p className="text-sm font-medium text-stone-800">{entry.title}</p>
+            {entry.source === "system" ? (
+              <p className="mt-1 text-xs text-stone-600">系统 · 只读 · {entry.enabled ? "已启用" : "已停用"}<br />{entry.description}{entry.lastRun && <><br />最近执行 {formatTime(entry.lastRun.at)} · {statusLabel[entry.lastRun.status]?.text ?? entry.lastRun.status}</>}</p>
+            ) : (
+              <>
+                <p className="mt-1 text-xs text-stone-600">来自日程 · {formatTime(entry.fireAt)} · {entry.status === "pending" ? "待触发" : entry.status === "triggered" ? "已触发" : "已取消"}</p>
+                {entry.access === "open_source" && entry.status === "pending" && (
+                  <details className="mt-2 text-sm">
+                    <summary className="cursor-pointer">修改日程提醒</summary>
+                    <form className="mt-2 flex flex-wrap gap-2" onSubmit={async (event) => {
+                      event.preventDefault();
+                      const value = String(new FormData(event.currentTarget).get("time") ?? "");
+                      setBusy(entry.id);
+                      try {
+                        await updateAgendaReminder(entry.itemId, entry.reminderId, entry.reminderKind === "absolute"
+                          ? { kind: "absolute", at: new Date(value).toISOString() }
+                          : { kind: entry.reminderKind, offsetMinutes: Number(value) });
+                        setError("");
+                        reload();
+                      } catch (failure) {
+                        setError(failure instanceof Error ? failure.message : "日程提醒修改失败");
+                      } finally { setBusy(""); }
+                    }}>
+                      <label className="flex items-center gap-2">
+                        {entry.reminderKind === "absolute" ? "提醒时间" : "提前分钟数"}
+                        <input key={entry.fireAt} name="time" required className="rounded border px-2 py-1"
+                          type={entry.reminderKind === "absolute" ? "datetime-local" : "number"}
+                          min={entry.reminderKind === "absolute" ? undefined : 0}
+                          max={entry.reminderKind === "absolute" ? undefined : 43200}
+                          defaultValue={entry.reminderKind === "absolute" ? localDateTime(entry.fireAt) : entry.offsetMinutes} />
+                      </label>
+                      <button disabled={Boolean(busy)} className="rounded border px-2 py-1">保存</button>
+                    </form>
+                  </details>
+                )}
+              </>
+            )}
+          </article>
+        ))}
       </div>
 
     </div>
