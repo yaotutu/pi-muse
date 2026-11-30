@@ -224,7 +224,7 @@ Pi Muse 是**单进程、单用户、单一助手身份、多会话上下文、�
   - **历史批量归档**：与实时调度完全隔离——导入调用 `POST /api/information/archive/items`（1–500 条，进入 `queue: "archive"`，同样在 `sms` 未开启时自动开启），完成后显式调用 `POST /api/information/archive/run`（`{ background?, retryFailed? }`）逐批向通用习惯库增量沉淀习惯并在清空后（只剩内容审核确定性拒绝时可视为已清空）发至多 1 条 <= 1200 字简报；多条目批次被上游内容安全审核拒绝会自动二分隔离，仅真正触发审核的条目失败、其余正常处理，此时响应可能 `status: "partial"` 且 `briefingPublished: true`；进度通过 `GET /api/information/status` 的 `archive.{running, pendingCount, processedCount, failedCount}` 轮询。
 ### 6.5 日程事项、提醒与回执（`/api/agenda/items*`，适合 `rich-ui`）
 
-- **一个事项模型**：`/api/agenda/items` 管理的是同一批事项。标题必填且不超过 200 字符；`schedule`、`due` 和 `reminders` 互相独立，都可为空，一条只有标题的事项也是合法的。条目没有硬删除接口，终态是完成（`completedAt`）；服务端也不会自动置顶条目，`pinned` 只能由接入端显式设置。
+- **一个事项模型**：`/api/agenda/items` 管理的是同一批事项。标题必填且不超过 200 字符；`schedule`、`due` 和 `reminders` 互相独立，都可为空，一条只有标题的事项也是合法的。通过 `completedAt` 读取完成状态。永久删除使用 `DELETE /api/agenda/items/:id`，客户端应先确认，成功后回读列表，事项及其提醒一起删除。服务端也不会自动置顶条目，`pinned` 只能由接入端显式设置。
 - **时间语义**：`schedule`/`due` 的 `type` 为 `date`（自然日 `YYYY-MM-DD`，没有时刻含义）或 `time`（ISO 8601 时刻）。带偏移的 ISO 按原样解释，没有偏移的本地时刻按服务端时区（`GET /api/health` 的 `timeZone`）换算成 UTC，服务端统一返回 UTC ISO。绝对提醒给 `date`（可带 `time`，缺省 09:00，按服务端时区解释）或 `at`，自带日期，因此条目没有安排和截止时也能只挂提醒；相对提醒 `before_start`/`before_due` 给 `offsetMinutes`（0–43200），且要求条目有对应锚点，否则返回 400。
 - **状态与提醒生命周期**：完成条目会取消它尚未触发的提醒，重新打开不会复活已取消的提醒；`schedule`/`due` 变化后仍在等待的相对提醒按新锚点重算触发时刻，锚点被清空的相对提醒被取消；替换提醒保留提醒 ID 但触发状态回到 `pending`；取消提醒只把状态置为 `cancelled` 并保留在条目里，已触发的提醒保留触发事实。
 - **到点通知**：触发状态和 `agenda_reminder` 通知一起保存。通知入口收到 `notification_updated` 后补读通知，按 `target.itemId` 打开事项。默认部署未配置系统推送渠道。

@@ -3,6 +3,7 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test, { type TestContext } from "node:test";
+import { createAgendaRoutes } from "../../src/modules/agenda/http/agenda.js";
 import { createAgendaService } from "../../src/modules/agenda/domain/service.js";
 import { createAgendaRepository } from "../../src/modules/agenda/storage/agenda-repository.js";
 import { agendaSqliteModule } from "../../src/modules/agenda/storage/agenda-schema.js";
@@ -160,4 +161,18 @@ test("invalid stored agenda data is rejected instead of being repaired", async (
     .prepare("UPDATE agenda_items SET due = ? WHERE id = ?")
     .run(JSON.stringify({ type: "date", value: "2026-02-30" }), created.id);
   await assert.rejects(() => repository.list());
+});
+
+
+test("the agenda deletion route removes the item and its pending reminders", async (t) => {
+  const { agenda, managed } = await openFixture(t);
+  const item = await agenda.create({ title: "待删除事项", reminders: [{ kind: "absolute", at: "2099-01-01T09:00:00Z" }] });
+  const app = createAgendaRoutes({ agenda });
+  const path = `/api/agenda/items/${item.id}`;
+  const deleted = await app.request(path, { method: "DELETE" });
+  assert.equal(deleted.status, 200);
+  assert.deepEqual(await deleted.json(), { ok: true });
+  assert.equal((await app.request(path)).status, 404);
+  assert.equal((await app.request(path, { method: "DELETE" })).status, 404);
+  assert.equal(managed.database.prepare("SELECT 1 FROM agenda_reminders WHERE item_id = ?").get(item.id), undefined);
 });

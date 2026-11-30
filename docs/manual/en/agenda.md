@@ -32,6 +32,7 @@ This guide explains the 「日程」 (Agenda) capability: one set of **items** c
 11. Tap 「新建事项」 (New item) in the lower right to create an item: the title is required and notes are optional. When you create an item in the day, week, or month view, the form starts with the currently selected date; when you create one from 「未安排」, the form starts without a date. 安排时间 (Schedule) and 截止时间 (Deadline) can take a date only, or a date plus a time. Find undated items under 「未安排」 or through search.
 12. After saving the item, choose a date and time in its 提醒 (Reminders) section and confirm to add a reminder. You can reschedule or cancel pending reminders set for a fixed time. Relative reminders follow the schedule or deadline and can be cancelled. Triggered and cancelled reminders keep their recorded status.
 13. Open an item to change its title, notes, schedule, and deadline, and to 标记完成 (Mark complete) or 重新打开 (Reopen). The pin icon at the end of a list row pins or unpins the item.
+14. Swipe a row right to reveal 标记完成 (Mark complete) or 恢复为未完成 (Reopen). Find completed items under 全部 (All). Swipe left to reveal 删除 (Delete), or use 删除事项 (Delete item) in the details toolbar. Tap the action to proceed. Confirm deletion to permanently remove the item and its reminders.
 
 ## View and Record Items in Chat {#use-in-chat}
 
@@ -68,6 +69,7 @@ Clients and other integrations use the same server interfaces. The exact fields 
 | `GET /api/agenda/items/:id` | Read one item with its reminders |
 | `POST /api/agenda/items` | Create an item, optionally with schedule, deadline, and reminders |
 | `PATCH /api/agenda/items/:id` | Update selected fields; `notes`/`schedule`/`due` set to `null` clears them |
+| `DELETE /api/agenda/items/:id` | Permanently delete an item and its reminders |
 | `POST /api/agenda/items/:id/reminders` | Append a reminder to an item |
 | `PATCH /api/agenda/items/:id/reminders/:reminderId` | Replace a reminder |
 | `DELETE /api/agenda/items/:id/reminders/:reminderId` | Cancel a reminder |
@@ -88,5 +90,4 @@ The calendar views add no server endpoint: the lunar dates, traditional festival
 | A reminder came back after completion | Whether the item was reopened | Completing cancels pending reminders, and reopening does not restore them; add them again. |
 | The card time differs from the detail page | Whether the item was changed elsewhere | The card is the snapshot taken at save time; the detail page reads the latest facts by item ID. |
 | A write produced no receipt | Whether the network dropped or timed out | Read the item again to verify the result; do not resend the same write. |
-| You want to delete an item for good | The client and the server | There is no way to delete an item today; mark it complete instead, and the server exposes no hard-delete endpoint. |
 | A year shows no 「休」/「班」 mark | Whether that year falls in the official data bundled with the client | The bundle covers 2025 through 2027; other years show no 「休」/「班」 mark but still show the lunar date and traditional festivals. |

@@ -26,7 +26,7 @@ const parseQueryObject = (url: URL): Record<string, string> | undefined => {
 };
 
 /**
- * 日程 HTTP 入口：条目查询、详情、创建、修改，以及提醒的新增、替换与取消。
+ * 日程 HTTP 入口：条目查询、详情、创建、修改、删除，以及提醒的新增、替换与取消。
  * 路由只做协议适配，业务规则与时间换算都在日程领域服务里。
  */
 export const createAgendaRoutes = (dependencies: { agenda: AgendaService }) => {
@@ -85,6 +85,13 @@ export const createAgendaRoutes = (dependencies: { agenda: AgendaService }) => {
       }
       throw error;
     }
+  });
+
+  app.delete("/api/agenda/items/:id", async (c) => {
+    const removed = await agenda.remove(c.req.param("id"));
+    return removed
+      ? c.json({ ok: true })
+      : c.json({ error: "Agenda item not found", code: "AGENDA_ITEM_NOT_FOUND" }, 404);
   });
 
   app.post("/api/agenda/items/:id/reminders", async (c) => {

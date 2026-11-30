@@ -65,7 +65,7 @@
 - **类型**：`feature`
 - **契约入口**：`/docs`「日程」分组（`GET/POST /api/agenda/items`、`GET/PATCH /api/agenda/items/:id`、`POST /api/agenda/items/:id/reminders`、`PATCH/DELETE /api/agenda/items/:id/reminders/:reminderId`）、`/api/events` 的 `agenda_updated` 事件、聊天 SSE 的 `CUSTOM agenda_receipt` 事件
 - **要点与接入端注意**：
-  1. 事项是服务端持有的同一批记录，一条事项同时承载安排时间、截止时间和多条提醒，三者互相独立且都可为空；条目没有硬删除接口，终态是完成。服务端不会自动置顶事项。
+  1. 事项是服务端持有的同一批记录，一条事项同时承载安排时间、截止时间和多条提醒，三者互相独立且都可为空。事项可完成、重新打开，也可经确认后通过 `DELETE /api/agenda/items/:id` 永久删除，关联提醒随事项移除。服务端不会自动置顶事项。
   2. 时间语义：`date` 是无时区含义的自然日，`time` 是 ISO 8601 时刻；没有偏移的时刻按服务端时区（`GET /api/health` 的 `timeZone`）解释，服务端统一返回 UTC ISO。绝对提醒只给自然日时缺省 09:00（服务端时区）；相对提醒 `before_start`/`before_due` 要求条目有对应锚点，缺失时返回 400。
   3. 生命周期：完成会取消尚未触发的提醒，重新打开不会复活；改期会重算仍在等待的相对提醒，锚点被清空的相对提醒被取消；替换提醒保留提醒 ID 但状态回到 `pending`；取消提醒只置为 `cancelled` 并保留在条目中。
   4. 提醒到点时，「已触发」状态与 `agenda_reminder` 通知一起提交。`agenda_updated` 提示重读事项，用户通知通过 `notification_updated` 提示补读。默认部署的系统渠道显示 `unavailable`。

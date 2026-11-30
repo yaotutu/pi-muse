@@ -1,3 +1,4 @@
+import { z } from "zod";
 import type { EndpointSpec } from "../../../http/contracts/endpoint-spec.js";
 import {
   agendaCreateSchema,
@@ -44,7 +45,7 @@ export const agendaEndpoints: EndpointSpec[] = [
       "新建条目并返回 201。title 必填；schedule/due 缺省表示未定时间。reminders 可随条目一起创建：" +
       "绝对提醒给 date（缺省时刻 09:00，按服务端时区解释）或 at，相对提醒给 offsetMinutes 并要求条目有对应锚点" +
       "（before_start 需要 schedule，before_due 需要 due）。绝对提醒自带日期，条目没有安排或截止时也能只挂提醒；" +
-      "没有锚点的相对提醒返回 400。服务端不会自动置顶，pinnedAt 恒为 null；条目没有硬删除接口。",
+      "没有锚点的相对提醒返回 400。服务端不会自动置顶，pinnedAt 恒为 null。",
     auth: true,
     request: agendaCreateSchema,
     response: agendaItemView,
@@ -65,6 +66,16 @@ export const agendaEndpoints: EndpointSpec[] = [
     auth: true,
     request: agendaUpdateSchema,
     response: agendaItemView,
+  },
+  {
+    operationId: "deleteAgendaItem",
+    method: "delete",
+    path: "/api/agenda/items/:id",
+    tag: "日程",
+    summary: "删除日程条目",
+    hint: "永久删除条目及其提醒。客户端应先确认，条目不存在返回 404。",
+    auth: true,
+    response: z.object({ ok: z.literal(true) }),
   },
   // ---- 提醒 ----
   {
