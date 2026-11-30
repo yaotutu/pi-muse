@@ -53,6 +53,8 @@ src/modules/agenda/
 | 专职 Subagent | 本领域 `agent/subagent.ts` 的角色定义和专属工具 | 从模块登记装配角色，统一内存执行、权限、取消和管理 API |
 | 聊天引用 | 对象类型、真实候选记录和详情读取接口 | 校验登记、绑定消息、保存与交付聊天引用，发布读取入口 |
 
+模块接入到期触发或用户通知时，按[定时任务开发规范](scheduled-task-development.md)和[用户通知开发规范](notification-development.md)复用公共入口。业务状态与管理权限由所属模块负责。
+
 [`Capability`](../src/modules/contract.ts) 定义模块入口。HTTP 同时提供路由工厂和端点契约。工具声明名称与执行工厂，可附带 Skill 名称、资源目录及提示词。SQLite 同时声明迁移和 repository 工厂。后台工厂必须返回 `start()` 与 `close()`。
 
 [`catalog.ts`](../src/modules/catalog.ts) 是唯一的能力登记表。宿主从同一份声明挂载 HTTP、生成 OpenAPI、装配工具与专职角色、加载技能和汇总迁移。`src/bootstrap/create-service.ts` 按依赖顺序实例化服务，把同一实例交给 HTTP、工具与后台入口。编译器检查每个已登记模块都完成服务装配，以及每个后台入口都进入统一启停列表。

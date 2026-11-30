@@ -11,7 +11,7 @@
 | `src/conversation/` | 聊天、会话、消息与反馈、pi 历史投影、运行状态及 AG-UI。 |
 | `src/agent/` | SDK 装配、工具授权、Skill、MCP、Subagent 和模型追踪。 |
 | `src/workspace/`、`src/approvals/`、`src/releases/` | 工作区文件与连接事件、审批、Android 更新镜像及各自接口。 |
-| `src/notifications/` | 用户通知记录、投递与读取协议，见[用户通知接入](docs/notification-development.md)。 |
+| `src/notifications/` | 用户通知记录、投递与读取协议，见[用户通知开发规范](docs/notification-development.md)。 |
 | `src/http/`、`src/storage/` | HTTP 宿主、鉴权与 OpenAPI 汇总，实例路径、SQLite 连接与迁移机制。 |
 | `src/shared/` | 共用类型与工具。运行资源由所属能力或公共服务维护。 |
 | `tests/{unit,integration,e2e,live,support}/` | 单元、集成、构建产物进程、真实模型测试及共享夹具。 |
@@ -48,6 +48,7 @@
 - 模型 Key 仅留受保护配置和内存。错误进入模型上下文、日志和会话前脱敏。保留 SSRF、私网显式例外和工具权限校验。关闭先停止执行源、拒绝新工作，再取消运行和等待清理。结果未明的写入先回读状态。
 - 聊天 AG-UI 流与 `/api/events` 通知流独立。协议修改同步契约、契约测试及同仓 `web/` 调用方。接入影响记入[接入须知](docs/client-notes.md)，跨端长期行为更新[客户端接入指南](docs/client-integration-guide.md)。
 - 同一能力对所有模型使用统一的提示词、工具契约和业务规则。模型输出异常按[模型无关的提示词与工具契约](docs/capability-development.md#模型无关的提示词与工具契约)排查和修复。
+- 开发或修改到期触发、排期管理、后台执行、用户通知或投递渠道时，先读并遵循[定时任务开发规范](docs/scheduled-task-development.md)和[用户通知开发规范](docs/notification-development.md)中适用的规则。跨能力接入时同时核对两份规范。
 - 开发有独立视图的模块时，参照[日程的跨端实现](docs/capability-development.md#有独立业务视图的能力)。聊天回复展示这类业务记录时，按[聊天业务引用](docs/capability-development.md#聊天业务引用)提供结构化引用，由会话层绑定到消息。
 
 ## 专项文档与完成要求

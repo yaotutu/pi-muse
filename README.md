@@ -95,6 +95,7 @@ HTTP handles management and requests. Chat uses an **AG-UI SSE execution stream*
 
 - [User manual](docs/manual/en/index.md) — installation and daily use ([Instructions & prompts](docs/manual/en/instructions.md), [Agenda, to-dos, and reminders](docs/manual/en/agenda.md))
 - [Development](docs/development.md) · [Architecture](docs/architecture.md) · [Feature module development guide](docs/capability-development.md) · [API development](docs/api-development.md) · [Client integration](docs/client-integration-guide.md) · [Client notes](docs/client-notes.md)
+- [Scheduled task development](docs/scheduled-task-development.md) · [User notification development](docs/notification-development.md)
 - [Flutter Android repository](https://github.com/yaotutu/pi-muse-flutter) · [Server development rules](AGENTS.md)
 
 ## Acknowledgements

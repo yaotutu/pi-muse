@@ -95,6 +95,7 @@ HTTP 负责管理与请求。聊天使用 **AG-UI SSE 执行流**，独立的 **
 
 - [用户手册](docs/manual/index.md) — 安装与日常使用（[指令与提示词](docs/manual/instructions.md)、[日程、待办与提醒](docs/manual/agenda.md)）
 - [开发](docs/development.md) · [架构](docs/architecture.md) · [功能模块开发指南](docs/capability-development.md) · [API 开发](docs/api-development.md) · [客户端接入指南](docs/client-integration-guide.md) · [接入须知记录](docs/client-notes.md)
+- [定时任务开发规范](docs/scheduled-task-development.md) · [用户通知开发规范](docs/notification-development.md)
 - [Flutter Android 仓库](https://github.com/yaotutu/pi-muse-flutter) · [服务端开发规则](AGENTS.md)
 
 ## 致谢
