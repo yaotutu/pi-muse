@@ -865,7 +865,7 @@ test("task details remain consistent through pause/resume, automatic completion 
     assert.ok(Date.now() < deadline, "Scheduled task must complete");
     await new Promise((resolve) => setTimeout(resolve, 30));
   } while (true);
-  assert.match(detail.job.lastResult, /JOB-RAN/);
+  assert.match(detail.job.lastResult, /task details completion/);
   assert.equal(detail.events.at(-1).kind, "result");
   assert.equal(detail.events.at(-1).detail, detail.job.lastResult);
   assert.equal(h.model.requests.length, 1);
@@ -899,7 +899,7 @@ test("task retry is a single explicit scheduler run, not an automatic model retr
   assert.ok(admitted);
   assert.equal((await h.request(path + "/control", { action: "retry" })).status, 409);
   const deadline = Date.now() + 5000;
-  while ((await h.service().jobs.get(job.id))!.lastStatus !== "completed") {
+  while (h.service().scheduledRuns.latestForJob(job.id)?.status !== "succeeded") {
     assert.ok(Date.now() < deadline);
     await new Promise((resolve) => setTimeout(resolve, 20));
   }
@@ -1218,7 +1218,7 @@ test("P3 memory: REST CRUD, chat tool write, prompt injection and identity setti
   assert.equal(memoriesRes.memories.length, 0);
 });
 
-test("P4 scheduled jobs: chat-created reminder fires into history; missed one-shot does not rerun after restart", {
+test("P4 scheduled jobs: chat-created job leaves a separate execution record; missed one-shot does not rerun after restart", {
   timeout: 60000,
 }, async (t) => {
   const h = await harness();
@@ -1233,39 +1233,25 @@ test("P4 scheduled jobs: chat-created reminder fires into history; missed one-sh
   let tasks = (await h.request("/api/jobs").then((x) => x.json())).jobs as {
     id: string;
     status: string;
-    nextRunAt?: string;
+    lastRunId?: string;
     prompt: string;
   }[];
   assert.equal(tasks.length, 1);
   assert.equal(tasks[0].status, "scheduled");
   assert.equal(tasks[0].prompt, "提醒喝水");
-  // 聊天历史先落盘，scheduler 随后才保存 job 终态；同时观察两个权威状态，
-  // 不能把 assistant 已出现当作 markRun 已完成。
-  let history: Message[] = [];
-  for (let i = 0; i < 22; i++) {
-    await sleep(2000);
-    history = await h.getHistory();
+  await h.service().jobs.update(tasks[0].id, { at: new Date(Date.now() - 1000).toISOString() });
+  const deadline = Date.now() + 8000;
+  while (tasks[0].status !== "succeeded") {
+    assert.ok(Date.now() < deadline);
+    await sleep(25);
     tasks = (await h.request("/api/jobs").then((x) => x.json())).jobs as typeof tasks;
-    if (
-      history.some((x) => x.role === "user" && String(x.content).includes("⏰")) &&
-      history.some(
-        (x) => x.role === "assistant" && String(x.content).includes("JOB-RAN"),
-      ) && tasks[0]?.status === "succeeded"
-    )
-      break;
   }
-  const fired = history.filter(
-    (x) => x.role === "user" && String(x.content).includes("⏰ [定时任务] 提醒喝水"),
-  );
-  assert.equal(fired.length, 1, "scheduled turn should appear exactly once");
-  assert.ok(
-    history.some(
-      (x) => x.role === "assistant" && String(x.content).includes("JOB-RAN"),
-    ),
-    "assistant result should land in history",
-  );
-  tasks = (await h.request("/api/jobs").then((x) => x.json())).jobs as typeof tasks;
-  assert.equal(tasks[0].status, "succeeded", "one-shot job completed and is no longer scheduled");
+  assert.ok(tasks[0].lastRunId);
+  const execution = await h.request(`/api/runs/status?sessionId=main&runId=${tasks[0].lastRunId}`).then((x) => x.json());
+  assert.equal(execution.status.source, "job");
+  assert.ok(execution.result);
+  assert.equal((await h.getHistory()).filter((x) => x.role === "user").length, 1);
+
   // nanobot 启动时会重算任务：已过期的一次性任务不会在重启后补跑。
   const expiredDb = new (await import("node:sqlite")).DatabaseSync(join(h.dataDir, "state", "main.sqlite"));
   try {

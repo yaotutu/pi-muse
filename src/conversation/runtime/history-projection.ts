@@ -15,7 +15,7 @@ import { referencesMatchContent, type BusinessReference } from "../../shared/bus
 import type { ConversationAttachmentView } from "../domain/attachments.js";
 import type { MessageExecutionFact } from "../messages/types.js";
 import type { DreamMessage } from "../../modules/dream/domain/types.js";
-import { agendaReceiptOf, notificationSubagentIdOf, notificationIdOf } from "./notification-message.js";
+import { agendaReceiptOf, notificationSubagentIdOf, notificationIdOf, scheduledRunIdOf } from "./notification-message.js";
 
 /** 从 pi 的文本/内容块中提取可展示文本；非文本内容保持不可见。 */
 export const textOf = (content: unknown): string =>
@@ -156,9 +156,11 @@ export const projectConversationHistory = (
     if (message.role === "assistant") {
       const content = textOf(message.content);
       const notificationId = notificationIdOf(message);
-      if (notificationId) {
+      const scheduledRunId = scheduledRunIdOf(message);
+      if (scheduledRunId || notificationId) {
+        const id = scheduledRunId ? `scheduled-result-${scheduledRunId}` : notificationId!;
         const agendaReceipt = agendaReceiptOf(message);
-        messages.push({ id: notificationId, role: "assistant", content, ...(agendaReceipt ? { agendaReceipt } : {}) });
+        messages.push({ id, role: "assistant", content, ...(agendaReceipt ? { agendaReceipt } : {}) });
         // 通知独立于上一轮 assistant，不能合并进模型回复或沿用旧轮的 ID。
         merged = undefined;
         turn = undefined;
@@ -237,15 +239,16 @@ export const projectMessageFacts = (
     }
     if (message.role !== "assistant") continue;
     const notificationId = notificationIdOf(message);
-    if (notificationId) {
+    const scheduledRunId = scheduledRunIdOf(message);
+    if (scheduledRunId || notificationId) {
       facts.push({
-        id: notificationId,
+        id: scheduledRunId ? `scheduled-result-${scheduledRunId}` : notificationId!,
         role: "assistant",
         createdAt: entry.timestamp,
-        source: "notification",
-        runId: null,
+        source: scheduledRunId ? "job" : "notification",
+        runId: scheduledRunId ?? null,
         jobId: null,
-        notificationId,
+        notificationId: notificationId ?? null,
         subagentId: notificationSubagentIdOf(message) ?? null,
         feedbackAvailable: true,
       });
@@ -303,7 +306,7 @@ export const projectDreamTranscript = (
       continue;
     }
     if (message.role === "assistant") {
-      if (notificationIdOf(message)) {
+      if (notificationIdOf(message) || scheduledRunIdOf(message)) {
         merged = undefined;
         turn = undefined;
         continue;

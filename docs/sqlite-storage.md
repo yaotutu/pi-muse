@@ -27,7 +27,8 @@
 
 | 库 | 表 | 归属 |
 | --- | --- | --- |
-| `main.sqlite` | `jobs` | 定时任务 |
+| `main.sqlite` | `jobs` | 定时任务排期与控制 |
+| `main.sqlite` | `scheduled_runs` | 已接纳的独立定时执行、执行记录和待投递结果 |
 | `main.sqlite` | `actions` | 审批记录与执行回执 |
 | `main.sqlite` | `sms_state`、`sms_items`、`sms_runs`、`sms_run_items`、`sms_decisions` | 短信管线（模块 `v4`：直接 SQL 查询/事务读写与游标分页，建有 `(queue, status, position)`、`(accepted_at DESC, id DESC)`、`(started_at DESC, id DESC)`、`(item_id, run_id)` 索引，并有界清理终态历史同时保留待处理/运行中/失败条目） |
 | `main.sqlite` | `habit_domains`、`habit_items`、`habit_signals` | 通用用户习惯引擎（消费游标、长期行为习惯条文及按 `seq` 保序的未消化反馈热缓冲） |

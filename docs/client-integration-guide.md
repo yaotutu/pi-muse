@@ -236,6 +236,7 @@ Pi Muse 是**单进程、单用户、单一助手身份、多会话上下文、�
 
 - **定时任务（`/api/jobs*`，`rich-ui` / `webhook`）**：
   - 绑定创建时的 `originSessionId`（省略默认 `main`），支持暂停/恢复/取消/重试/修改。
+  - `source: "job"` 的执行可在同一会话同时有多个，按 `runId` 展示在执行记录中。聊天发送和 AG-UI 续接只依据 `source: "chat"` 的运行。单次定时执行的 `GET /api/runs/status` 响应另有 `result`，即使没有会话消息也能读取。
   - **时区规范**：当 `daily === true` 时，`at` 必须为严格 24 小时制两位 `HH:mm`（如 `"09:00"`），服务端按 `GET /api/health.timeZone` 解释，客户端在同地区使用可直接填本地时刻无需自行换算；当 `daily === false` 时，`at` 需为带时区偏移的 ISO 8601 时间戳（如 `"2026-10-22T09:00:00+08:00"`）。`nextRunAt` 统一返回带 `Z` 的 UTC ISO 8601。
 - **消息反馈（`/api/sessions/:sessionId/messages/:messageId/feedback*` 与 `/api/sessions/:sessionId/messages/feedback`，`rich-ui`）**：
   - 仅 `metadata.feedbackAvailable === true` 的 `user` 或 `assistant` 消息（含历史推送通知）可设置互斥 `like`/`dislike`、独立收藏 `saved` 或多条评论，并支持按 `saved` / `reaction` 条件检索列表（`tool` 消息与正在生成中的流式占位消息不可反馈）。

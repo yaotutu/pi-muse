@@ -9,7 +9,6 @@ import { serve } from "@hono/node-server";
 import { createService } from "../support/test-service.js";
 import { createConfig } from "../../src/config/load-config.js";
 import { createFakeModel } from "../support/fake-model.js";
-import { createScheduler } from "../../src/modules/jobs/domain/scheduler.js";
 
 const deferred = () => {
   let resolve!: () => void;
@@ -104,7 +103,7 @@ const fixture = async (t: TestContext, schedulerIntervalMs = 60000) => {
 };
 
 test("move-to-main preserves the original schedules and runs the task only in main", async (t) => {
-  const h = await fixture(t);
+  const h = await fixture(t, 10);
   const { id } = await h.service().sessions.create("move-source");
   const at = "2030-01-01T00:00:00.000Z";
   const job = await h.service().jobs.add("test moved prompt", false, at, id);
@@ -118,17 +117,12 @@ test("move-to-main preserves the original schedules and runs the task only in ma
   await assertMissing(join(h.dir, "sessions", id));
 
   await h.service().jobs.update(job.id, { at: new Date(Date.now() - 1000).toISOString() });
-  const scheduler = createScheduler(
-    { schedulerIntervalMs: 10 }, h.service().jobs, await h.service().conversationHub.forSession("main"),
-    (sessionId) => h.service().conversationHub.findSession(sessionId),
-  );
-  scheduler.start();
-  try {
-    await until(async () => (await h.service().jobs.get(job.id))?.lastStatus === "completed");
-    assert.ok((await h.snapshot("main")).messages.some((message) =>
-      message.role === "assistant" && message.content?.includes("test moved prompt")));
-    assert.deepEqual((await h.snapshot(id)).messages, []);
-  } finally { await scheduler.close(); }
+  await until(async () => h.service().scheduledRuns.latestForJob(job.id)?.status === "succeeded");
+  const run = h.service().scheduledRuns.latestForJob(job.id)!;
+  const main = await h.service().conversationHub.forSession("main");
+  assert.ok(h.service().scheduledRuns.get("main", main.piSessionId(), run.runId));
+  assert.deepEqual((await h.snapshot("main")).messages, []);
+
 });
 
 test("schedule confirmation is rechecked after admitted creations and expires if the list changes", async (t) => {
@@ -166,15 +160,15 @@ test("retaining schedules waits for the source job, while delete cancels it", as
     "freeze",
     false, new Date(Date.now() - 1000).toISOString(), id,
   );
-  await until(async () => h.model.requests.length > 0 && h.service().scheduler.isRunningFor(id));
+  await until(async () => h.model.requests.length > 0 && h.service().scheduledRuns.isRunningFor(id));
   const before = await h.schedules(id);
   const keep = await h.remove(id, "move-to-main");
   assert.equal(keep.status, 409);
   assert.equal((await keep.json()).code, "SESSION_JOB_RUNNING");
   assert.deepEqual(await h.schedules(id), before);
-  assert.equal(h.service().scheduler.isRunningFor(id), true);
+  assert.equal(h.service().scheduledRuns.isRunningFor(id), true);
   assert.equal((await h.remove(id)).status, 200);
-  await until(async () => !h.service().scheduler.isRunningFor(id));
+  await until(async () => !h.service().scheduledRuns.isRunningFor(id));
   assert.equal(await h.service().jobs.get(job.id), undefined);
   assert.equal(await h.listed(id), false);
   assert.deepEqual((await h.snapshot("main")).messages, []);
@@ -202,69 +196,4 @@ test("startup completes a partially applied move without losing the schedule or 
     assert.equal(reopened.sessions.isScheduleBlocked(job.id), false);
     await assertMissing(join(h.dir, "sessions", id));
   } finally { await reopened.close(); }
-});
-
-test("deterministic gate: in-flight stale scan snapshot cannot execute after origin agent is deleted", async (t) => {
-  const h = await fixture(t);
-  const targetSessionId = (await h.service().sessions.create("stale-scan-origin")).id;
-
-  const pastIso = new Date(Date.now() - 1000).toISOString();
-  const job = await h.service().jobs.add("stale scan prompt", false, pastIso, targetSessionId);
-  assert.equal(await h.listed(targetSessionId), true);
-
-  const modelCallsBefore = h.model.requests.length;
-
-  const resolutionEntered = deferred();
-  const resolutionProceed = deferred();
-  h.releaseGates.push(resolutionProceed.resolve);
-
-  // 独立 scheduler：forSession 先取得真实的 conversation，但挂起在返回前
-  let resolvedOnce = false;
-  const scheduler = createScheduler(
-    { schedulerIntervalMs: 10 },
-    h.service().jobs,
-    await h.service().conversationHub.forSession("main"),
-    async (sessionId) => {
-      const conv = await h.service().conversationHub.findSession(sessionId);
-      if (sessionId === targetSessionId && !resolvedOnce) {
-        resolvedOnce = true;
-        resolutionEntered.resolve();
-        await waitGate(resolutionProceed.promise, t.signal);
-      }
-      return conv;
-    },
-  );
-
-  scheduler.start();
-  try {
-    // 等待 scheduler 扫描到该到期任务并进入 forSession 解析
-    await waitGate(resolutionEntered.promise, t.signal);
-
-    // 此时调度器持有该任务快照并已拿到 targetAgent 的 conversation，但在返回给调度器前挂起；
-    // 发起真实 HTTP DELETE 删除该智能体并级联清理该任务
-    const deleteResp = await h.remove(targetSessionId);
-    assert.equal(deleteResp.status, 200);
-
-    // 确认智能体已删除，任务已级联清理
-    assert.equal(await h.service().jobs.get(job.id), undefined);
-    assert.equal(await h.listed(targetSessionId), false);
-    await assertMissing(join(h.dir, "sessions", targetSessionId));
-
-    // 放行 forSession 返回刚才缓存的旧 conversation
-    resolutionProceed.resolve();
-
-    // 等待该 tick 真正结束（scheduler 变空闲）
-    await until(async () => !scheduler.isBusy());
-
-    // 验证：无新的 provider 请求、主智能体无消息、目标目录未复活、jobs 中仍无该项
-    assert.equal(h.model.requests.length, modelCallsBefore, "no provider requests should be made for deleted origin");
-    const mainSnap = await h.snapshot("main");
-    assert.equal(mainSnap.messages.some((m) => m.content?.includes("stale scan prompt")), false);
-    assert.equal(await h.listed(targetSessionId), false);
-    await assertMissing(join(h.dir, "sessions", targetSessionId));
-    assert.equal(await h.service().jobs.get(job.id), undefined);
-  } finally {
-    resolutionProceed.resolve();
-    await scheduler.close();
-  }
 });

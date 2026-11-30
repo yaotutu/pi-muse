@@ -4,7 +4,7 @@ export type ScheduleDisposition = "delete" | "move-to-main";
 export type ScheduleSummary = { id: string; title: string };
 export type SessionSchedules = { jobs: ScheduleSummary[]; scheduleRevision: string };
 export type SessionDeletion = { scheduleDisposition: ScheduleDisposition; schedules: SessionSchedules };
-export type StoredSessionRecord = SessionRecord & { deletion?: SessionDeletion };
+export type StoredSessionRecord = SessionRecord & { deletion?: SessionDeletion; piSessionId?: string };
 export type SessionRepository = {
   read(): Promise<StoredSessionRecord[]>;
   update<T>(change: (sessions: StoredSessionRecord[]) => { sessions?: StoredSessionRecord[]; result: T }): Promise<T>;

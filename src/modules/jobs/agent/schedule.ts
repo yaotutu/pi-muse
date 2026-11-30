@@ -31,9 +31,9 @@ export const scheduleTool = (
     name: scheduleAgent.tools[0],
     label: "Scheduled jobs",
     description:
-      "Create, list, or cancel scheduled jobs that run later in this conversation. " +
+      "Create, list, or cancel background jobs owned by this conversation. " +
       "Create: pass the user's request as prompt and the time as at — a one-time ISO 8601 timestamp with timezone (e.g. 2026-10-12T09:00:00+08:00) for a one-time job, or strict HH:mm (00:00 to 23:59) with daily=true for recurring daily jobs. " +
-      "List shows current jobs; cancel removes one by jobId. Confirm the schedule to the user after creating.",
+      "List shows current jobs; cancel stops future scheduling by jobId. Confirm the schedule to the user after creating.",
     // prompt/at 必填：实测部分模型会省略 prompt 期望从上下文推断，必填 +
     // 描述里显式说明可最大化遵循度；list/cancel 分支忽略这两个字段。
     parameters: Type.Object(
@@ -45,7 +45,7 @@ export const scheduleTool = (
         ]),
         prompt: Type.String({
           description:
-            "REQUIRED for every action (use a placeholder for list/cancel). For create: the full job prompt to run at the scheduled time, self-contained.",
+            "REQUIRED for every action (use a placeholder for list/cancel). For create: the full job prompt to run at the scheduled time, self-contained. Preserve any user instructions about posting to the conversation or sending a notification.",
         }),
         at: Type.String({
           description:

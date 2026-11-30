@@ -5,7 +5,7 @@ import { ensureLayout, sessionHistoryDir, type DataLayout } from "../../storage/
 import type { ConversationHistoryPort } from "../domain/ports.js";
 import { AGENT_STATUS_ENTRY_TYPE, RESULT_ENTRY_TYPE, TURN_ENTRY_TYPE, type ConversationTurn } from "../domain/types.js";
 import { isMeaningfulExecutionRun, type SessionStatus } from "../domain/session-status.js";
-import { createNotificationMessage, notificationIdOf } from "./notification-message.js";
+import { createNotificationMessage, createScheduledResultMessage, notificationIdOf, scheduledRunIdOf } from "./notification-message.js";
 import { collectConversationRecords, projectConversationHistory, projectDreamTranscript, projectMessageFacts } from "./history-projection.js";
 import type { ToolPresentation } from "../ag-ui/tool-presentation.js";
 
@@ -79,6 +79,7 @@ export const createSessionHistory = async (
         throw error;
       }
     },
+    appendScheduledResult: (text, runId) => { manager.appendMessage(createScheduledResultMessage(text, runId)); },
     appendResult: (result) => { manager.appendCustomEntry(RESULT_ENTRY_TYPE, result); },
     omitTurn: (runId) => {
       const branch = manager.getBranch();
@@ -86,7 +87,7 @@ export const createSessionHistory = async (
         // 独立任务和通知不属于被重试的模型轮，不能跟随旧回复一并隐藏。
         if (entry.type === "message" &&
           (entry.message.role === "user" || entry.message.role === "assistant" || entry.message.role === "toolResult") &&
-          !(entry.message.role === "assistant" && notificationIdOf(entry.message)))
+          !(entry.message.role === "assistant" && (notificationIdOf(entry.message) || scheduledRunIdOf(entry.message))))
           manager.appendContextEdit(entry.id, null);
       }
     },

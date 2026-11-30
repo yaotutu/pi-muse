@@ -177,6 +177,21 @@ export async function createFakeModel() {
       return;
     }
     event({ role: "assistant" });
+    if (last.startsWith("scheduled fixture ") && declaresTool("report_scheduled_result")) {
+      const selection = last.slice("scheduled fixture ".length);
+      if (!pendingToolResult && selection !== "silent") {
+        event(toolCall("report_scheduled_result", {
+          ...(selection.includes("message") ? { message: `会话结果 ${selection}` } : {}),
+          ...(selection.includes("notice") ? { notification: { title: `主动通知 ${selection}` } } : {}),
+        }));
+        event({}, "tool_calls");
+      } else {
+        event({ content: `执行记录 ${selection}` });
+        event({}, "stop");
+      }
+      res.end("data: [DONE]\n\n");
+      return;
+    }
     if (last === "slow" || last === "disconnect" || (pendingToolResult && /工具后慢流/.test(last))) {
       let ticks = 0;
       const timer = setInterval(() => {

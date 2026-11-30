@@ -1,24 +1,24 @@
 import { randomUUID } from "node:crypto";
+import type { ScheduledDispatch, ScheduledJobOutcome } from "../../../shared/scheduled-execution.js";
 import type { JobRepository } from "./ports.js";
 import { assertValidSchedule, nextRunAfter } from "./schedule-calculator.js";
 import type { Job, JobControlAction, JobControlResult } from "./types.js";
 
 /**
  * 所有控制共用完整的读改写队列，按对象身份仅替换旧文件中首次命中的任务。
- * isBusy 在队列取得最新文档后再检查；它是保守拒绝，不是第二把执行锁或 durable claim。
+ * 在同一写入队列读取最新执行状态，避免对已有排队或运行记录的任务重复提交重试。
  */
 const controlJob = (
   repository: JobRepository,
   id: string,
   action: JobControlAction,
-  isBusy: () => boolean,
+  latestForJob: (id: string) => ScheduledJobOutcome | undefined,
 ): Promise<JobControlResult> => repository.update<JobControlResult>((items) => {
   const job = items.find((item) => item.id === id);
   if (!job) return { result: { ok: false, code: "not_found", message: "Task not found" } };
   const conflict = (message: string) => ({ result: { ok: false as const, code: "conflict" as const, message } });
   const unchanged = () => ({ result: { ok: true as const, job } });
-  if ((action === "resume" || action === "retry") && isBusy())
-    return conflict("Wait for the current response and scheduled result to finish before resuming or retrying");
+  const latest = latestForJob(id);
   const now = new Date();
   const at = now.toISOString();
   let updated: Job;
@@ -37,13 +37,13 @@ const controlJob = (
     };
   } else if (action === "cancel") {
     if (job.controlState === "cancelled") return unchanged();
-    if (!job.daily && job.lastStatus === "completed")
+    if (!job.daily && (latest ? latest.status === "succeeded" : job.lastStatus === "completed"))
       return conflict("A completed one-time task cannot be cancelled");
     updated = { ...job, enabled: false, controlState: "cancelled", lastControl: { action, at } };
   } else {
-    if (job.lastStatus !== "failed" || job.controlState)
+    if ((latest ? latest.status !== "failed" && latest.status !== "cancelled" : job.lastStatus !== "failed") || job.controlState)
       return conflict("Only a failed task without a pending retry can be retried");
-    // 用户显式点击才重新安排一次执行。仍交给现有 scheduler/会话锁，不在 HTTP 内跑模型。
+    // 显式重试在下一次扫描时与新的执行记录一同提交。
     updated = {
       ...job, enabled: true, controlState: "retry_pending",
       nextRunAt: at, lastControl: { action, at },
@@ -55,13 +55,38 @@ const controlJob = (
   };
 });
 
-/** 领域只知道最小 repository/忙闲 port，不知道文件、HTTP DTO 或 pi SDK。 */
-export const createJobService = (repository: JobRepository) => ({
+/** 排期只依赖存储和执行交接端口。 */
+export const createJobService = (
+  repository: JobRepository,
+  latestForJob: (id: string) => ScheduledJobOutcome | undefined = () => undefined,
+) => ({
+  latestForJob,
+  dispatchDue: async (
+    now: Date,
+    accept: (dispatch: ScheduledDispatch) => void,
+    isBlocked: (sessionId: string, jobId: string) => boolean,
+  ): Promise<number> => {
+    const dispatched = await repository.update<ScheduledDispatch[]>((items) => {
+      const result: ScheduledDispatch[] = [];
+      const updated = items.map((job) => {
+        const sessionId = job.originSessionId ?? "main";
+        if (!job.enabled || Date.parse(job.nextRunAt) > now.getTime() || isBlocked(sessionId, job.id)) return job;
+        result.push({ jobId: job.id, sessionId, scheduledAt: job.nextRunAt, prompt: job.prompt });
+        return {
+          ...job,
+          controlState: undefined,
+          enabled: job.daily,
+          nextRunAt: job.daily ? nextRunAfter(true, job.at, now) : job.nextRunAt,
+        };
+      });
+      return result.length ? { items: updated, result } : { result };
+    }, (items) => { for (const item of items) accept(item); });
+    return dispatched.length;
+  },
   list: (): Promise<Job[]> => repository.read(),
   get: async (id: string): Promise<Job | undefined> =>
     (await repository.read()).find((job) => job.id === id),
-  control: (id: string, action: JobControlAction, isBusy: () => boolean = () => false) =>
-    controlJob(repository, id, action, isBusy),
+  control: (id: string, action: JobControlAction) => controlJob(repository, id, action, latestForJob),
 
   /**
    * 启动时对存量全部任务（无论 enabled 或停用）先做严格排期校验，遇到非法时刻立即拒绝启动，
@@ -75,8 +100,8 @@ export const createJobService = (repository: JobRepository) => ({
     }
     const now = new Date();
     const updated = items.map((original) => {
-      const job = original.controlState === "retry_pending"
-        ? { ...original, controlState: undefined } : original;
+      const job = original;
+      if (job.controlState === "retry_pending") return job;
       if (!job.enabled) return job;
       if (!job.daily && Date.parse(job.at) <= now.getTime()) return { ...job, enabled: false };
       const nextRunAt = nextRunAfter(job.daily, job.at, now);
@@ -102,7 +127,7 @@ export const createJobService = (repository: JobRepository) => ({
 
   /** 对话 schedule 与页面 Cancel 复用同一转换；已完成 once 保持原有幂等确认，不改结果。 */
   cancel: async (id: string): Promise<boolean> => {
-    const result = await controlJob(repository, id, "cancel", () => false);
+    const result = await controlJob(repository, id, "cancel", latestForJob);
     if (result.ok) return true;
     return result.code === "conflict";
   },

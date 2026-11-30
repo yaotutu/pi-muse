@@ -215,7 +215,7 @@ export const runStatusEndpoints: EndpointSpec[] = [
     method: "get", path: "/api/runs/status", tag: "执行记录", summary: "查询单个运行的最新状态与步骤",
     hint:
       "只读查询指定 (sessionId, runId) 的最新运行状态及步骤时间线 steps，包含运行结束后的最终终态；不调用模型、不建立会话、不创建目录。" +
-      "响应为 {instanceId, status}：instanceId 标识产生该状态的服务实例，运行 revision 只在该实例内存内有效；" +
+      "响应包含 instanceId 和 status，独立定时执行另带 result。instanceId 标识产生该状态的服务实例，运行 revision 只在该实例内存内有效；" +
       "该 revision 与 GET /api/events 的 ready.sessionStatuses / session_status_updated 共用同一运行状态版本，" +
       "客户端按 revision 合并同一运行的状态，instanceId 变化后清空运行版本缓存。" +
       "sessionId 与 runId 都必填；缺失、重复或未声明参数返回 400，运行不存在或已被清理返回 404。",

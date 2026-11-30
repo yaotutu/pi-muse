@@ -17,6 +17,7 @@ const fixture = async (t: TestContext) => {
     history: () => [], records: () => ({ turns: [], results: new Map() }), checkpoint: () => "leaf",
     piSessionId: () => "unit-session", messageFacts: () => [],
     omitTurn: () => { calls.push("omit"); }, appendTurn: (turn) => { calls.push("turn:" + JSON.stringify(turn)); },
+    appendScheduledResult: () => undefined,
     appendNotification: (notification) => { calls.push("notification:" + notification.text); },
     appendResult: (result) => { calls.push(result.status); }, restoreIfNoUser: () => { calls.push("restore"); },
   };
@@ -102,25 +103,6 @@ test("coordinator records attachment metadata and passes images in the same SDK 
   assert.doesNotMatch(turnCall, new RegExp(png.toString("base64")));
   assert.match(promptCall, /UNTRUSTED USER IMAGE/);
   assert.match(promptCall, new RegExp(png.toString("base64")));
-});
-
-test("trigger has an explicit timeout only when requested and shares the lock with client runs", async (t) => {
-  t.mock.timers.enable({ apis: ["setTimeout"] });
-  const { calls, dependencies, session } = await fixture(t);
-  let release!: () => void;
-  const opened = new Promise<ConversationExecution>((resolve) => { release = () => resolve(session); });
-  dependencies.openSession = () => opened;
-  const conversation = createConversation({ configured: true, runTimeoutMs: 1 }, dependencies);
-  const pending = conversation.trigger("scheduled", "job");
-  t.mock.timers.tick(1000);
-  assert.equal(conversation.isRunning(), true);
-  await assert.rejects(conversation.run(input, () => {}), { code: "session_locked" });
-  assert.deepEqual(await conversation.trigger("other", "other-job"), { status: "failed", text: "busy" });
-  assert.equal(await conversation.cancel("STOPPED", "not-owner"), false);
-  release();
-  assert.deepEqual(await pending, { status: "completed", text: "answer" });
-  assert.equal(calls.includes("abort"), false);
-  assert.equal(conversation.isRunning(), false);
 });
 
 test("client early cancellation after opening never records a replacement turn", async (t) => {

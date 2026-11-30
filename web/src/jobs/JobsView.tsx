@@ -3,6 +3,7 @@ import {
   controlJob,
   deleteJob,
   listJobs,
+  stopConversation,
   type JobDto,
 } from "../lib/api";
 
@@ -75,6 +76,19 @@ export const JobsView = ({ refreshKey }: { refreshKey: number }) => {
     }
   };
 
+  const stop = async (sessionId: string, runId: string) => {
+    setBusy(runId);
+    try {
+      await stopConversation(sessionId, runId);
+      setError("");
+    } catch (error) {
+      setError(error instanceof Error ? error.message : "停止失败");
+    } finally {
+      reload();
+      setBusy("");
+    }
+  };
+
   const Button = ({
     id,
     action,
@@ -103,7 +117,7 @@ export const JobsView = ({ refreshKey }: { refreshKey: number }) => {
     <div className="h-full overflow-y-auto px-6 py-5">
       <div className="mx-auto max-w-2xl space-y-4">
         <p className="text-xs text-stone-400">
-          在聊天里可以请助手安排定时执行的任务，例如“明天 9 点帮我整理科技新闻”。
+          在所属会话里请助手安排定时任务。
         </p>
         {error && (
           <div className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-600">{error}</div>
@@ -124,7 +138,8 @@ export const JobsView = ({ refreshKey }: { refreshKey: number }) => {
               text: task.status,
               className: "bg-stone-100 text-stone-600",
             };
-          const active = task.status === "scheduled" || task.status === "queued" || task.status === "running";
+          const { lastRunId, originSessionId } = task;
+          const canStop = lastRunId && originSessionId && (task.lastRunStatus === "running" || task.lastRunStatus === "queued");
           return (
             <div key={task.id} className="rounded-2xl border border-stone-200 bg-white p-4">
               <div className="flex items-start justify-between gap-3">
@@ -141,9 +156,10 @@ export const JobsView = ({ refreshKey }: { refreshKey: number }) => {
                 </span>
               </div>
               {task.lastResult && (
-                <p className="mt-2 line-clamp-3 whitespace-pre-wrap rounded-lg bg-stone-50 px-3 py-2 text-xs text-stone-600">
-                  {task.lastResult}
-                </p>
+                <details className="mt-2 rounded-lg bg-stone-50 px-3 py-2 text-xs text-stone-600">
+                  <summary className="cursor-pointer">执行结果</summary>
+                  <p className="mt-2 whitespace-pre-wrap break-words">{task.lastResult}</p>
+                </details>
               )}
               {task.error && (
                 <p className="mt-2 rounded-lg bg-red-50 px-3 py-2 text-xs text-red-600">
@@ -151,20 +167,27 @@ export const JobsView = ({ refreshKey }: { refreshKey: number }) => {
                 </p>
               )}
               <div className="mt-3 flex gap-2">
-                {active && (
+                {task.enabled && (
                   <Button id={task.id} action="pause" label="暂停" />
                 )}
                 {task.status === "paused" && (
                   <Button id={task.id} action="resume" label="恢复" />
                 )}
-                {task.status !== "cancelled" && (
+                {(task.enabled || task.status === "paused") && (
                   <Button id={task.id} action="cancel" label="取消" danger />
                 )}
-                {(task.status === "failed" || task.status === "cancelled") && (
+                {(task.status === "failed" || (task.status === "cancelled" && task.lastRunStatus === "cancelled")) && (
                   <Button id={task.id} action="retry" label="重试" />
                 )}
-                {task.status === "queued" && (
-                  <Button id={task.id} action="cancel" label="取消" danger />
+                {canStop && (
+                  <button
+                    type="button"
+                    disabled={busy.length > 0}
+                    onClick={() => void stop(originSessionId, lastRunId)}
+                    className="rounded-lg border border-red-200 px-2.5 py-1 text-xs text-red-600 hover:bg-red-50 disabled:opacity-40"
+                  >
+                    停止本次执行
+                  </button>
                 )}
                 <button
                   disabled={busy.length > 0}

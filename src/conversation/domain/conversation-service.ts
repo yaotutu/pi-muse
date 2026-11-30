@@ -5,12 +5,12 @@ import { isMeaningfulExecutionRun, type SessionStatus, type StatusRun, type RunO
 import { ConversationError, rejectConversation } from "./errors.js";
 import { validateConversationInput } from "./validate-input.js";
 import type { ConversationDependencies, ConversationExecution } from "./ports.js";
-import type { CancelReason, ConversationEvent, ConversationInput, ConversationResult, ConversationTurn, ConversationNotification, ConversationNotificationReceipt, ConversationSnapshot } from "./types.js";
+import type { CancelReason, ConversationEvent, ConversationInput, ConversationResult, ConversationTurn, ConversationNotificationReceipt, ConversationSnapshot } from "./types.js";
 import { attachmentIdentity, buildConversationPrompt } from "./attachments.js";
 import { buildExecutionBoundary } from "./execution-boundary.js";
 
-type PendingNotification = {
-  notification: ConversationNotification;
+type PendingHistoryMessage = {
+  append: () => void;
   resolve: (receipt: ConversationNotificationReceipt) => void;
   reject: (error: unknown) => void;
   done: Promise<ConversationNotificationReceipt>;
@@ -60,7 +60,7 @@ export function createConversation(
       if (oldest) recentStatuses.delete(oldest);
     }
   };
-  const notifications = new Map<string, PendingNotification>();
+  const notifications = new Map<string, PendingHistoryMessage>();
   const receiptOf = (id: string): ConversationNotificationReceipt => ({
     notificationId: id,
     piSessionId: historyPort.piSessionId(),
@@ -94,7 +94,7 @@ export function createConversation(
       }
       try {
         if (!history().some((message) => message.id === id)) {
-          historyPort.appendNotification(pending.notification);
+          pending.append();
           // 同 ID 幂等 noop、取消和 append 失败不产生失效事件。
           publishHistoryChange();
         }
@@ -106,14 +106,14 @@ export function createConversation(
       }
     }
   };
-  // 唯一通知入口：稳定 ID 幂等，排队但尚未写入 PI 历史前可被调用方取消。
-  const notify = (
-    text: string,
+  // 服务端消息使用稳定 ID 去重，并与模型的历史写入串行。
+  const enqueueHistoryMessage = (
     id: string,
-    options?: { signal?: AbortSignal; subagentId?: string },
+    append: () => void,
+    signal?: AbortSignal,
   ): Promise<ConversationNotificationReceipt> => {
     if (closed) return Promise.reject(new Error("Conversation is closed"));
-    if (options?.signal?.aborted) return Promise.reject(new Error("Notification cancelled"));
+    if (signal?.aborted) return Promise.reject(new Error("History append cancelled"));
     const existing = notifications.get(id);
     if (existing) return existing.done;
     let resolve!: (receipt: ConversationNotificationReceipt) => void;
@@ -122,14 +122,14 @@ export function createConversation(
       resolve = yes;
       reject = no;
     });
-    const pending: PendingNotification = {
-      notification: { id, text, ...(options?.subagentId ? { subagentId: options.subagentId } : {}) },
+    const pending: PendingHistoryMessage = {
+      append,
       resolve,
       reject,
       done,
-      signal: options?.signal,
+      signal,
     };
-    const cancelQueued = () => options?.signal?.removeEventListener("abort", onAbort);
+    const cancelQueued = () => signal?.removeEventListener("abort", onAbort);
     const onAbort = () => {
       if (notifications.get(id) !== pending) return;
       notifications.delete(id);
@@ -137,11 +137,18 @@ export function createConversation(
       reject(new Error("Notification cancelled"));
     };
     pending.cancelQueued = cancelQueued;
-    options?.signal?.addEventListener("abort", onAbort, { once: true });
+    signal?.addEventListener("abort", onAbort, { once: true });
     notifications.set(id, pending);
     done.then(cancelQueued, cancelQueued);
     if (!active) flushNotifications();
     return done;
+  };
+
+  const notify = (text: string, id: string, options?: { signal?: AbortSignal; subagentId?: string }) =>
+    enqueueHistoryMessage(id, () => historyPort.appendNotification({ id, text, ...(options?.subagentId ? { subagentId: options.subagentId } : {}) }), options?.signal);
+
+  const writeScheduledResult = async (text: string, runId: string, options?: { signal?: AbortSignal }) => {
+    await enqueueHistoryMessage(`scheduled-result-${runId}`, () => historyPort.appendScheduledResult(text, runId), options?.signal);
   };
 
   const cancel = async (
@@ -550,101 +557,6 @@ export function createConversation(
       detach: () => { running.subscribers.delete(emit); },
     };
   };
-  // P4 定时任务触发的服务端轮次：与客户端 run 互斥共用一把锁，但不走 AG-UI
-  // emit、不做客户端校验；turn 与结果照常落 pi 历史，并通知客户端读取。
-  // 崩溃哲学：失败只诚实标记（result entry），不做断点续跑。
-  const trigger = async (
-    text: string,
-    runId: string,
-    options: { signal?: AbortSignal; timeoutMs?: number; jobId?: string; sessionId?: string } = {},
-  ) => {
-    if (closed || options.signal?.aborted) return { status: "failed" as const, text: "cancelled" };
-    if (active) return { status: "failed" as const, text: "busy" };
-    const sourceSessionId = dependencies.sessionId ?? options.sessionId ?? "main";
-    let release!: () => void;
-    const running: ActiveRun = {
-      runId,
-      sessionId: sourceSessionId,
-      assistantId: "assistant-" + runId,
-      isReplay: false,
-      done: new Promise<void>((resolve) => {
-        release = resolve;
-      }),
-      subscribers: new Set(),
-      textBuffer: "",
-      started: false,
-      historyNotified: false,
-    };
-    active = running;
-    dependencies.messages.setActiveRun(runId);
-    const aborted = () => { void cancel("STOPPED", runId).catch(() => undefined); };
-    options.signal?.addEventListener("abort", aborted, { once: true });
-    // 只有后台 worker 显式提供 timeout；定时 jobs 保持既有的无客户端超时语义。
-    const timeout = options.timeoutMs === undefined ? undefined : setTimeout(() => {
-      void cancel("TIMEOUT", runId).catch(() => undefined);
-    }, options.timeoutMs);
-    let unsubscribe: (() => void) | undefined;
-    let finalReason: string | undefined;
-    let finalText = "";
-    const turn: ConversationTurn = {
-      userId: runId,
-      text,
-      runId,
-      assistantId: "assistant-" + runId,
-      source: "job",
-      ...(options.jobId ? { jobId: options.jobId } : {}),
-    };
-    const checkpoint = historyPort.checkpoint();
-    try {
-      running.status = beginStatus(sourceSessionId, running.runId, "job", text, options.jobId);
-      running.session = await openSession({ runId: running.runId, status: running.status, userText: text });
-      if (running.reason) throw new ConversationError(running.reason, "Response cancelled");
-      historyPort.appendTurn(turn);
-      running.session.syncContext();
-      unsubscribe = running.session.subscribe((event) => {
-        // 工具轮的终止消息可能没有文本，只在非空时覆盖最后一段回复。
-        if (event.type === "assistant_end") {
-          finalReason = event.reason;
-          if (event.text) finalText = event.text;
-        }
-      });
-      await running.session.prompt(text);
-      await running.session.waitForIdle();
-      running.status?.finalizing();
-      const ok = !running.reason && finalReason && finalReason !== "error" && finalReason !== "aborted";
-      historyPort.appendResult({
-        runId,
-        status: ok ? "completed" : "failed",
-      } satisfies ConversationResult);
-      if (ok) await finishStatus(running, sourceSessionId, "succeeded");
-      else await settleFailureStatus(running, sourceSessionId);
-      return { status: ok ? ("completed" as const) : ("failed" as const), text: finalText };
-    } catch {
-      if (running.session) {
-        await running.session.abort();
-        await running.session.waitForIdle();
-      }
-      historyPort.appendResult({
-        runId,
-        status: "failed",
-      } satisfies ConversationResult);
-      await settleFailureStatus(running, sourceSessionId);
-      return { status: "failed" as const, text: "" };
-    } finally {
-      if (timeout) clearTimeout(timeout);
-      options.signal?.removeEventListener("abort", aborted);
-      unsubscribe?.();
-      try {
-        running.session?.dispose();
-      } finally {
-        if (historyPort.checkpoint() !== checkpoint) publishHistoryChange();
-        flushNotifications();
-        active = undefined;
-        dependencies.messages.setActiveRun(null);
-        release();
-      }
-    }
-  };
   return {
     piSessionId: () => historyPort.piSessionId(),
     messages: dependencies.messages,
@@ -656,8 +568,8 @@ export function createConversation(
     startRun,
     run,
     attachStream,
-    trigger,
     notify,
+    writeScheduledResult,
     cancel,
     isRunning: () => Boolean(active),
     close: () => {

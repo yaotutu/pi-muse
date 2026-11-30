@@ -1,5 +1,4 @@
 import type { SessionHub } from "../../../conversation/domain/conversation-hub.js";
-import type { Scheduler } from "../domain/scheduler.js";
 import { Hono } from "hono";
 import type { JobService } from "../domain/job-service.js";
 import { jobControlSchema, jobsQuerySchema, updateJobSchema } from "./schemas.js";
@@ -11,9 +10,9 @@ import {
 
 /** 定时任务（Jobs）独立查询、详情、修改、控制与删除接口。 */
 export const createJobsRoutes = (
-  dependencies: { jobs: JobService; conversationHub: SessionHub; scheduler: Scheduler },
+  dependencies: { jobs: JobService; conversationHub: SessionHub },
 ) => {
-  const { jobs, conversationHub, scheduler } = dependencies;
+  const { jobs, conversationHub } = dependencies;
   const app = new Hono();
 
   app.get("/api/jobs", async (c) => {
@@ -29,7 +28,7 @@ export const createJobsRoutes = (
     const sortField = query.data.sort ?? "nextRunAt";
     const sortOrder = query.data.order ?? (sortField === "nextRunAt" ? "asc" : "desc");
 
-    const presented = all.map(presentJob);
+    const presented = all.map((job) => presentJob(job, jobs.latestForJob(job.id)));
     presented.sort((a, b) => {
       let valA: string;
       let valB: string;
@@ -51,22 +50,16 @@ export const createJobsRoutes = (
 
   app.get("/api/jobs/:id", async (c) => {
     const job = await jobs.get(c.req.param("id"));
-    return job ? c.json(presentJobDetail(job)) : c.json({ error: "Job not found", code: "JOB_NOT_FOUND" }, 404);
+    return job ? c.json(presentJobDetail(job, jobs.latestForJob(job.id))) : c.json({ error: "Job not found", code: "JOB_NOT_FOUND" }, 404);
   });
 
   app.post("/api/jobs/:id/control", async (c) => {
     const parsed = jobControlSchema.safeParse(await c.req.json().catch(() => undefined));
     if (!parsed.success) return c.json({ error: "Invalid job control request", code: "INVALID_REQUEST" }, 400);
-    const existing = await jobs.get(c.req.param("id"));
-    if (!existing) return c.json({ error: "Task not found" }, 404);
-    const targetAgent = existing.originSessionId ?? "main";
-    const agentConversation = await conversationHub.forSession(targetAgent);
-    const result = await jobs.control(c.req.param("id"), parsed.data.action, () =>
-      agentConversation.isRunning() || scheduler.isBusy(),
-    );
+    const result = await jobs.control(c.req.param("id"), parsed.data.action);
     if (!result.ok)
       return c.json({ error: result.message }, result.code === "not_found" ? 404 : 409);
-    return c.json(presentJob(result.job));
+    return c.json(presentJob(result.job, jobs.latestForJob(result.job.id)));
   });
 
   app.patch("/api/jobs/:id", async (c) => {
@@ -97,7 +90,7 @@ export const createJobsRoutes = (
           at: parsed.data.at,
         });
         if (!updated) return c.json({ error: "Job not found", code: "JOB_NOT_FOUND" }, 404);
-        return c.json(presentJob(updated));
+        return c.json(presentJob(updated, jobs.latestForJob(updated.id)));
       } catch (err) {
         if (err instanceof InvalidScheduleError) {
           return c.json({ error: err.message, code: err.code }, 400);

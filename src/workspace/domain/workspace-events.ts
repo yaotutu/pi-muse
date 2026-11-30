@@ -112,7 +112,7 @@ export const createWorkspaceEvents = (recency?: { initial: Record<string, string
       if (active.has(key)) throw new Error("Execution already active");
       const now = new Date().toISOString();
       // 每次新执行替换同来源的旧错误，不让已重试问题继续亮红。
-      const presenceKey = `run:${input.source}`;
+      const presenceKey = input.source === "job" ? `run:job:${input.runId}` : "run:chat";
       let ended = false;
       let parentPhase: SessionPhase = "preparing";
       let state: SessionStatus = {

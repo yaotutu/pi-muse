@@ -79,7 +79,7 @@ export const createNotificationService = (repository: NotificationRepository, op
       return work((value) => {
         const input = notificationInput.parse(value);
         const { record, changed: inserted } = insert(input, {
-          conversation: input.kind === "agenda_reminder" ? "pending" : "delivered",
+          conversation: input.kind === "agenda_reminder" ? "pending" : input.kind === "chat_finished" ? "delivered" : "skipped",
           system: input.strategy === "conversation_only" ? "skipped" : options.system ? "pending" : "unavailable",
         }, now());
         if (inserted) insertedIds.push(record.id);

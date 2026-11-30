@@ -34,6 +34,8 @@ export const jobItem = z.object({
   updatedAt: z.string().describe("更新时间（ISO 8601）"),
   nextRunAt: z.string().optional().describe("下次计划触发时间（ISO 8601）"),
   lastRunAt: z.string().optional().describe("最近一次触发时间（ISO 8601）"),
+  lastRunStatus: z.enum(["queued", "running", "succeeded", "failed", "cancelled"]).optional().describe("最近一次后台执行的状态"),
+  lastRunId: z.string().optional().describe("最近一次后台执行 ID，可用于查询执行详情"),
   lastResult: z.string().optional().describe("最近一次执行结果文本摘要"),
   error: z.string().nullable().describe("错误信息（上次执行失败时非 null）"),
   originSessionId: z.string().optional().describe("所属会话 ID"),

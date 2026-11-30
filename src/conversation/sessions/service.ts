@@ -16,6 +16,7 @@ export type SessionService = {
   remove(sessionId: string, scheduleDisposition: ScheduleDisposition, scheduleRevision: string): Promise<SessionRemoval>;
   recoverDeletions(): Promise<void>;
   isScheduleBlocked(scheduleId: string): boolean;
+  isResetting(sessionId: string): boolean;
 };
 type SessionRemoval = {
   removed: { sessions: number; jobs: number };
@@ -28,6 +29,7 @@ type Dependencies = {
   forgetPresence: (sessionId: string) => void;
   publishHistoryChange: (identity: { sessionId: string; piSessionId: string }) => void;
   isJobRunning: (sessionId: string) => boolean;
+  discardScheduledRuns?: (sessionId: string) => Promise<void>;
 };
 const validate = (id: string) => { if (!isSessionId(id)) throw new SessionError(400, "INVALID_SESSION_ID", "Invalid sessionId"); };
 const titleOf = (title: string) => {
@@ -47,6 +49,7 @@ export const createSessionService = (deps: Dependencies): SessionService => {
     return record;
   };
   const blockedSchedules = new Set<string>();
+  const resetting = new Set<string>();
   const setBlocked = ({ schedules }: SessionDeletion, blocked: boolean) => {
     for (const { id } of schedules.jobs) {
       if (blocked) blockedSchedules.add(id);
@@ -62,6 +65,7 @@ export const createSessionService = (deps: Dependencies): SessionService => {
     return { jobs, scheduleRevision };
   };
   const completeDeletion = async (id: string, deletion: SessionDeletion): Promise<SessionRemoval> => {
+    await deps.discardScheduledRuns?.(id);
     await deps.actions.cancelBySessionId(id);
     const { scheduleDisposition, schedules } = deletion;
     if (scheduleDisposition === "move-to-main") {
@@ -108,21 +112,28 @@ export const createSessionService = (deps: Dependencies): SessionService => {
       try {
         return await deps.hub.resetSession(id, async ({ closeCurrent, reopen }) => {
           if ((await requireSession(id)).deletion) throw new SessionError(409, "SESSION_DELETING", "Session deletion is pending");
-          await deps.actions.cancelBySessionId(id);
-          await closeCurrent();
-          await deps.actions.cancelBySessionId(id);
-          await deps.storage.clearHistory(id);
-          await deps.feedback.removeSession(id);
-          const conversation = await reopen();
-          deps.forgetPresence(id);
-          const record = await deps.repository.update((sessions) => {
-            const current = sessions.find((s) => s.id === id);
-            if (!current) throw new SessionError(404, "SESSION_NOT_FOUND", "Session not found");
-            const record = { ...current, updatedAt: new Date().toISOString() };
-            return { sessions: sessions.map((s) => s.id === id ? record : s), result: record };
-          });
-          deps.publishHistoryChange({ sessionId: id, piSessionId: conversation.piSessionId() });
-          return record;
+          resetting.add(id);
+          try {
+            await deps.discardScheduledRuns?.(id);
+            await deps.actions.cancelBySessionId(id);
+            await closeCurrent();
+            await deps.actions.cancelBySessionId(id);
+            await deps.storage.clearHistory(id);
+            await deps.feedback.removeSession(id);
+            const conversation = await reopen();
+            const piSessionId = conversation.piSessionId();
+            deps.forgetPresence(id);
+            const record = await deps.repository.update((sessions) => {
+              const current = sessions.find((s) => s.id === id);
+              if (!current) throw new SessionError(404, "SESSION_NOT_FOUND", "Session not found");
+              const record = { ...current, piSessionId, updatedAt: new Date().toISOString() };
+              return { sessions: sessions.map((s) => s.id === id ? record : s), result: publicRecord(record) };
+            });
+            deps.publishHistoryChange({ sessionId: id, piSessionId });
+            return record;
+          } finally {
+            resetting.delete(id);
+          }
         });
       } finally { pause?.resume(); }
     },
@@ -131,6 +142,7 @@ export const createSessionService = (deps: Dependencies): SessionService => {
       return record.deletion?.schedules ?? readSchedules(id);
     },
     isScheduleBlocked: (id) => blockedSchedules.has(id),
+    isResetting: (id) => resetting.has(id),
     recoverDeletions: async () => {
       for (const { id, deletion } of await deps.repository.read()) {
         if (!deletion) continue;

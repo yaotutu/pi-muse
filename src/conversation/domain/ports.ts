@@ -25,6 +25,7 @@ export type ConversationHistoryPort = {
   omitTurn: (runId: string) => void;
   appendTurn: (turn: ConversationTurn) => void;
   appendNotification: (notification: ConversationNotification) => void;
+  appendScheduledResult: (text: string, runId: string) => void;
   appendResult: (result: ConversationResult) => void;
   restoreIfNoUser: (runId: string, checkpoint: string | null) => void;
   appendAgentStatus?: (status: SessionStatus) => void;

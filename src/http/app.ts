@@ -43,7 +43,7 @@ const readCookie = (header: string | undefined, name: string): string | undefine
 export async function createHttpApp(dependencies: HttpDependencies) {
   const { config, auth, conversationHub } = dependencies;
   const version = await serviceVersion;
-  const runtimeRoutes = await createAgUiRoutes(conversationHub, dependencies.presentation);
+  const runtimeRoutes = createAgUiRoutes(conversationHub, dependencies.presentation, dependencies.scheduledRuns.stop);
   const app = new Hono();
   app.use("*", async (c, next) => {
     if (dependencies.lifecycle?.isClosing()) return c.json({ error: "Service is closing" }, 503);

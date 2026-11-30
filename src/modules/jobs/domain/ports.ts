@@ -8,5 +8,6 @@ export type JobRepository = {
   read: () => Promise<Job[]>;
   update: <T>(
     change: (items: Job[]) => { items?: Job[]; result: T },
+    commit?: (result: T) => void,
   ) => Promise<T>;
 };

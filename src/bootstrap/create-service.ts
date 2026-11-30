@@ -41,8 +41,11 @@ import { createDatabaseService } from "../agent/tools/database/domain/database-s
 import { createHttpApp } from "../http/app.js";
 import { createDataLayout, ensureLayout, initializeWorkspaceDocuments, sessionHistoryDir } from "../storage/data-layout.js";
 import { createSessionHistory } from "../conversation/runtime/session-history.js";
-import { ModelRuntime } from "@earendil-works/pi-coding-agent";
-import { openPi } from "../agent/runtime/session-factory.js";
+import { ModelRuntime, SessionManager } from "@earendil-works/pi-coding-agent";
+import { openPi, type PiDeps } from "../agent/runtime/session-factory.js";
+import { createScheduledRuns } from "../executions/domain/scheduled-runs.js";
+import { createScheduledRunRepository } from "../executions/storage/scheduled-run-repository.js";
+import { MAX_CURRENT_RUNS } from "../conversation/domain/session-status.js";
 import { createPiExecution } from "../conversation/runtime/execution.js";
 import type { ServiceContainer } from "./types.js";
 import { createToolPresentation } from "../conversation/ag-ui/tool-presentation.js";
@@ -138,7 +141,11 @@ export const createService = async (rawConfig: Config, options: {
       writeProfileFile(which === "soul" ? layout.soulFile : layout.userFile, content, undefined, layout.workspaceDir),
   });
   const memory = capabilities.memory.createService(memoryRepository, identity);
-  const jobs = capabilities.jobs.createService(capabilities.jobs.sqlite.createRepository(mainDatabase, workspaceEvents.schedulesChanged));
+  const scheduledRunRepository = createScheduledRunRepository(mainDatabase);
+  const jobs = capabilities.jobs.createService(
+    capabilities.jobs.sqlite.createRepository(mainDatabase, workspaceEvents.schedulesChanged),
+    scheduledRunRepository.latestForJob,
+  );
   await jobs.reconcileOnStart();
   const presentation = createToolPresentation(config.presentation);
   // Web 工具是只读能力；未启用时不创建 transport，也不向 pi 声明工具。
@@ -274,6 +281,25 @@ export const createService = async (rawConfig: Config, options: {
     const piSessionId = latest?.file.replace(/\.jsonl$/, "").split("_").slice(1).join("_");
     return { ...session, ...(piSessionId ? { piSessionId } : {}) };
   }));
+  const cancelRunApprovals = async (ownerSessionId: string, runId: string) => {
+    for (const action of await actions.list()) {
+      if (action.sessionId === ownerSessionId && action.runId === runId && action.status === "pending") await actions.cancel(action.id);
+    }
+  };
+  const openAgentExecution = async (parameters: Pick<PiDeps, "sessionId" | "runId" | "userText" | "status" |
+    "sessionManager" | "recordAgendaReceipt" | "recordBusinessReferences" | "selectScheduledOutput">) => {
+    const execution = createPiExecution(await openPi({
+      ...parameters, config, presentation, modelRuntime, layout, memory, actions, web, weather, browser,
+      skills, workspaceCommits, subagents, mcp, database,
+      jobs: { ...jobs, add: (prompt, daily, at) => conversationHub.withSession(parameters.sessionId, () => jobs.add(prompt, daily, at, parameters.sessionId)) },
+      actionTimeoutMs: config.writable.actionTimeoutMs,
+    }), parameters.sessionManager);
+    return withModelTraceExecution(execution, {
+      sessionId: parameters.sessionId,
+      kind: "chat",
+      ...(parameters.runId ? { extra: { runId: parameters.runId, ...(parameters.selectScheduledOutput ? { source: "job" } : {}) } } : {}),
+    });
+  };
   const conversationHub = createSessionHub(
     async (sessionId, initialPiSessionId) => {
       const { manager, history } = await createSessionHistory(layout, sessionId, supportsBusinessReference, presentation, initialPiSessionId);
@@ -299,9 +325,7 @@ export const createService = async (rawConfig: Config, options: {
           workspaceEvents.conversationHistoryChanged(identity);
           void touchSession(identity.sessionId).catch(() => undefined);
         },
-        cancelApprovals: async (ownerSessionId, runId) => {
-          for (const action of await actions.list()) if (action.sessionId === ownerSessionId && action.runId === runId && action.status === "pending") await actions.cancel(action.id);
-        },
+        cancelApprovals: cancelRunApprovals,
         subscribeApprovals: (ownerSessionId, runId, listener) => actions.subscribe(({ approval }) => {
           if (approval.sessionId === ownerSessionId && approval.runId === runId) {
             listener({ id: approval.id, pending: approval.status === "pending" });
@@ -309,41 +333,11 @@ export const createService = async (rawConfig: Config, options: {
         }),
         openSession: async ({ runId, status, userText, recordAgendaReceipt, recordBusinessReferences }) => {
           await touchSession(sessionId);
-          const execution = createPiExecution(
-            await openPi({
-              config,
-              sessionId,
-              runId,
-              userText,
-              recordAgendaReceipt,
-              recordBusinessReferences: recordBusinessReferences && ((candidates) => {
-                recordBusinessReferences(candidates.filter(({ kind }) => supportsBusinessReference(kind)));
-              }),
-              status,
-              presentation,
-              modelRuntime,
-              layout,
-              sessionManager: manager,
-              memory,
-              jobs: { ...jobs, add: (prompt, daily, at) => conversationHub.withSession(sessionId, () => jobs.add(prompt, daily, at, sessionId)) },
-              actions,
-              actionTimeoutMs: config.writable.actionTimeoutMs,
-              web,
-              weather,
-              browser,
-              skills,
-              workspaceCommits,
-              subagents,
-              mcp,
-              database,
+          return openAgentExecution({
+            sessionId, runId, userText, status, sessionManager: manager, recordAgendaReceipt,
+            recordBusinessReferences: recordBusinessReferences && ((candidates) => {
+              recordBusinessReferences(candidates.filter(({ kind }) => supportsBusinessReference(kind)));
             }),
-            manager,
-          );
-          // 主聊天（含定时触发与重试）都经此入口驱动模型；只包标签，不改执行语义。
-          return withModelTraceExecution(execution, {
-            sessionId,
-            kind: "chat",
-            ...(runId ? { extra: { runId } } : {}),
           });
         },
       });
@@ -444,17 +438,69 @@ export const createService = async (rawConfig: Config, options: {
     await closeDatabases();
     throw error;
   }
-  let mainConversation: Awaited<ReturnType<typeof conversationHub.forSession>>;
   try {
-    mainConversation = await conversationHub.forSession("main");
+    await conversationHub.forSession("main");
   } catch (error) {
     await Promise.allSettled([habits.close(), information?.close(), conversationHub.closeAll(), browser?.close(), modelTrace?.close()]);
     await closeDatabases();
     throw error;
   }
-  const scheduleBlocked = (sessionId: string, id: string): boolean =>
-    conversationHub.isDeleting(sessionId) || sessions.isScheduleBlocked(id);
-  const scheduler = capabilities.jobs.background(config, jobs, mainConversation, (sessionId) => conversationHub.findSession(sessionId), scheduleBlocked);
+  const scheduledRuns = createScheduledRuns(scheduledRunRepository, {
+    capacity: () => MAX_CURRENT_RUNS - workspaceEvents.current().length,
+    bind: async (run, start) => {
+      if (conversationHub.isDeleting(run.sessionId)) return false;
+      return await conversationHub.withExistingSession(run.sessionId, async (target) => {
+        const piSessionId = target.piSessionId();
+        // pi 还未写聊天正文时，目录也要记住历史身份，便于重启继续投递。
+        await sessionRepository.update((records) => {
+          const current = records.find(({ id }) => id === run.sessionId);
+          return current?.piSessionId === piSessionId ? { result: undefined } : {
+            sessions: records.map((record) => record === current ? { ...record, piSessionId } : record),
+            result: undefined,
+          };
+        });
+        return start(piSessionId);
+      }) ?? false;
+    },
+    begin: (run) => workspaceEvents.beginRun({
+      sessionId: run.sessionId, runId: run.runId, source: "job", jobId: run.jobId, title: run.prompt,
+    }),
+    open: (run, status, selectScheduledOutput) => openAgentExecution({
+      sessionId: run.sessionId, runId: run.runId, userText: run.prompt, status,
+      sessionManager: SessionManager.inMemory(layout.workspaceDir, { id: run.runId }), selectScheduledOutput,
+    }),
+    deliver: async (run, channel, signal) => {
+      if (conversationHub.isDeleting(run.sessionId)) return;
+      if (channel === "message") {
+        const retained = await conversationHub.retainSession(run.sessionId);
+        if (!retained) return;
+        try {
+          const target = retained.conversation;
+          if (target.piSessionId() === run.piSessionId && run.output.message) {
+            await target.writeScheduledResult(run.output.message, run.runId, { signal });
+          }
+        } finally {
+          retained.release();
+        }
+      } else {
+        await conversationHub.withExistingSession(run.sessionId, async (target) => {
+          signal.throwIfAborted();
+          if (!run.piSessionId || target.piSessionId() !== run.piSessionId || !run.output.notification || !run.endedAt) return;
+          await notifications.publish({
+            kind: "job_finished", strategy: "when_away", sourceId: run.runId, occurredAt: run.endedAt,
+            ...run.output.notification, target: { kind: "run", sessionId: run.sessionId, piSessionId: run.piSessionId, runId: run.runId },
+          });
+        });
+      }
+    },
+    cancelApprovals: cancelRunApprovals,
+    onChanged: workspaceEvents.schedulesChanged,
+  });
+  const scheduler = capabilities.jobs.background(config, async () => {
+    const count = await jobs.dispatchDue(new Date(), scheduledRunRepository.accept, (sessionId, jobId) =>
+      conversationHub.isDeleting(sessionId) || sessions.isResetting(sessionId) || sessions.isScheduleBlocked(jobId));
+    if (count) scheduledRuns.kick();
+  });
   let closed = false;
   let approvalExpiry: Promise<unknown> | undefined;
   const approvalTimer = setInterval(() => {
@@ -516,14 +562,14 @@ export const createService = async (rawConfig: Config, options: {
   const sessions = createSessionService({ repository: sessionRepository, storage: sessionStorage, hub: conversationHub,
     jobs, actions, feedback: messageFeedbackRepository, pauseMain: () => information!.pause(),
     forgetPresence: workspaceEvents.presence.forget, publishHistoryChange: workspaceEvents.conversationHistoryChanged,
-    isJobRunning: scheduler.isRunningFor });
+    isJobRunning: scheduledRuns.isRunningFor, discardScheduledRuns: scheduledRuns.discardSession });
   // 读取器不依赖记录开关：关闭新记录后，既有诊断仍可读取；缺目录为空集。
   const traces = createModelTraceReader(layout.tracesDir);
   const androidUpdates = createAndroidReleaseMirror(layout.androidUpdatesDir);
   const services = {
     agenda, browser, companions, dream, habits, identity, information, jobs, memory, weather, web,
   } satisfies CapabilityServices;
-  const dependencies = { ...services, androidUpdates, traces, config, layout, auth, actions, notifications, conversationHub, scheduler, presentation, lifecycle, skills, workspaceEvents, workspaceFiles, workspaceCommits, dreamScheduler, habitsScheduler, informationScheduler, subagents, mcp, database, sessions, messageFeedbackRepository };
+  const dependencies = { ...services, androidUpdates, traces, config, layout, auth, actions, notifications, conversationHub, scheduler, scheduledRuns, presentation, lifecycle, skills, workspaceEvents, workspaceFiles, workspaceCommits, dreamScheduler, habitsScheduler, informationScheduler, subagents, mcp, database, sessions, messageFeedbackRepository };
   const close = () => {
     if (closing) return closing;
     // 同步关门，所有执行源停止派发；并发取消会话，最后等待结果/HTTP 写入收尾。
@@ -532,7 +578,7 @@ export const createService = async (rawConfig: Config, options: {
     clearInterval(approvalTimer);
     // 全局通知没有执行取消语义；先结束长连接，避免 HTTP server 等待它们而无法退出。
     workspaceEvents.close();
-    const stopped = [androidUpdates.close(), notifications.close(), ...backgrounds.map((background) => background.close()), information?.close() ?? Promise.resolve(), conversationHub.closeAll(), mcp.close()];
+    const stopped = [androidUpdates.close(), notifications.close(), scheduledRuns.close(), ...backgrounds.map((background) => background.close()), information?.close() ?? Promise.resolve(), conversationHub.closeAll(), mcp.close()];
     closing = (async () => {
       const results = await Promise.allSettled(stopped);
       await Promise.all([...requests]);
@@ -554,6 +600,7 @@ export const createService = async (rawConfig: Config, options: {
     await mcp.start();
     const app = await createHttpApp(dependencies);
     notifications.start();
+    await scheduledRuns.start();
     for (const background of backgrounds) background.start();
     return { ...dependencies, app, close };
   } catch (error) {

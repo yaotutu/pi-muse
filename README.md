@@ -33,7 +33,7 @@ The model can read and write files within the workspace. Writes check the file v
 
 ### Background work, with clear limits
 
-The server must stay running for scheduled tasks. You can schedule **one-time and daily** jobs. A one-time job missed during downtime is skipped. A failed job requires a manual retry.
+The server must stay running for scheduled tasks. You can schedule **one-time and daily** jobs. Jobs run in the background, even while you chat in the same session. Each job can post to chat, request a notification, or run silently. A one-time job missed during downtime is skipped. A failed job requires a manual retry.
 
 Android SMS sync requires system permission. The first upload can enable the SMS Subagent. Important notifications are appended to `main`. See the [Flutter client](https://github.com/yaotutu/pi-muse-flutter) for sync and history import.
 

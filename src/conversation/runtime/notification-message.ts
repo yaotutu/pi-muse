@@ -14,15 +14,12 @@ type NotificationMessage = AssistantMessage & {
   personalBotAgendaReceipt?: AgendaReceipt;
 };
 
-export const createNotificationMessage = (notification: ConversationNotification): NotificationMessage => ({
+const serverMessage = (text: string, model: string): AssistantMessage => ({
   role: "assistant",
-  content: [{ type: "text", text: notification.text }],
+  content: [{ type: "text", text }],
   provider: "personal-bot",
-  model: "server-notification",
+  model,
   api: "openai-completions",
-  personalBotNotificationId: notification.id,
-  ...(notification.subagentId ? { personalBotSubagentId: notification.subagentId } : {}),
-  ...(notification.agendaReceipt ? { personalBotAgendaReceipt: notification.agendaReceipt } : {}),
   usage: {
     input: 0, output: 0, cacheRead: 0, cacheWrite: 0, totalTokens: 0,
     cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 },
@@ -30,6 +27,23 @@ export const createNotificationMessage = (notification: ConversationNotification
   stopReason: "stop",
   timestamp: Date.now(),
 });
+
+export const createNotificationMessage = (notification: ConversationNotification): NotificationMessage => ({
+  ...serverMessage(notification.text, "server-notification"),
+  personalBotNotificationId: notification.id,
+  ...(notification.subagentId ? { personalBotSubagentId: notification.subagentId } : {}),
+  ...(notification.agendaReceipt ? { personalBotAgendaReceipt: notification.agendaReceipt } : {}),
+});
+
+export const createScheduledResultMessage = (text: string, runId: string): AssistantMessage & { scheduledRunId: string } => ({
+  ...serverMessage(text, "scheduled-result"),
+  scheduledRunId: runId,
+});
+
+export const scheduledRunIdOf = (message: AssistantMessage): string | undefined => {
+  const id = "scheduledRunId" in message ? message.scheduledRunId : undefined;
+  return message.provider === "personal-bot" && message.model === "scheduled-result" && typeof id === "string" ? id : undefined;
+};
 
 export const agendaReceiptOf = (message: AssistantMessage): AgendaReceipt | undefined =>
   notificationIdOf(message) && "personalBotAgendaReceipt" in message

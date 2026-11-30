@@ -24,7 +24,11 @@ const conversationErrorResponse = (c: Context, error: unknown) => {
  * 协调器仍独占运行锁；客户端断开 HTTP 流只解除本次流订阅，不会取消服务端运行。
  * 只有显式 Stop（绑定 runId）、超时、会话重置/删除或服务关闭才中止执行。
  */
-export const createAgUiRoutes = (hub: SessionHub, presentation: ToolPresentation) => {
+export const createAgUiRoutes = (
+  hub: SessionHub,
+  presentation: ToolPresentation,
+  stopScheduledRun?: (sessionId: string, runId: string) => Promise<boolean>,
+) => {
   const app = new Hono();
   const serveEventStream = (
     c: Context,
@@ -106,7 +110,8 @@ export const createAgUiRoutes = (hub: SessionHub, presentation: ToolPresentation
     if (!parsed.success) return c.json({ error: "Invalid stop request" }, 400);
     const sessionId = parsed.data.sessionId || "main";
     const conversation = await hub.findSession(sessionId);
-    return c.json({ stopped: await conversation?.cancel("STOPPED", parsed.data.runId) ?? false });
+    const stopped = await conversation?.cancel("STOPPED", parsed.data.runId);
+    return c.json({ stopped: stopped || await stopScheduledRun?.(sessionId, parsed.data.runId) || false });
   });
   return app;
 };

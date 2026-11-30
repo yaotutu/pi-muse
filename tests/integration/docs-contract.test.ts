@@ -734,7 +734,7 @@ test("docs: agent status query is read-only, requires both ids and shares the ru
   assert.match(operation.description ?? "", /运行不存在或已被清理返回 404/);
 
   const response = responseSchema(operation as never);
-  assert.deepEqual(Object.keys(response.properties ?? {}).sort(), ["instanceId", "status"].sort());
+  assert.deepEqual(Object.keys(response.properties ?? {}).sort(), ["instanceId", "result", "status"].sort());
   assert.deepEqual([...(response.required ?? [])].sort(), ["instanceId", "status"].sort());
   assert.equal(response.additionalProperties, false);
   assert.equal(response.properties?.instanceId?.format, "uuid");

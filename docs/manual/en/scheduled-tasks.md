@@ -4,7 +4,7 @@ Create scheduled tasks in chat. Open 「会话详情 → 定时任务」 (Sessio
 
 ## Purpose and Scope {#purpose-and-scope}
 
-- **Scheduled job**: At the scheduled time, Pi Muse submits the job text as a user message to the origin session's current conversation and starts a real model run.
+- **Scheduled job**: At the scheduled time, Pi Muse starts an independent background run. Multiple jobs in the same session can run concurrently while you continue chatting.
 - **Execution records**: Each model run automatically records and persists a sanitized step timeline (tool calls, subagents, approvals, and file commits) without requiring explicit activity registration.
 
 The `schedule` tool lists and cancels jobs in the current session. Android shows that session’s jobs in a read-only list. The Web workbench’s Tasks page lets you view and manage jobs across sessions.
@@ -32,17 +32,18 @@ Plain-text replies with zero steps are not recorded here.
 ## Create and Control Scheduled Jobs {#scheduled-jobs}
 
 1. Open 聊天 (Chat) to enter a session. A new job belongs to the session that creates it.
-2. State the job content and its one-time or daily time in a message. For example: “Create a daily job at 09:00 to summarize today's todo items” or “Create a one-time job tomorrow at 09:00 Shanghai time to remind me to review the checklist.”
+2. State the job content and its one-time or daily time in a message. Include the conditions for posting to chat or sending an active notification. For example, “Check my to-dos daily at 09:00 and notify me only if any are overdue.”
 3. Wait for the model to actually call the `schedule` tool. A successful result should include the job ID and next execution time; a natural-language promise is not a scheduled job.
 4. Open 「会话详情 → 定时任务」 to review the current session's jobs: title, time, status, last result, and errors. The list is read-only; when refreshing fails, tap 「读取失败，点此重试」 (Read failed, tap to retry).
 5. Pause, resume, cancel, retry a failed job, and delete use the server interfaces `POST /api/jobs/:id/control` (pause/resume/cancel/retry), `PATCH /api/jobs/:id`, and `DELETE /api/jobs/:id`; those actions require confirmation.
 6. You can also ask the model in chat to list or cancel current-session jobs. The `schedule` tool has only create, list, and cancel actions; pause, resume, retry, and delete are REST management capabilities, not the same as model-tool capabilities.
 
-A one-time time must include an explicit timezone. A daily job uses `HH:mm`, interpreted in the server local timezone returned by `/api/health`, not the phone timezone. Pause stops future scheduling only; cancel is not the stop button for an executing chat run; retry starts one real model run for a failed job and does not automatically resend an unknown operation.
+A one-time time must include an explicit timezone. A daily job uses `HH:mm`, interpreted in the server local timezone returned by `/api/health`, not the phone timezone. Pause stops future scheduling only; cancel also affects future scheduling, while stopping an in-flight execution requires its run ID; retry starts one real model run for a failed job and does not automatically resend an unknown operation.
 
 ## Visible Results {#visible-results}
 
-- After a job fires, the origin session's chat receives a user message beginning with 「⏰ [定时任务]」 and starts a real model run.
+- Each execution has a record under its owning session ID. The job follows its instructions to decide whether to post to that session and whether to request an active notification. It can choose either output independently.
+- A silent run appears only in Execution records. A notification can link to the execution record even when there is no chat message. The default setup has no phone push channel.
 - Run status and steps update from real execution. Failure, denial, cancellation, expiry, and interruption are preserved rather than disguised as success.
 
 The default scan period means execution may start slightly later. If a tool result says the outcome is unknown, reread the current state before deciding whether to retry; do not automatically resend a write.
@@ -51,10 +52,10 @@ The default scan period means execution may start slightly later. If a tool resu
 
 | Symptom | Check | Action |
 | --- | --- | --- |
-| A job did not run at its time | Whether the server is running, the origin session is busy, or the scan is only slightly delayed | Wait for the next scan. A busy conversation delays the job. A one-time job missed during downtime is not caught up. |
-| A one-time job did not run after restart | Whether its time expired | Expired jobs are not caught up; create a new one if needed. A daily job recalculates its next future time. |
+| A job did not run at its time | Whether the server is running, the scan is slightly delayed, or background slots are full | Wait for the next scan or an available background slot. A one-time job that was never handed off during downtime is skipped. |
+| A one-time job did not run after restart | Whether it was registered before shutdown or its record shows an interruption | A registered run that had not started will proceed. For an interrupted run, verify its effects before retrying manually. Daily jobs recalculate their next future time. |
 | A job failed | Latest result and error state | Failure is not rerun automatically. Verify the impact, then retry through `POST /api/jobs/:id/control`, or create a new job if needed. |
 | A daily time behaves unexpectedly | Server timezone returned by `/api/health` | Enter `HH:mm` in server time; do not convert using the phone timezone. |
 | An operation result is unknown | Tool result and current-session state | Verify whether the record still exists and its state before retrying. Do not resend automatically. |
 
-When deleting a session, choose whether to delete its scheduled jobs or move them to the default session. Moving keeps their schedule, control state, and latest results. Wait for any job running in that session to finish before moving it. Resetting a session keeps its scheduled jobs.
+When deleting a session, choose whether to delete its scheduled jobs or move them to the default session. Moving keeps their schedule, control state, and latest results. Wait for any job running in that session to finish before moving it. Resetting a session keeps its schedules and stops in-flight runs and pending outputs attached to the old history.

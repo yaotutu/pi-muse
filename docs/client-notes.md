@@ -41,7 +41,7 @@
 - **影响端形态**　`rich-ui` 及按需读取通知的客户端
 - **类型**　`feature`
 - **契约入口**　`/docs`「通知」分组及 `/api/events` 的 `notification_updated`。
-- **要点与接入端注意**　通知使用 `GET /api/notifications` 按游标补读，并提供单条查询和幂等已读操作。SSE 只带通知 ID。日程到点已发布 `agenda_reminder`，并由通知服务投递主会话。普通聊天、定时任务的通知发布及 Android 系统推送仍待接入。[用户通知接入](notification-development.md#客户端接入)
+- **要点与接入端注意**　通知使用 `GET /api/notifications` 按游标补读，并提供单条查询和幂等已读操作。SSE 只带通知 ID。日程到点已发布 `agenda_reminder`，并由通知服务投递主会话。定时执行主动请求时发布 `job_finished`，目标为可独立读取的执行记录。普通聊天和 Android 系统推送仍待接入。[用户通知接入](notification-development.md#客户端接入)
 
 ### 2026-11-29 — 下线目标和网页监控
 

@@ -117,25 +117,11 @@ test("retry requires explicit failed state, rejects repeats, retains previous re
   assert.equal(done.enabled, false); assert.equal(presentJob(done).status, "succeeded");
 });
 
-test("resume/retry recheck execution busy after storage admission and do not persist rejected changes", async (t) => {
-  const { repository, service } = await fixture(t, [failed()]);
-  let busy = false;
-  const original = repository.update;
-  t.mock.method(repository, "update", ((change: Parameters<typeof original>[0]) => {
-    busy = true;
-    return original(change);
-  }) as typeof original);
-  const before = await service.get("job");
-  const result = await service.control("job", "retry", () => busy);
-  assert.equal(result.ok, false);
-  assert.deepEqual(await service.get("job"), before);
-});
-
 for (const action of ["pause", "cancel"] as const) {
   test(`${action} during retry execution survives markRun and keeps the real completion outcome`, async (t) => {
     const { service } = await fixture(t, [failed()]);
     await service.control("job", "retry");
-    await service.control("job", action, () => true);
+    await service.control("job", action);
     const completedAt = new Date();
     const saved = (await service.markRun("job", "completed", "side effect retained", completedAt))!;
     assert.equal(saved.enabled, false);
@@ -168,17 +154,17 @@ test("control updates only first duplicate and repository failures do not report
   assert.ok(totalChanges(managed) >= 0);
 });
 
-test("restart preserves pause/cancel but does not durably replay immediate retry requests", async (t) => {
+test("restart preserves pause and explicit retry requests", async (t) => {
   const { managed, service } = await fixture(t, [failed(), job({ id: "daily", daily: true, at: "10:30", lastStatus: "failed" }), job({ id: "paused" })]);
   await service.control("job", "retry"); await service.control("daily", "retry"); await service.control("paused", "pause");
   // 重启：新的 repository 实例读同一个数据库，启动排期照旧执行。
   const restarted = createJobService(createJobRepository(managed));
   await restarted.reconcileOnStart();
-  assert.equal((await restarted.get("job"))!.enabled, false);
-  assert.equal((await restarted.get("job"))!.controlState, undefined);
+  assert.equal((await restarted.get("job"))!.enabled, true);
+  assert.equal((await restarted.get("job"))!.controlState, "retry_pending");
   assert.equal((await restarted.get("job"))!.lastControl?.action, "retry");
   const daily = (await restarted.get("daily"))!;
-  assert.equal(daily.controlState, undefined); assert.ok(Date.parse(daily.nextRunAt) > Date.now());
+  assert.equal(daily.controlState, "retry_pending"); assert.ok(Date.parse(daily.nextRunAt) <= Date.now());
   assert.equal((await restarted.get("paused"))!.controlState, "paused");
 });
 

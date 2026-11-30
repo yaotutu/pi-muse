@@ -217,6 +217,7 @@ export const sessionStatusResponse = z
           "运行 revision 只在该实例内存内有效，instanceId 变化后应清空运行版本缓存。",
       ),
     status: sessionStatus,
+    result: z.string().nullable().optional().describe("独立定时执行的结果，随执行记录保留；无结果时为 null。"),
   })
   .describe(
     "GET /api/runs/status 的响应：指定运行的当前状态（含步骤时间线），或运行结束后持久化的最终状态。" +

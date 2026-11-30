@@ -39,6 +39,8 @@ import { createToolPresentation, type ToolPresentation } from "../../conversatio
 import type { WorkspaceCommitQueue } from "../../workspace/storage/file-commit-queue.js";
 import type { StatusRun } from "../../conversation/domain/session-status.js";
 import { createStatusObserver } from "../../conversation/runtime/status-observer.js";
+import type { ScheduledOutput } from "../../executions/domain/scheduled-types.js";
+import { createScheduledOutputTool, SCHEDULED_OUTPUT_INSTRUCTIONS } from "./scheduled-output.js";
 
 /**
  * pi 装配的依赖集合。全部经由组合入口显式注入；可选能力（actions/web/weather/subagents）缺省时对应工具不声明，不留第二套装配路径。
@@ -63,6 +65,7 @@ export type PiDeps = {
   weather?: WeatherService;
   browser?: BrowserService;
   status?: StatusRun;
+  selectScheduledOutput?: (output: ScheduledOutput) => void;
   skills?: SkillsService;
   presentation?: ToolPresentation;
   /** 与手动 HTTP 文件入口共用，保证最终版本检查与提交按物理路径串行。 */
@@ -218,6 +221,11 @@ export async function openPi(deps: PiDeps) {
   const builtinAllowedToolNames = computeBuiltinAllowedToolNames(allCustomTools, enabledSkillNames);
   const allowedToolNames = [...builtinAllowedToolNames, ...extensionToolNames];
   const customTools = allCustomTools.filter((tool) => allowedToolNames.includes(tool.name));
+  if (deps.selectScheduledOutput) {
+    const report = createScheduledOutputTool(deps.selectScheduledOutput);
+    customTools.push(report);
+    allowedToolNames.push(report.name);
+  }
   const usedNames = new Set(allowedToolNames);
   const activeMcpTools = deps.mcp
     ? (await deps.mcp.getActiveTools({ scope: "assistant" })).filter((tool) => !usedNames.has(tool.exposedName))
@@ -346,7 +354,10 @@ export async function openPi(deps: PiDeps) {
     chatSubagents,
     mcpSummaries: deps.mcp?.getPromptSummaries({ scope: "assistant" }),
   });
-  const resourceLoader = createResourceLoader(systemPrompt, activeSkills, extensionResult);
+  const resourceLoader = createResourceLoader(
+    deps.selectScheduledOutput ? systemPrompt + SCHEDULED_OUTPUT_INSTRUCTIONS : systemPrompt,
+    activeSkills, extensionResult,
+  );
 
   // provider 与内存凭据由 bootstrap 唯一初始化；每轮仅查询模型，避免修改共享 runtime。
   const model = modelRuntime.getModel("personal", config.modelId!);

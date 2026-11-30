@@ -35,7 +35,7 @@ const recordFields = {
   revision: z.int().positive().describe("通知记录最后变更的持久游标，按服务实例的数据目录递增。"),
   readAt: z.iso.datetime().nullable(),
   delivery: z.strictObject({
-    conversation: deliveryStatus.describe("执行结果已在会话中时为 delivered；到点消息由通知服务投递。"),
+    conversation: deliveryStatus.describe("日程到点消息由通知服务投递；定时任务通知不代写会话消息，显示 skipped。"),
     system: deliveryStatus.describe("delivered 表示推送渠道已受理；unavailable 表示当前未接入该渠道。"),
   }),
 };

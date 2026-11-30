@@ -32,7 +32,7 @@ const decodeRunCursor = (value: string): RunCursorPayloadDto | undefined => {
 };
 
 /** 执行记录与单次运行状态查询（只读，不调用模型、不建立会话或目录）。 */
-export const createSessionStatusRoutes = (dependencies: Pick<HttpDependencies, "conversationHub" | "workspaceEvents">) => {
+export const createSessionStatusRoutes = (dependencies: Pick<HttpDependencies, "conversationHub" | "workspaceEvents" | "scheduledRuns">) => {
   const app = new Hono();
 
   app.get("/api/runs", async (c) => {
@@ -49,7 +49,10 @@ export const createSessionStatusRoutes = (dependencies: Pick<HttpDependencies, "
       }
     }
     const conversation = await dependencies.conversationHub.findSession(sessionId);
-    const all = conversation?.executionRuns() ?? [];
+    const all = conversation ? [
+      ...conversation.executionRuns(),
+      ...dependencies.scheduledRuns.list(sessionId, conversation.piSessionId()),
+    ].sort((a, b) => b.startedAt.localeCompare(a.startedAt) || b.runId.localeCompare(a.runId)) : [];
     const filtered = cursor
       ? all.filter((run) => run.startedAt < cursor.startedAt || (run.startedAt === cursor.startedAt && run.runId < cursor.runId))
       : all;
@@ -71,7 +74,10 @@ export const createSessionStatusRoutes = (dependencies: Pick<HttpDependencies, "
     if (!parsed.success) return c.json({ error: "Invalid execution status query", code: "INVALID_REQUEST" }, 400);
     const sessionId = parsed.data.sessionId;
     const conversation = await dependencies.conversationHub.findSession(sessionId);
-    const status = conversation?.executionStatus(parsed.data.runId);
+    const runId = parsed.data.runId;
+    const scheduled = conversation && dependencies.scheduledRuns.get(sessionId, conversation.piSessionId(), runId);
+    if (scheduled) return c.json({ instanceId: dependencies.workspaceEvents.instanceId, ...scheduled });
+    const status = conversation?.executionStatus(runId);
     return status ? c.json({ instanceId: dependencies.workspaceEvents.instanceId, status }) : c.json({ error: "Execution status not found", code: "NOT_FOUND" }, 404);
   });
 

@@ -102,9 +102,10 @@ export const createSessionHub = (
   };
   const find = async (id: string) => {
     if (deleting.has(id)) return undefined;
-    if (!cache.has(id) && !(await listSessions()).some((agent) => agent.id === id)) return undefined;
-    if (deleting.has(id)) return undefined;
-    return open(id);
+    if (cache.has(id)) return open(id);
+    const stored = (await listSessions()).find((session) => session.id === id);
+    if (!stored || deleting.has(id)) return undefined;
+    return open(id, stored.piSessionId);
   };
   return {
     forSession(id) {

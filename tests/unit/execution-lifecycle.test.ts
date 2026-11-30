@@ -30,6 +30,7 @@ const conversationFixture = async (t: TestContext) => {
     records: () => ({ turns: [], results: new Map() }), checkpoint: () => null,
     appendTurn: () => { calls.push("turn"); }, omitTurn: () => {}, restoreIfNoUser: () => {},
     appendResult: (result) => { calls.push(result.status); },
+    appendScheduledResult: () => undefined,
     appendNotification: (fact) => { facts.push(fact); },
   };
   const session: ConversationExecution = {
@@ -40,13 +41,13 @@ const conversationFixture = async (t: TestContext) => {
     subscribe: (next) => { listener = next; return () => {}; },
   };
   const messageFeedback = await createMessageFeedbackFixture({
-    sessionId: "source", piSessionId: "unit-session", facts: history.messageFacts,
+    sessionId: "main", piSessionId: "unit-session", facts: history.messageFacts,
   });
   t.after(messageFeedback.cleanup);
   const conversation = createConversation(
     { configured: true, runTimeoutMs: 5000 },
     {
-      sessionId: "source",
+      sessionId: "main",
       history,
       messages: messageFeedback.messages,
       openSession: async () => session,
@@ -91,26 +92,9 @@ test("retained session survives idle eviction but deletion closes its old genera
   await hub.closeAll();
 });
 
-test("trigger cancelled while session opens never starts prompt; closed coordinator rejects new runs", async (t) => {
-  const fixture = await conversationFixture(t);
-  const opened = deferred<ConversationExecution>();
-  const conversation = createConversation(
-    { configured: true, runTimeoutMs: 1 },
-    { history: fixture.history, messages: fixture.messages, openSession: () => opened.promise },
-  );
-  const pending = conversation.trigger("scheduled", "job");
-  const closing = conversation.close();
-  opened.resolve(fixture.session);
-  assert.equal((await pending).status, "failed");
-  await closing;
-  assert.equal(fixture.calls.includes("prompt"), false);
-  assert.equal((await conversation.trigger("later", "later")).status, "failed");
-  await assert.rejects(conversation.run({ sessionId: "main", runId: "r", expectedRevision: "empty", message: { id: "u", content: "hello" } }, () => {}), { code: "SHUTDOWN" });
-});
-
 test("queued notification can be cancelled before it is written to PI history", async (t) => {
   const { conversation, calls, done, facts, published } = await conversationFixture(t);
-  const running = conversation.trigger("job", "job");
+  const running = conversation.run({ sessionId: "main", runId: "chat", expectedRevision: "empty", message: { id: "user", content: "hello" } }, () => {});
   await until(() => calls.includes("prompt"));
   const controller = new AbortController();
   const queued = conversation.notify("late notification", "notification-cancelled", { signal: controller.signal });
@@ -120,12 +104,12 @@ test("queued notification can be cancelled before it is written to PI history", 
   done.resolve();
   await running;
   assert.deepEqual(facts, []);
-  assert.deepEqual(published, []);
+  assert.deepEqual(published, [], "no notification invalidation after cancellation");
 });
 
 test("busy conversation queues factual notification without another model turn and deduplicates IDs", async (t) => {
   const { conversation, calls, done, facts, published } = await conversationFixture(t);
-  const running = conversation.trigger("job", "job");
+  const running = conversation.run({ sessionId: "main", runId: "chat", expectedRevision: "empty", message: { id: "user", content: "hello" } }, () => {});
   await until(() => calls.includes("prompt"));
   const delivered = conversation.notify("saved notification", "notification-1");
   assert.equal(facts.length, 0);
@@ -134,7 +118,7 @@ test("busy conversation queues factual notification without another model turn a
   assert.deepEqual(await delivered, { notificationId: "notification-1", piSessionId: "unit-session", messageId: "notification-1" });
   await conversation.notify("saved notification", "notification-1");
   assert.deepEqual(facts, [{ id: "notification-1", text: "saved notification" }]);
-  assert.deepEqual(published, [{ sessionId: "source", piSessionId: "unit-session" }]);
+  assert.deepEqual(published, [{ sessionId: "main", piSessionId: "unit-session" }]);
   assert.equal(calls.filter((call) => call === "prompt").length, 1);
 });
 
@@ -148,7 +132,7 @@ test("notification invalidation is published only after a successful append", as
 
   await conversation.notify("first delivery", "notification-once");
   assert.deepEqual(facts.map((fact) => fact.id), ["notification-once"]);
-  assert.deepEqual(published, [{ sessionId: "source", piSessionId: "unit-session" }]);
+  assert.deepEqual(published, [{ sessionId: "main", piSessionId: "unit-session" }]);
 
   const originalAppend = history.appendNotification;
   let appendCalls = 0;

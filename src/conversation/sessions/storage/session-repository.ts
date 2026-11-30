@@ -21,6 +21,7 @@ const validate = (value: unknown): StoredSessionRecord[] => {
       typeof record.title !== "string" || !record.title.trim() || record.title.length > 200 ||
       typeof record.createdAt !== "string" || !Number.isFinite(Date.parse(record.createdAt)) ||
       typeof record.updatedAt !== "string" || !Number.isFinite(Date.parse(record.updatedAt)) ||
+      (record.piSessionId !== undefined && !isSessionId(record.piSessionId)) ||
       !validDeletion(record.deletion) ||
       record.isMain !== (record.id === "main") || (record.isMain && (record.title !== "默认会话" || record.deletion !== undefined))) throw new Error("Invalid sessions document");
     ids.add(record.id);

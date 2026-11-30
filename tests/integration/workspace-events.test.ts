@@ -411,8 +411,7 @@ test("remote chat, scheduled output, and reset invalidate their persisted sessio
   assert.equal(chatHistory.piSessionId, oldPiSessionId);
   assert.ok(chatHistory.messages.some((message: { content: string }) => message.content === "remote chat history"));
 
-  const result = await conversation.trigger("scheduled chat history", randomUUID(), { jobId: randomUUID() });
-  assert.equal(result.status, "completed");
+  await conversation.writeScheduledResult("scheduled chat history", randomUUID());
   assert.equal(await invalidation(), oldPiSessionId);
   assert.ok((await readHistory()).messages.some((message: { content: string }) => message.content === "scheduled chat history"));
 
