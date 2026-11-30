@@ -31,6 +31,8 @@ Build and run the slim single container via `Dockerfile` and `compose.browser.ya
 
 ## Viewer Page `/browser` {#viewer}
 
+In the Flutter app, tap the browser control button at the top of Chat to open the viewer in your system browser. When the assistant requests a handoff, Chat shows the reason and an Open viewer action. Tap Done in the viewer, then return to Pi Muse.
+
 The single viewer page `/browser` is for temporarily taking over the Chrome session used by the agent. Phones and desktops use the same URL; the workbench’s Browser view remains available.
 
 - **Authentication**:
