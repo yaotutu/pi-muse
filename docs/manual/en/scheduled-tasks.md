@@ -48,6 +48,8 @@ A one-time time must include an explicit timezone. A daily job uses `HH:mm`, int
 
 The default scan period means execution may start slightly later. If a tool result says the outcome is unknown, reread the current state before deciding whether to retry; do not automatically resend a write.
 
+On Android, open More → Scheduled tasks to jump from a user-created task to its owning conversation. If a run is available, tap View latest run to see its status, result, and steps. You can also open the owning conversation from the run detail.
+
 ## Limits and Troubleshooting {#limits-and-troubleshooting}
 
 | Symptom | Check | Action |
