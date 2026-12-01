@@ -35,6 +35,6 @@ The Agenda Assistant has a fixed tool set (item search, create, update, reminder
 
 To edit explicit SMS rules, edit the SMS domain instructions under 「设置 → Subagent」 (Settings → Subagent), read and write `subagents/sms/AGENTS.md` through `/api/information/preferences`, or ask the assistant in chat to propose an update.
 
-On Android, open More → Subagents → SMS assistant and expand the behavioral habits section to view the full text, add, edit, or confirm deletion of a habit. Manually saved habits apply to subsequent SMS analysis. The section shows the pending feedback count and the last consolidation time and result. Select 立即归纳 (Consolidate now) when feedback is pending. If the run fails, unprocessed feedback remains available for retry.
+On Android, open More → Subagents → SMS assistant and expand the behavioral habits section to view the full text, add, edit, or confirm deletion of a habit. Manually saved habits apply to subsequent SMS analysis. The section shows the pending feedback count and the last consolidation time and result. Tap the pending count to preview notification summaries and feedback. The dialog shows how many samples are displayed out of the total. Select 立即归纳 (Consolidate now) when feedback is pending. If the run fails, unprocessed feedback remains available for retry.
 
 If a settings request times out or loses its connection, Android reloads the current Subagent. An instruction draft stays in the editor if it differs from the saved text.
