@@ -52,8 +52,10 @@ test("memory contracts validate queries and writes", () => {
   assert.equal(createMemorySchema.safeParse({ text: "valid fact", source: "test" }).success, true);
   assert.equal(createMemorySchema.safeParse({ text: "   " }).success, false);
   assert.deepEqual(createMemorySchema.parse({ text: "valid", extra: 1 }), { text: "valid" });
-  assert.equal(updateMemorySchema.safeParse({ text: "updated" }).success, true);
-  assert.equal(updateMemorySchema.safeParse({ text: "" }).success, false);
+  const expectedVersion = { text: "original", updatedAt: "2026-01-01T00:00:00.000Z" };
+  assert.equal(updateMemorySchema.safeParse({ text: "updated", expectedVersion }).success, true);
+  assert.equal(updateMemorySchema.safeParse({ text: "updated" }).success, false);
+  assert.equal(updateMemorySchema.safeParse({ text: "", expectedVersion }).success, false);
   assert.equal(deleteMemoryResponse.safeParse({ ok: true, id: "m1" }).success, true);
   assert.equal(deleteMemoryResponse.safeParse({ ok: false, id: "m1" }).success, false);
 });
