@@ -826,6 +826,10 @@ test("docs: memory and Dream endpoints pin layering, capacity, prompt inheritanc
   assert.ok(instructionsPut);
   assert.deepEqual(Object.keys(instructionsPut.requestBody?.content["application/json"]?.schema.properties ?? {}),["instructions"]);
   assert.match(instructionsPut.description ?? "",/不能扩大/);
+  const instructionsPatch = paths["/api/assistant/instructions"]?.patch;
+  assert.ok(instructionsPatch);
+  assert.deepEqual(instructionsPatch.requestBody?.content["application/json"]?.schema.required,
+    ["instructions", "expectedInstructions"]);
 
 });
 test("docs: /openapi.json and /docs are served without auth", async (t) => {
@@ -959,6 +963,32 @@ test("docs: live GET responses parse against registry schemas (no drift)", async
   const staleProfile = await patchProfile("");
   assert.equal(staleProfile.status, 409);
   assert.ok(patchEndpoint.errorResponses?.[409]?.schema.safeParse(await staleProfile.json()).success);
+  const instructionsPath = "/api/assistant/instructions";
+  const instructionsPatchEndpoint = endpoints.find((e) => e.path === instructionsPath && e.method === "patch")!;
+  const saveInstructions = (body: object, method = "PATCH") => service.app.request(instructionsPath, {
+    headers, method, body: JSON.stringify(body),
+  });
+  assert.equal((await saveInstructions({ instructions: "missing base" })).status, 400);
+  const rawInstructions = "---\ninclude:\n  - ../docs-file.txt\n---\n  Keep original whitespace.\n";
+  const [savedInstructions, staleInstructions] = (await Promise.all([
+    saveInstructions({ instructions: rawInstructions, expectedInstructions: "" }),
+    saveInstructions({ instructions: rawInstructions, expectedInstructions: "" }),
+  ])).sort((first, second) => first.status - second.status);
+  assert.equal(savedInstructions.status, 200);
+  const instructionsDto = instructionsPatchEndpoint.response.parse(await savedInstructions.json()) as {
+    instructions: string; includes: Array<{ status: string }>;
+  };
+  assert.equal(instructionsDto.instructions, rawInstructions);
+  assert.equal(instructionsDto.includes[0]?.status, "missing");
+  assert.equal(staleInstructions.status, 409);
+  assert.ok(instructionsPatchEndpoint.errorResponses?.[409]?.schema.safeParse(await staleInstructions.json()).success);
+  const unchanged = await service.app.request(instructionsPath, { headers });
+  assert.deepEqual(await unchanged.json(), instructionsDto);
+  assert.equal((await saveInstructions({ instructions: "legacy replacement" }, "PUT")).status, 200);
+  assert.equal((await saveInstructions({ instructions: "", expectedInstructions: rawInstructions })).status, 409);
+  const clearedInstructions = await saveInstructions({ instructions: "", expectedInstructions: "legacy replacement" });
+  assert.equal(clearedInstructions.status, 200);
+  assert.deepEqual(await clearedInstructions.json(), { instructions: "", includes: [] });
   await writeFile(join(dataDir, "workspace", "docs-file.txt"), "docs");
   const workspaceList = await service.app.request("/api/workspace/files", { headers });
   assert.equal(workspaceList.status, 200);

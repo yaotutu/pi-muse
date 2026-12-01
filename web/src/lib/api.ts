@@ -460,10 +460,11 @@ export const getAssistantInstructions = async (): Promise<InstructionsDto> => {
 
 export const saveAssistantInstructions = async (
   instructions: string,
+  expectedInstructions: string,
 ): Promise<InstructionsDto> => {
   const response = await request("/api/assistant/instructions", {
-    method: "PUT",
-    body: JSON.stringify({ instructions }),
+    method: "PATCH",
+    body: JSON.stringify({ instructions, expectedInstructions }),
   });
   if (!response.ok) throw new ApiError(response.status, "保存助手指令失败");
   return response.json();

@@ -16,7 +16,7 @@ All persistent persona and instruction files live under the single instance work
 
 | File path (relative to `workspace/`) | Scope | Main edit entry points | Timing and limits |
 | --- | --- | --- | --- |
-| `assistant/AGENTS.md` | Shared assistant rules across all chat sessions | `GET`/`PUT /api/assistant/instructions`; chat `instructions` tool; model `write` / `edit` (committed directly) | Next chat turn; 20,000 chars per file; empty string clears |
+| `assistant/AGENTS.md` | Shared assistant rules across all chat sessions | `GET`/`PATCH`/`PUT /api/assistant/instructions`; chat `instructions` tool; model `write` / `edit` (committed directly) | Next chat turn; 20,000 chars per file; empty string clears |
 | `assistant/SOUL.md` | Assistant persona, tone, and working style | `GET` / `PATCH /api/profile`; model `write` / `edit` (committed directly) | Next chat turn; 20,000 chars per file; empty string clears |
 | `assistant/USER.md` | Your background, naming preference, and context | `GET` / `PATCH /api/profile`; model `write` / `edit` (committed directly) | Next chat turn; 20,000 chars per file; empty string clears |
 | `subagents/sms/AGENTS.md` | SMS/information filtering and notification rules | Edit the SMS domain instructions under 「设置 → Subagent」 (Settings → Subagent); `GET`/`PUT /api/information/preferences`; chat `subagent` tool | Next SMS analysis batch; 20,000 chars per file |
@@ -85,7 +85,7 @@ The SMS pipeline keeps two isolated channels sharing these preferences: daily re
 
 ## Editing Methods and Security Boundaries {#editing-and-boundaries}
 
-1. Read and replace `/api/assistant/instructions` and `/api/information/preferences` through their respective interfaces. Edit SOUL/USER one field at a time against the original text you read. For split child files, use the manual workspace write interfaces and review the full before/after content. [Assistant and User Profile](profile-and-settings.md#save-soul-and-user) · [Attachments, files, and approvals](files-and-approvals.md#manage-workspace-files)
+1. Read the raw instructions with `GET /api/assistant/instructions`, then send the edited text as `instructions` and the original text as `expectedInstructions` with `PATCH`. On `409 INSTRUCTIONS_VERSION_CONFLICT`, keep the draft and read the current text for review before saving again. The legacy `PUT` still replaces the entire document unconditionally. Read and replace SMS preferences through `/api/information/preferences`. Edit SOUL/USER one field at a time against the original text you read. For split child files, use the manual workspace write interfaces and review the full before/after content. [Assistant and User Profile](profile-and-settings.md#save-soul-and-user) · [Attachments, files, and approvals](files-and-approvals.md#manage-workspace-files)
 2. **Edit in the client**: a specialized subagent's domain instructions can be edited and saved under 「设置 → Subagent」 (Settings → Subagent). The client has no separate page for assistant instructions, persona, or SMS preferences.
 3. **Ask the assistant in chat**: ask the main assistant to inspect or propose updates via `instructions` or `subagent`.
 

@@ -48,7 +48,7 @@ Pi Muse 只有一个助手，可以同时保留多条对话。客户端冷启动
 
 ## 助手指令与技能 {#session-rules-and-skills}
 
-助手指令、技能开关、身份资料、长期记忆都是服务端全局内容，由所有会话共享。客户端当前没有助手指令页和技能开关页：助手指令通过 `GET`/`PUT /api/assistant/instructions` 读写，技能清单与启用选择通过 `/api/assistant/skills` 读写，字段与错误以运行实例的 `/docs` 为准。读取后可整体替换保存，最后一次成功保存从所有会话的下一轮起生效；单文件保存上限 20,000 字符，保存空内容可清空；如需拆分管理，可在文件最顶部使用 YAML Frontmatter `include:` 引用其他工作区文本，详见[指令与提示词](instructions.md)。
+助手指令、技能开关、身份资料、长期记忆由所有会话共享。在 Web 联调台打开设置即可编辑助手指令。如果编辑期间服务端原文已变更，页面会保留草稿并展示当前原文。核对并确认当前版本后，再点击保存。接口 `PATCH /api/assistant/instructions` 支持按版本保存。保存从所有会话的下一轮起生效，单文件上限 20,000 字符，保存空内容可清空。技能设置通过 `/api/assistant/skills` 读取和保存。接口及 `include:` 用法见[指令与提示词](instructions.md)。
 
 可以在客户端直接编辑的是专职 Subagent 的领域指令：在「设置 → Subagent」中打开对应 Subagent，查看内置提示词与工具清单，编辑其 `AGENTS.md` 并保存，并为它按需勾选可用的 MCP 服务。短信领域偏好保存在 `subagents/sms/AGENTS.md`，同样支持顶部 `include:` 引用。
 

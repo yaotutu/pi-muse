@@ -48,7 +48,9 @@ export const SettingsView = () => {
   const [profile, setProfile] = useState<{ original: ProfileDto; draft: ProfileDto } | null>(null);
   const [profileBusy, setProfileBusy] = useState<ProfileField | null>(null);
   const [profileConflicts, setProfileConflicts] = useState<Partial<Record<ProfileField, { current?: string; unknownSave: boolean }>>>({});
-  const [instructions, setInstructions] = useState("");
+  const [instructions, setInstructions] = useState<{ original: string; draft: string } | null>(null);
+  const [instructionsBusy, setInstructionsBusy] = useState(false);
+  const [instructionsReview, setInstructionsReview] = useState<{ current?: string; unknownSave: boolean } | null>(null);
   const [dreamOverview, setDreamOverview] = useState<DreamOverviewDto | null>(null);
   const [pendingTargets, setPendingTargets] = useState<
     Record<string, "user" | "soul" | "instructions" | "memory">
@@ -131,13 +133,54 @@ export const SettingsView = () => {
     }
   };
 
+  const readInstructionsReview = async (unknownSave: boolean) => {
+    setInstructionsBusy(true);
+    setInstructionsReview({ unknownSave });
+    try {
+      const { instructions: current } = await getAssistantInstructions();
+      setInstructionsReview({ current, unknownSave });
+    } catch (error) {
+      flash(error instanceof Error ? error.message : "无法读取当前助手指令");
+    } finally {
+      setInstructionsBusy(false);
+    }
+  };
+
+  const persistInstructions = async () => {
+    if (!instructions || instructionsBusy || instructionsReview) return;
+    setInstructionsBusy(true);
+    try {
+      await saveAssistantInstructions(instructions.draft, instructions.original);
+      setInstructions((state) => state && ({ ...state, original: instructions.draft }));
+      flash("助手指令已保存，下一轮对话生效");
+    } catch (error) {
+      if (error instanceof ApiError && error.status === 409) {
+        await readInstructionsReview(false);
+      } else if (!(error instanceof ApiError) || error.status >= 500) {
+        await readInstructionsReview(true);
+      } else {
+        flash(error.message);
+      }
+    } finally {
+      setInstructionsBusy(false);
+    }
+  };
+
+  const loadInstructions = () => {
+    setInstructionsBusy(true);
+    void getAssistantInstructions().then(
+      ({ instructions: current }) => setInstructions((state) => state ?? { original: current, draft: current }),
+      (e: Error) => flash(e.message),
+    ).finally(() => setInstructionsBusy(false));
+  };
+
   const reload = () => {
     void getSessionSnapshot().then((data) => {
       setIdentity(data.identity);
     });
     reloadMemories();
     void getProfile().then((data) => setProfile({ original: data, draft: data }), (e: Error) => flash(e.message));
-    void getAssistantInstructions().then((data) => setInstructions(data.instructions));
+    loadInstructions();
     void getDreamOverview().then(setDreamOverview);
 
   };
@@ -199,8 +242,34 @@ export const SettingsView = () => {
         <section className="rounded-2xl border border-stone-200 bg-white p-5 space-y-3">
           <h2>助手指令</h2>
           <p className="text-xs">所有会话从下一轮起使用已保存的指令。</p>
-          <textarea className="w-full border p-2" rows={8} value={instructions} onChange={(e) => setInstructions(e.target.value)} />
-          <button onClick={() => void saveAssistantInstructions(instructions).then(() => flash("已保存"), (e: Error) => flash(e.message))}>保存指令</button>
+          {instructions && (
+            <textarea aria-label="助手指令草稿" className="w-full border p-2" rows={8} value={instructions.draft}
+              onChange={(e) => setInstructions({ ...instructions, draft: e.target.value })} />
+          )}
+          {instructionsReview && (
+            <div className="space-y-2 rounded border border-amber-300 p-3 text-sm" role="region" aria-label="核对助手指令">
+              <p role="status">{instructionsReview.unknownSave ? "保存结果未确认。" : "助手指令已在别处更新。"}请核对服务端原文，草稿已保留。</p>
+              {instructionsReview.current === undefined ? (
+                <button disabled={instructionsBusy} onClick={() => void readInstructionsReview(instructionsReview.unknownSave)}>重新读取原文</button>
+              ) : (
+                <>
+                  <p>服务端当前原文</p>
+                  <pre className="whitespace-pre-wrap break-words">{instructionsReview.current || "（空）"}</pre>
+                  <button disabled={instructionsBusy} onClick={() => {
+                    const current = instructionsReview.current;
+                    if (current === undefined) return;
+                    setInstructions((state) => state && ({ ...state, original: current }));
+                    setInstructionsReview(null);
+                  }}>已核对，继续编辑草稿</button>
+                </>
+              )}
+            </div>
+          )}
+          {instructions ? (
+            <button disabled={instructionsBusy || !!instructionsReview} className="disabled:opacity-50" onClick={() => void persistInstructions()}>保存指令</button>
+          ) : (
+            <button disabled={instructionsBusy} onClick={loadInstructions}>读取指令</button>
+          )}
         </section>
         {dreamOverview && (
           <section className="rounded-2xl border border-stone-200 bg-white p-5 space-y-3">

@@ -239,6 +239,10 @@ Pi Muse 是**单进程、单用户、单一助手身份、多会话上下文、�
 
 应用在内存中展示当前连接的健康数据。健康聊天引用的 `kind` 为 `health_record`，预览与详情按记录 ID 回读，记录已删除时提示不可用。连接变更时清除旧连接的读取结果。记录详情和列表返回 `version`；修改记录时将编辑起点的 `version` 作为 PATCH 请求的 `expectedVersion`。遇到 `409 HEALTH_RECORD_CONFLICT` 时不自动重试或替换草稿，请保留改动并引导用户查看最新记录。写入结果未确认时，先读取最新状态再决定下一步。接入端日志与通知只使用必要的状态和标识信息。
 
+### 助手指令编辑（`rich-ui`）
+
+从 `GET /api/assistant/instructions` 读取并保留完整原文。用 `PATCH /api/assistant/instructions` 提交新 `instructions` 和原始 `expectedInstructions`，保存成功后沿用包含 `instructions` 与 `includes` 的响应结构。收到 `409 INSTRUCTIONS_VERSION_CONFLICT` 时保留草稿并回读当前原文，用户核对后可再次手动保存。写入结果不明确时也先回读，禁止自动重试。已有 `PUT` 继续支持无条件整份替换。
+
 ### 6.6 其他可选领域与通用规则
 
 - **定时任务（`/api/jobs*`，`rich-ui` / `webhook`）**：

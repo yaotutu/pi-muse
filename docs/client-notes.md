@@ -36,6 +36,13 @@
 
 ## 变更与须知记录
 
+### 2026-12-01 — 助手指令支持按版本保存
+
+- **影响端形态**：`rich-ui`，其他端按需接入。
+- **类型**：`feature`
+- **契约入口**：`/docs` 的「助手设置」分组，`PATCH /api/assistant/instructions`。
+- **接入端注意**：请求发送新 `instructions` 和上次读取的原文 `expectedInstructions`。收到 `409 INSTRUCTIONS_VERSION_CONFLICT` 时保留草稿，回读并展示当前原文，由用户核对后再提交。既有 `PUT` 继续无条件整份替换。
+
 ### 2026-12-01 — SOUL / USER 支持按版本单段保存
 
 - **影响端形态**：`rich-ui`，其他端按需接入。

@@ -16,7 +16,7 @@ Pi Muse 使用统一的三层结构组装模型上下文：服务端内置系统
 
 | 文档路径（相对 `workspace/`） | 作用范围 | 主要编辑入口 | 生效时机与上限 |
 | --- | --- | --- | --- |
-| `assistant/AGENTS.md` | 所有聊天会话共享的助手指令 | `GET`/`PUT /api/assistant/instructions`；聊天中的 `instructions` 工具；模型 `write` / `edit`（直接落盘） | 下一轮聊天起生效；单文件保存上限 20,000 字符；空串清空 |
+| `assistant/AGENTS.md` | 所有聊天会话共享的助手指令 | `GET`/`PATCH`/`PUT /api/assistant/instructions`；聊天中的 `instructions` 工具；模型 `write` / `edit`（直接落盘） | 下一轮聊天起生效；单文件保存上限 20,000 字符；空串清空 |
 | `assistant/SOUL.md` | 助手性格、表达风格与人设定位 | `GET` / `PATCH /api/profile`；模型 `write` / `edit`（直接落盘） | 下一轮聊天起全局生效；单文件保存上限 20,000 字符；空串清空 |
 | `assistant/USER.md` | 你的个人背景、称呼与长期偏好 | `GET` / `PATCH /api/profile`；模型 `write` / `edit`（直接落盘） | 下一轮聊天起全局生效；单文件保存上限 20,000 字符；空串清空 |
 | `subagents/sms/AGENTS.md` | 短信/信息后台过滤与通知判断规则 | 客户端「设置 → Subagent」编辑短信领域指令；`GET`/`PUT /api/information/preferences`；聊天中的 `subagent` | 下一次短信分析批次起生效；单文件保存上限 20,000 字符 |
@@ -85,7 +85,7 @@ include: [./bank.md, ./快递规则.md]
 
 ## 编辑方式与安全边界 {#editing-and-boundaries}
 
-1. 助手指令和短信偏好分别通过 `/api/assistant/instructions` 和 `/api/information/preferences` 读写。SOUL/USER 按读取时的原文逐段保存。拆分出来的子文件走工作区手动写入接口，确认前核对完整前后内容。[助手与用户资料](profile-and-settings.md#save-soul-and-user) · [附件、文件与审批](files-and-approvals.md#manage-workspace-files)
+1. 通过 `GET /api/assistant/instructions` 读取原文，再用 `PATCH` 发送编辑后的 `instructions` 和读取时的 `expectedInstructions`。收到 `409 INSTRUCTIONS_VERSION_CONFLICT` 时保留草稿，重新读取当前原文并核对后再保存。既有 `PUT` 仍可无条件整份替换。短信偏好通过 `/api/information/preferences` 读写。SOUL/USER 按读取时的原文逐段保存。拆分出来的子文件走工作区手动写入接口，确认前核对完整前后内容。[助手与用户资料](profile-and-settings.md#save-soul-and-user) · [附件、文件与审批](files-and-approvals.md#manage-workspace-files)
 2. **客户端编辑**：专职 Subagent 的领域指令可在「设置 → Subagent」中直接编辑并保存；客户端没有助手指令、人设和短信偏好的独立编辑页。
 3. **聊天协作编辑**：在主聊天中要求助手更新助手指令或短信规则，助手通过 `instructions` 或 `subagent` 工具提出修改建议。
 
