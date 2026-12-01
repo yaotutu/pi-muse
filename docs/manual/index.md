@@ -13,7 +13,7 @@
 - [日程、待办与提醒](agenda.md)：在「日程」页管理日历安排、待办、截止时间与提醒，或让助手在聊天里记录事项。
 - [健康](health.md)：管理健康档案、日常记录、症状和慢性状况。
 - [记忆与 Dream](memory-and-dream.md)：管理长期记忆、配置整理并处理待决建议。
-- [资料与设置](profile-and-settings.md)：管理外观、连接、MCP 服务、Subagent、短信同步与应用更新，查看助手资料与形象的服务端入口。
+- [资料与设置](profile-and-settings.md)：管理外观、连接、MCP 服务、Subagent、短信同步与应用更新，查找编辑助手与用户资料及管理助手形象的入口。
 - [核心能力](usage.md)：查看任务、目标、记忆、浏览器与数据边界概览。
 - [配置说明](configuration.md)：查询服务端配置字段和数据目录。
 - [真实浏览器](browser.md)：使用带 GUI 的真实 Chrome、手机端 `/browser` 操控与精简 Docker 部署。

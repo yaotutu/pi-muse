@@ -22,7 +22,7 @@ Settings groups these entries under 「应用与连接」 (App and connection) a
 | 短信同步 (SMS sync) | [Sync new SMS or import SMS history](conversations-and-agents.md#background-services), where supported by the device |
 | 应用更新 (App updates) | [Check for and install Android updates](#android-updates) |
 
-The client has no management page for assistant profile, long-term memory, Dream, or assistant companions; that content stays on the server, with entries described in [Assistant and User Profile](#assistant-and-user-profile) and [Assistant companions](#assistant-companions).
+For the Web workbench and API entry points, see [Assistant and User Profile](#assistant-and-user-profile), [Memory and Dream](memory-and-dream.md), and [Assistant companions](#assistant-companions).
 
 ## Manage MCP servers {#manage-mcp-servers}
 
@@ -36,12 +36,12 @@ If a save or other action times out or loses its connection, Android reads the c
 
 ## Assistant and User Profile {#assistant-and-user-profile}
 
-The client currently has no assistant profile page. The assistant name, tone, persona, and user profile stay on the server and are maintained through these interfaces:
+In the Web workbench, open **设置 → 人设文件（SOUL / USER）** (Settings → Persona files). Assistant name, tone, persona, and user profile are stored on the server.
 
 | Content | Interface |
 | --- | --- |
 | Assistant name, tone, avatar identifier | `GET`/`POST /api/identity` |
-| SOUL / USER persona and user profile | `GET`/`PUT /api/profile` |
+| SOUL / USER persona and user profile | `GET` / `PATCH /api/profile` |
 
 Assistant and user profiles are global and shared by every session. A save takes effect from the next turn and does not rewrite existing history.
 
@@ -54,12 +54,13 @@ The name and tone are global and take effect from the next turn without rewritin
 
 ### Save SOUL and USER {#save-soul-and-user}
 
-1. In `SOUL`, describe the personality and working style you want the assistant to have; in `USER`, describe the background and preferences you want the assistant to know.
-2. Each text is limited to 20,000 characters and may be left empty. Both support top-of-file YAML Frontmatter `include:` references to split plain-text files inside the workspace (the read/write interfaces keep the raw text and expand references right before model injection; see [Instructions and prompts](instructions.md#frontmatter-include)). The two fields are submitted as one profile save; clearing one field and saving clears that section.
+1. In `SOUL`, describe the personality and working style you want the assistant to have. In `USER`, describe the background and preferences you want the assistant to know.
+2. Save each field separately. In the Web workbench, choose **保存 SOUL** or **保存 USER**. Each text is limited to 20,000 characters. Save an empty field to clear it. Both texts support top-of-file YAML `include:` references. [Instructions and prompts](instructions.md#frontmatter-include)
+3. If the server text has changed, the Web workbench keeps your draft and shows the current server text. Compare the two, edit the draft as needed, then choose **保存草稿** (Save draft) to submit it against the version you reviewed. If a save result is unknown, read the server text before saving again.
 
-The SOUL/USER request saves the two texts in order, so in an extreme case one section may be saved while the other fails. If a save fails or its result is unknown, keep the draft, refresh and compare first, and only then save explicitly again.
+API clients read the raw text with `GET /api/profile` and send a single field with `PATCH /api/profile`, using the exact original text as `expectedText`. On `409 PROFILE_VERSION_CONFLICT`, read the current text and let the user review it before resubmitting. The existing `PUT /api/profile` remains available for older clients and saves unconditionally.
 
-Each profile text is governed by its own last successful save; drafts are not merged automatically and there is no version-conflict protection. SOUL/USER enters the global model context afterwards and is sent to the external model service configured on the server; do not put credentials or content you would not share with that service there. These custom instructions cannot widen tool permissions, access scope, or bypass file approval.
+SOUL/USER enters the global model context and is sent to the external model service configured on the server. Keep credentials and private material you would not share with that service out of these fields. Tool permissions and file approval still apply.
 
 ## Assistant companions {#assistant-companions}
 

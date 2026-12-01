@@ -42,7 +42,7 @@ export const createIdentityService = (
       user: await readProfile(profileFiles, "user"),
     };
   },
-  /** Dream 复用同一 profileFiles 入口按读取版本条件写入，冲突时不覆盖用户改动。 */
+  /** HTTP 与 Dream 复用同一 profileFiles 入口按读取版本条件写入，冲突时不覆盖用户改动。 */
   writeIfUnchanged: async (
     which: "soul" | "user",
     content: string,

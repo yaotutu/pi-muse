@@ -430,18 +430,22 @@ export const saveIdentity = async (patch: IdentityDto): Promise<IdentityDto> => 
   return response.json();
 };
 
-export const getProfile = async (): Promise<{ soul: string; user: string }> => {
+export type ProfileDto = { soul: string; user: string };
+export type ProfileField = keyof ProfileDto;
+
+export const getProfile = async (): Promise<ProfileDto> => {
   const response = await request("/api/profile");
   if (!response.ok) throw new ApiError(response.status, "无法加载人设文件");
   return response.json();
 };
 
 export const saveProfile = async (patch: {
-  soul?: string;
-  user?: string;
-}): Promise<{ soul: string; user: string }> => {
+  field: ProfileField;
+  text: string;
+  expectedText: string;
+}): Promise<ProfileDto> => {
   const response = await request("/api/profile", {
-    method: "PUT",
+    method: "PATCH",
     body: JSON.stringify(patch),
   });
   if (!response.ok) throw new ApiError(response.status, "保存失败");

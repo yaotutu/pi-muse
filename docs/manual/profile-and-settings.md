@@ -22,7 +22,7 @@
 | 短信同步 | [同步新短信或导入历史短信](conversations-and-agents.md#background-services)，取决于设备支持 |
 | 应用更新 | [检查并安装 Android 更新](#android-updates) |
 
-客户端当前没有助手资料、长期记忆、Dream 和助手形象的管理页；这些内容保留在服务端，入口见[助手与用户资料](#assistant-and-user-profile)和[助手形象](#assistant-companions)。
+网页工作台与服务端入口见[助手与用户资料](#assistant-and-user-profile)、[记忆与 Dream](memory-and-dream.md)和[助手形象](#assistant-companions)。
 
 ## 管理 MCP 服务 {#manage-mcp-servers}
 
@@ -36,12 +36,12 @@ MCP 工具的执行不会再弹出 Pi Muse 审批，请只启用你信任的服�
 
 ## 助手与用户资料 {#assistant-and-user-profile}
 
-客户端当前没有助手资料页。助手名字与语气、人设与用户资料保留在服务端，按下面的接口维护：
+在网页工作台打开「设置 → 人设文件（SOUL / USER）」编辑人设与用户资料。助手名字、语气、人设与用户资料均保存在服务端。
 
 | 内容 | 接口 |
 | --- | --- |
 | 助手名字、语气、形象标识 | `GET`/`POST /api/identity` |
-| SOUL / USER 人设与用户资料 | `GET`/`PUT /api/profile` |
+| SOUL / USER 人设与用户资料 | `GET` / `PATCH /api/profile` |
 
 助手与用户资料是全局内容，所有会话共用；保存后从下一轮对话开始生效，不修改已生成历史。
 
@@ -54,12 +54,13 @@ MCP 工具的执行不会再弹出 Pi Muse 审批，请只启用你信任的服�
 
 ### 保存人设与资料 {#save-soul-and-user}
 
-1. 在 `SOUL` 中填写希望助手具备的性格与工作方式；在 `USER` 中填写希望助手了解的背景与偏好。
-2. 两段文本各最多 20000 字符，可以留空，也均支持通过顶部 YAML Frontmatter `include:` 引用工作区内的纯文本拆分文件（读写接口保留原文，注入模型前实时展开，详见[指令与提示词](instructions.md#frontmatter-include)）。提交时两个字段作为同一次资料保存；把某一段清空并保存即清空该段。
+1. 在 `SOUL` 中填写希望助手具备的性格与工作方式，在 `USER` 中填写希望助手了解的背景与偏好。
+2. 两段分别保存。在网页工作台点击「保存 SOUL」或「保存 USER」。每段最多 20,000 字符，保存空串即可清空该段。两段都支持顶部 YAML `include:` 引用。[指令与提示词](instructions.md#frontmatter-include)
+3. 如果服务器内容已变更，网页工作台会保留草稿并显示当前原文。比较两份内容，按需修改草稿，再点「保存草稿」，以刚核对的原文为版本提交。保存结果未明时，先回读核对，再决定是否保存。
 
-SOUL/USER 请求内部按顺序保存两段文本，极端情况下可能一段已保存而另一段失败；保存失败或结果未明时保留草稿，先刷新核对，再决定是否显式重新保存。
+接口调用方通过 `GET /api/profile` 读取原文，用 `PATCH /api/profile` 单段提交，并将读取时的原文原样传入 `expectedText`。收到 `409 PROFILE_VERSION_CONFLICT` 后回读当前原文，由用户核对后再提交。旧客户端仍可使用 `PUT /api/profile` 无条件保存。
 
-每段资料内容以自身最后一次成功保存为准，客户端不自动合并不同草稿，也不提供版本冲突保护。SOUL/USER 会进入后续全局模型上下文并发送给服务端配置的外部模型服务；不要填写凭据或不愿提供给该服务的内容。这些自定义指令不能扩大工具权限、访问范围或绕过文件审批。
+SOUL/USER 会进入全局模型上下文并发送给服务端配置的外部模型服务。请避免填写凭据或不愿提供给该服务的内容。工具权限和文件审批仍然适用。
 
 ## 助手形象 {#assistant-companions}
 

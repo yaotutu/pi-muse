@@ -947,6 +947,18 @@ test("docs: live GET responses parse against registry schemas (no drift)", async
   const profile = await service.app.request("/api/profile", { headers });
   const profileEndpoint = endpoints.find((e) => e.path === "/api/profile" && e.method === "get")!;
   assert.ok(profileEndpoint.response.safeParse(await profile.json()).success, "profile response drifted");
+  const patchEndpoint = endpoints.find((e) => e.path === "/api/profile" && e.method === "patch")!;
+  const patchProfile = (expectedText: string) => service.app.request("/api/profile", {
+    headers,
+    method: "PATCH",
+    body: JSON.stringify({ field: "soul", text: "docs example", expectedText }),
+  });
+  const savedProfile = await patchProfile("");
+  assert.equal(savedProfile.status, 200);
+  assert.ok(patchEndpoint.response.safeParse(await savedProfile.json()).success);
+  const staleProfile = await patchProfile("");
+  assert.equal(staleProfile.status, 409);
+  assert.ok(patchEndpoint.errorResponses?.[409]?.schema.safeParse(await staleProfile.json()).success);
   await writeFile(join(dataDir, "workspace", "docs-file.txt"), "docs");
   const workspaceList = await service.app.request("/api/workspace/files", { headers });
   assert.equal(workspaceList.status, 200);

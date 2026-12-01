@@ -1,4 +1,4 @@
-import { saveProfileSchema, profileResponse } from "./schemas.js";
+import { patchProfileSchema, profileResponse, profileVersionConflictResponse, saveProfileSchema } from "./schemas.js";
 import { workspaceEvents, WORKSPACE_SSE_DESCRIPTION } from "./workspace-events-contract.js";
 import * as files from "./workspace-files-contract.js";
 import { z } from "zod";
@@ -70,7 +70,7 @@ export const profileEndpoints: EndpointSpec[] = [
   {
     operationId: "getProfile",
     method: "get", path: "/api/profile", tag: "人设", summary: "读取 SOUL/USER 人设文本",
-    hint: "读取全局 workspace/assistant/SOUL.md（助手灵魂与人设定位）与 workspace/assistant/USER.md（用户画像与背景偏好）的原始文本内容；未设置或文件不存在时对应字段返回空串，不创建任何文件。两者均支持在文件最顶部使用 YAML frontmatter `include:` 引用同工作区内相对路径纯文本文件（模型注入前实时展开，缺失文件静默跳过，本接口仍返回原始文本）。如需编辑人设，通过 PUT /api/profile 保存。",
+    hint: "读取全局 workspace/assistant/SOUL.md（助手灵魂与人设定位）与 workspace/assistant/USER.md（用户画像与背景偏好）的原始文本内容；未设置或文件不存在时对应字段返回空串，不创建任何文件。两者均支持在文件最顶部使用 YAML frontmatter `include:` 引用同工作区内相对路径纯文本文件（模型注入前实时展开，缺失文件静默跳过，本接口仍返回原始文本）。如需编辑人设，通过 PATCH /api/profile 按读取版本保存。",
     auth: true, response: profileResponse,
   },
   {
@@ -78,6 +78,15 @@ export const profileEndpoints: EndpointSpec[] = [
     method: "put", path: "/api/profile", tag: "人设", summary: "保存 SOUL/USER 人设",
     hint: "原样保存（含顶部 YAML frontmatter `include:` 引用），下一轮对话注入前自动展开可用引用（缺失引用不影响保存或运行）；传空串等于清空该段人设。",
     auth: true, request: saveProfileSchema, response: profileResponse,
+  },
+  {
+    operationId: "patchProfile",
+    method: "patch", path: "/api/profile", tag: "人设", summary: "按版本保存单个人设文件",
+    hint: "仅保存 field 指定的文件。expectedText 必须与当前原文逐字符相同；不一致时返回 409。空串可清空内容，保存从下一轮对话生效。",
+    auth: true, request: patchProfileSchema, response: profileResponse,
+    errorResponses: {
+      409: { description: "人设版本已变更，请重新读取并核对当前原文", schema: profileVersionConflictResponse },
+    },
   },
 ];
 

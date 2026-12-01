@@ -342,6 +342,51 @@ test("workspace managed Markdown and settings endpoints read and replace the sam
   }
 });
 
+test("profile PATCH compares exact text and serializes with existing profile writers", async (t) => {
+  const { service, headers } = await openService(t);
+  const path = "/api/profile";
+  const patch = (body: unknown) => request(service, path, {
+    headers, method: "PATCH", body: JSON.stringify(body),
+  });
+  const readProfile = async () => (await request(service, path, { headers })).json();
+  const soul = "  助手\r\n\n";
+  const user = "原稿\n";
+  const legacy = await request(service, path, {
+    headers, method: "PUT", body: jsonBody({ soul, user }),
+  });
+  assert.equal(legacy.status, 200);
+  assert.deepEqual(await legacy.json(), { soul, user });
+
+  const edit = { field: "soul", text: "草稿", expectedText: soul };
+  for (const body of [
+    { ...edit, user: "额外字段" },
+    { ...edit, field: "instructions" },
+    { field: "soul", text: "草稿" },
+    { ...edit, expectedText: null },
+    { ...edit, text: "非法\0文本" },
+    { ...edit, text: "a".repeat(20_001) },
+  ]) assert.equal((await patch(body)).status, 400);
+  assert.deepEqual(await readProfile(), { soul, user });
+
+  const stale = await patch({ ...edit, expectedText: soul.trim() });
+  assert.equal(stale.status, 409);
+  assert.equal((await stale.json()).code, "PROFILE_VERSION_CONFLICT");
+  const concurrent = await Promise.all([patch(edit), patch({ ...edit, text: "另一份草稿" })]);
+  assert.deepEqual(concurrent.map((response) => response.status).sort(), [200, 409]);
+  const updated = (await concurrent.find((response) => response.ok)!.json()).soul;
+  assert.ok([edit.text, "另一份草稿"].includes(updated));
+  assert.deepEqual(await readProfile(), { soul: updated, user });
+
+  const manual = request(service, "/api/workspace/files/text", {
+    headers, method: "PUT", body: jsonBody({ path: "assistant/USER.md", content: "文件修改", confirmed: true }),
+  });
+  assert.equal((await manual).status, 200);
+  assert.equal((await patch({ field: "user", text: "", expectedText: user })).status, 409);
+  const cleared = await patch({ field: "user", text: "", expectedText: "文件修改" });
+  assert.equal(cleared.status, 200);
+  assert.deepEqual(await cleared.json(), { soul: updated, user: "" });
+});
+
 test("assistant instructions model update saves directly to assistant/AGENTS.md without approval", async (t) => {
   const { service, headers } = await openService(t);
   const root = service.layout.workspaceDir;

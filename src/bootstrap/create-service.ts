@@ -137,8 +137,8 @@ export const createService = async (rawConfig: Config, options: {
   const identity = capabilities.identity.createService(identityRepository, {
     // SOUL/USER 文件实现放 storage adapter；空内容写空文件（等于清空人设）。
     read: (which) => readProfileFile(which === "soul" ? layout.soulFile : layout.userFile, layout.workspaceDir),
-    write: (which, content) =>
-      writeProfileFile(which === "soul" ? layout.soulFile : layout.userFile, content, undefined, layout.workspaceDir),
+    write: (which, content, expected) =>
+      writeProfileFile(which === "soul" ? layout.soulFile : layout.userFile, content, expected, layout.workspaceDir),
   });
   const memory = capabilities.memory.createService(memoryRepository, identity);
   const scheduledRunRepository = createScheduledRunRepository(mainDatabase);

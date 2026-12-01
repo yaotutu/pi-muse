@@ -19,6 +19,8 @@ import {
   type DreamOverviewDto,
   type IdentityDto,
   type MemoryDto,
+  type ProfileDto,
+  type ProfileField,
 } from "../lib/api";
 
 const TONES: { value: string; label: string }[] = [
@@ -43,7 +45,9 @@ export const SettingsView = () => {
   const [editing, setEditing] = useState<{ original: MemoryDto; text: string } | null>(null);
   const [memoryBusy, setMemoryBusy] = useState(false);
   const [memoryConflict, setMemoryConflict] = useState<{ id: string; latest?: MemoryDto; readError?: string } | null>(null);
-  const [profile, setProfile] = useState<{ soul: string; user: string } | null>(null);
+  const [profile, setProfile] = useState<{ original: ProfileDto; draft: ProfileDto } | null>(null);
+  const [profileBusy, setProfileBusy] = useState<ProfileField | null>(null);
+  const [profileConflicts, setProfileConflicts] = useState<Partial<Record<ProfileField, { current?: string; unknownSave: boolean }>>>({});
   const [instructions, setInstructions] = useState("");
   const [dreamOverview, setDreamOverview] = useState<DreamOverviewDto | null>(null);
   const [pendingTargets, setPendingTargets] = useState<
@@ -90,12 +94,49 @@ export const SettingsView = () => {
     }
   };
 
+  const readProfileConflict = async (field: ProfileField, unknownSave = false) => {
+    setProfileConflicts((previous) => ({ ...previous, [field]: { unknownSave } }));
+    try {
+      const current = (await getProfile())[field];
+      setProfileConflicts((previous) => ({ ...previous, [field]: { current, unknownSave } }));
+    } catch (error) {
+      flash(error instanceof Error ? error.message : "无法读取当前人设");
+    }
+  };
+
+  const persistProfile = async (field: ProfileField) => {
+    if (!profile || profileBusy) return;
+    const conflict = profileConflicts[field];
+    setProfileBusy(field);
+    try {
+      if (conflict && conflict.current === undefined) {
+        await readProfileConflict(field, conflict.unknownSave);
+        return;
+      }
+      const text = profile.draft[field];
+      await saveProfile({ field, text, expectedText: conflict?.current ?? profile.original[field] });
+      setProfile((state) => state && ({ ...state, original: { ...state.original, [field]: text } }));
+      setProfileConflicts((previous) => ({ ...previous, [field]: undefined }));
+      flash("人设已保存，下一轮对话生效");
+    } catch (error) {
+      if (error instanceof ApiError && error.status === 409) {
+        await readProfileConflict(field);
+      } else if (!(error instanceof ApiError) || error.status >= 500) {
+        await readProfileConflict(field, true);
+      } else {
+        flash(error instanceof Error ? error.message : "保存失败");
+      }
+    } finally {
+      setProfileBusy(null);
+    }
+  };
+
   const reload = () => {
     void getSessionSnapshot().then((data) => {
       setIdentity(data.identity);
     });
     reloadMemories();
-    void getProfile().then(setProfile);
+    void getProfile().then((data) => setProfile({ original: data, draft: data }), (e: Error) => flash(e.message));
     void getAssistantInstructions().then((data) => setInstructions(data.instructions));
     void getDreamOverview().then(setDreamOverview);
 
@@ -355,28 +396,43 @@ export const SettingsView = () => {
                 { key: "soul", label: "SOUL.md（助手性格）" },
                 { key: "user", label: "USER.md（用户画像）" },
               ] as const
-            ).map(({ key, label }) => (
-              <div key={key} className="mt-3">
-                <label className="text-xs font-medium text-stone-500">{label}</label>
-                <textarea
-                  value={profile[key]}
-                  onChange={(e) => setProfile({ ...profile, [key]: e.target.value })}
-                  rows={6}
-                  className="mt-1 w-full resize-y rounded-lg border border-stone-300 px-3 py-2 font-mono text-xs leading-relaxed outline-none focus:border-stone-500"
-                />
-              </div>
-            ))}
-            <button
-              onClick={() =>
-                void saveProfile(profile).then(
-                  () => flash("人设已保存，下一轮对话生效"),
-                  (e: Error) => flash(e.message),
-                )
-              }
-              className="mt-3 rounded-lg bg-stone-800 px-4 py-1.5 text-sm font-medium text-white hover:bg-stone-700"
-            >
-              保存人设
-            </button>
+            ).map(({ key, label }) => {
+              const conflict = profileConflicts[key];
+              return (
+                <div key={key} className="mt-3">
+                  <label htmlFor={`profile-${key}`} className="text-xs font-medium text-stone-500">{label}</label>
+                  <textarea
+                    id={`profile-${key}`}
+                    value={profile.draft[key]}
+                    onChange={(e) => {
+                      const text = e.target.value;
+                      setProfile((state) => state && ({ ...state, draft: { ...state.draft, [key]: text } }));
+                    }}
+                    rows={6}
+                    className="mt-1 w-full resize-y rounded-lg border border-stone-300 px-3 py-2 font-mono text-xs leading-relaxed outline-none focus:border-stone-500"
+                  />
+                  {conflict && (
+                    <div role="status" className="mt-2 rounded-lg bg-amber-50 p-3 text-xs text-amber-900">
+                      <p>{conflict.unknownSave ? "保存结果未确认，草稿已保留。" : "服务器内容已变更，草稿已保留。"}</p>
+                      {conflict.current !== undefined && (
+                        <>
+                          <p className="mt-2 font-medium">服务器当前内容</p>
+                          <pre className="max-h-48 overflow-auto whitespace-pre-wrap">{conflict.current || "（空）"}</pre>
+                        </>
+                      )}
+                    </div>
+                  )}
+                  <button
+                    type="button"
+                    disabled={profileBusy !== null || (!conflict && profile.original[key] === profile.draft[key])}
+                    onClick={() => void persistProfile(key)}
+                    className="mt-2 rounded-lg bg-stone-800 px-4 py-1.5 text-sm font-medium text-white hover:bg-stone-700 disabled:opacity-50"
+                  >
+                    {profileBusy === key ? "处理中…" : conflict ? (conflict.current === undefined ? "重新读取服务器内容" : "保存草稿") : `保存 ${key.toUpperCase()}`}
+                  </button>
+                </div>
+              );
+            })}
           </section>
         )}
       </div>
