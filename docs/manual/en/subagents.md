@@ -35,4 +35,6 @@ The Agenda Assistant has a fixed tool set (item search, create, update, reminder
 
 To edit explicit SMS rules, edit the SMS domain instructions under 「设置 → Subagent」 (Settings → Subagent), read and write `subagents/sms/AGENTS.md` through `/api/information/preferences`, or ask the assistant in chat to propose an update.
 
+On Android, open More → Subagents → SMS assistant and expand the behavioral habits section to view the full text, add, edit, or confirm deletion of a habit. Manually saved habits apply to subsequent SMS analysis.
+
 If a settings request times out or loses its connection, Android reloads the current Subagent. An instruction draft stays in the editor if it differs from the saved text.
