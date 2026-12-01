@@ -62,4 +62,4 @@ When deleting a session, choose whether to delete its scheduled jobs or move the
 
 ## Schedule sources
 
-Open Tasks on Web or Settings → Scheduled tasks on Android to see workspace schedules. You can edit user-created tasks and change agenda reminders through their agenda item. System schedules are read-only. Session details shows user tasks owned by that conversation.
+Open Tasks on Web or More → Scheduled tasks on Android to see workspace schedules. You can edit user-created tasks and change agenda reminders through their agenda item. System schedules are read-only. Session details shows user tasks owned by that conversation.
