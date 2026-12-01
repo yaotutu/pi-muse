@@ -6,8 +6,6 @@ Memory, SOUL/USER, assistant instructions, and Dream are global instance resourc
 
 Connect to an accessible matching server. Browsing/managing memory does not require a model; Dream requires a configured external model.
 
-The client has no memory page and no Dream page: memories are read and written through the `/api/memories` endpoints, and Dream through the `/api/dream` endpoints. See the running instance's `/docs` for fields and errors.
-
 ## Manage long-term memories {#manage-long-term-memories}
 
 On Android, open More → Assistant → Memory to search, add, view, edit, or delete memories. If the entry changed on the server, review its latest content before continuing.
@@ -41,7 +39,7 @@ Ensure the Dream toggle matches your preference first, then trigger consolidatio
 - partial: some writes/proposals succeeded but an error occurred. The cursor stays unchanged and completed writes are not rolled back.
 - failed: execution failed or startup reconciled an interrupted round. This status alone does not prove that nothing was written earlier.
 
-Extraction uses new messages and bounded overlapping context. User profile, persona, assistant instructions and memory are global. Applying a profile or instruction proposal always requires confirmation, deduplicates and appends onto the raw file (preserving any top-of-file `include:` frontmatter), and compares the version read during confirmation to protect concurrent edits. Automatic memory edits and deletions compare the version read during consolidation and preserve concurrent changes.
+Extraction uses new messages and bounded overlapping context. User profile, persona, assistant instructions and memory are global. Applying a profile or instruction proposal always requires confirmation, deduplicates and appends onto the raw file (preserving any top-of-file `include:` frontmatter), and compares the version read during confirmation to protect concurrent edits. Dream can automatically add memories, but editing or deleting existing memories requires your approval.
 
 Leaving the page or a client timeout does not establish remote cancellation. Read results and target contents before running again. Shutdown cancels active model work; restart marks running records failed without resuming them.
 
@@ -52,6 +50,8 @@ Up to 50 deduplicated pending proposals are kept globally with their source sess
 The source identifies where a proposal came from. Applying changes to a global target affects all sessions. Dismissal only removes the proposal, not chat. Read the list and target after an unknown write rather than automatically resending.
 
 Resolve a pending item with `POST /api/dream/pending/:pendingId`: apply it explicitly or dismiss it. Applying to assistant instructions writes the shared assistant instructions; the source session is only used for provenance.
+
+For an edit or deletion, compare the original with the proposed result. The target is fixed to the original memory. If that memory changed or was deleted, applying returns `409 stale_memory` and leaves the proposal available to dismiss. Check the current memory rather than retrying automatically.
 
 ## Reset and delete effects {#dream-reset-and-delete}
 

@@ -62,7 +62,14 @@ export type DreamDependencies = {
 
 export type DreamOverview = DreamState & { intervalHours: number; running: boolean };
 export type DreamRunResult = { ok: true; state: DreamOverview } | { ok: false; code: "not_found" | "conflict"; message: string };
-export type DreamResolveResult = DreamRunResult;
+export type DreamResolveResult = DreamRunResult | { ok: false; code: "stale_memory"; message: string };
+
+const pendingKey = (item: DreamPending) => {
+  const change = item.memoryChange;
+  return JSON.stringify(change
+    ? [change.op, change.id, change.expectedVersion.text, change.expectedVersion.updatedAt, item.text]
+    : [item.suggestedTarget, item.text]);
+};
 
 /** 固定 2 小时周期（毫秒），写成常量，不支持逐会话自定义间隔。 */
 export const DREAM_INTERVAL_HOURS = 2;
@@ -217,38 +224,25 @@ export const createDreamService = (deps: DreamDependencies) => {
           return { ok: false, code: "not_found", message: "Agent not found" };
         }
 
-        const memoryAtProposal = new Map(memories.map((item) => [item.id, item]));
         const plan = planProposal(proposed.changes, {
-          existingMemoryIds: new Set(memoryAtProposal.keys()),
+          memoryVersions: new Map(memories.map((item) => [item.id, item])),
         });
 
-        // 只有记忆建议可直接写入，助手指令及资料始终经全局待决列表确认。
+        // 只自动新增记忆，已有条目的修改和删除进入待决队列。
         const existingMemoryTexts = new Set(
           memories.map((entry) => entry.text.replace(/\s+/g, " ").trim()),
         );
         for (const item of plan.apply) {
-          if (item.target !== "memory") continue;
+          const normalized = item.text.replace(/\s+/g, " ").trim();
+          if (existingMemoryTexts.has(normalized)) continue;
           try {
-            if (item.op === "add") {
-              const normalized = item.text.replace(/\s+/g, " ").trim();
-              if (existingMemoryTexts.has(normalized)) continue;
-              existingMemoryTexts.add(normalized);
-              await memory.add(item.text, `dream:${sessionId}`);
-              changed.add("memory");
-            } else {
-              const expected = memoryAtProposal.get(item.id);
-              if (!expected) continue;
-              const applied = item.op === "edit"
-                ? await memory.edit(item.id, item.text, expected, { allowAlreadyApplied: true })
-                : await memory.forget(item.id, expected);
-              if (applied) changed.add("memory");
-            }
+            await memory.add(item.text, `dream:${sessionId}`);
+            existingMemoryTexts.add(normalized);
+            changed.add("memory");
           } catch (error) {
-            fail(
-              error instanceof MemoryLimitError || error instanceof MemoryTextError || error instanceof MemoryChangedError
-                ? error.message
-                : "Failed to update long-term memory",
-            );
+            fail(error instanceof MemoryLimitError || error instanceof MemoryTextError
+              ? error.message
+              : "Failed to update long-term memory");
           }
         }
 
@@ -264,12 +258,12 @@ export const createDreamService = (deps: DreamDependencies) => {
 
       const outcome = await repository.update((state) => {
         const seen = new Set(
-          state.pending.map((item) => `${item.suggestedTarget}:${item.text}`),
+          state.pending.map(pendingKey),
         );
         const mergedPending = [...state.pending];
         let pendingFull = false;
         for (const item of addedPending) {
-          const key = `${item.suggestedTarget}:${item.text}`;
+          const key = pendingKey(item);
           if (seen.has(key)) continue;
           if (mergedPending.length >= PENDING_LIMIT) {
             pendingFull = true;
@@ -356,7 +350,16 @@ export const createDreamService = (deps: DreamDependencies) => {
       if (decision.action === "apply") {
         const target = decision.target ?? found.suggestedTarget;
         try {
-          if (target === "user") {
+          if (found.memoryChange) {
+            if (decision.target && decision.target !== "memory") {
+              return { ok: false, code: "conflict", message: "Memory changes can only be applied to the original memory" };
+            }
+            const { op, id, expectedVersion } = found.memoryChange;
+            const applied = op === "edit"
+              ? await memory.edit(id, found.text, expectedVersion)
+              : await memory.forget(id, expectedVersion);
+            if (!applied) throw new MemoryChangedError();
+          } else if (target === "user") {
             const current = await notes.readUser();
             const next = appendNote(current, found.text);
             if (next.length > ASSISTANT_TEXT_LIMIT) {
@@ -388,6 +391,9 @@ export const createDreamService = (deps: DreamDependencies) => {
             await memory.add(found.text, `dream:${sessionId}`, memoryId);
           }
         } catch (error) {
+          if (error instanceof MemoryChangedError) {
+            return { ok: false, code: "stale_memory", message: "Memory changed or was deleted. Review the current memory or dismiss this suggestion." };
+          }
           if (error instanceof MemoryLimitError || error instanceof MemoryTextError) {
             return { ok: false, code: "conflict", message: error.message };
           }

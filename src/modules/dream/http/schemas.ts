@@ -14,21 +14,30 @@ export const resolveDreamPendingSchema = z.object({
     .describe("apply=按选定归属写入对应存储并移除待决项；dismiss=丢弃该建议不写入"),
   target: dreamTargetSchema
     .optional()
-    .describe("apply 时可选改选归属；省略时采用 suggestedTarget"),
+    .describe("追加建议可改选归属；memoryChange 建议固定作用于原记忆，请省略 target"),
 });
 
 export const dreamTargetView = z.enum(["user", "soul", "instructions", "memory"]);
 export const dreamPendingItem = z.object({
   sourceSessionId: z.string().optional().describe("建议来源会话，仅用于溯源。应用时仍写入全局目标"),
   id: z.string().describe("待决建议 ID"),
-  text: z.string().describe("建议保存的纯文本内容"),
+  text: z.string().describe("追加或编辑建议的新文本；删除建议为原记忆文本"),
+  memoryChange: z.object({
+    op: z.enum(["edit", "delete"]),
+    id: z.string().describe("要修改或删除的原记忆 ID"),
+    expectedVersion: z.object({ text: z.string(), updatedAt: z.string() }),
+  }).optional().describe("整理时服务端读取的原记忆版本；用于展示和应用时的严格版本检查"),
   suggestedTarget: dreamTargetView.describe("模型建议归属"),
   reason: z
     .enum(["ambiguous", "global_from_session", "no_purpose"])
     .describe(
-      "未直接落盘的原因：ambiguous=模型不确定归属，global_from_session=会话提出的全局资料或助手指令建议，no_purpose=会话未声明 `## 会话用途`",
+      "未直接落盘的原因：ambiguous=模型不确定归属或既有记忆改动需要审核，global_from_session=会话提出的全局资料或助手指令建议，no_purpose=会话未声明 `## 会话用途`",
     ),
   createdAt: z.string().describe("生成时间（ISO 8601）"),
+});
+export const dreamPendingConflictResponse = z.object({
+  error: z.string(),
+  code: z.enum(["stale_memory", "conflict"]),
 });
 export const dreamRunView = z.object({
   at: z.string().describe("本次整理开始时间（ISO 8601）"),

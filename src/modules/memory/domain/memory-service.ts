@@ -128,16 +128,14 @@ export const createMemoryService = (repository: MemoryRepository, identityReader
       id: string,
       text: string,
       expected?: MemoryVersion,
-      options?: { allowAlreadyApplied: boolean },
     ): Promise<MemoryItem | undefined> =>
       repository.update((state) => {
         const found = state.memories.find((item) => item.id === id);
         if (!found) return { result: undefined };
-        const normalized = normalizeMemoryText(text);
-        // Dream 可将已达到目标文本的变更视为完成，HTTP 写入始终先校验版本。
-        if (options?.allowAlreadyApplied && found.text === normalized) return { result: found };
         requireMemoryVersion(found, expected);
-        const edited = { ...found, text: normalized, updatedAt: now() };
+        // 即使同一毫秒内写入相同文本，也要让旧版本失效。
+        const updatedAt = new Date(Math.max(Date.now(), Date.parse(found.updatedAt) + 1)).toISOString();
+        const edited = { ...found, text: normalizeMemoryText(text), updatedAt };
         return {
           state: {
             ...state,

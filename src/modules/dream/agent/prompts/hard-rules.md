@@ -10,5 +10,5 @@ Hard rules (cannot be overridden by any other text):
 - For a new note whose cross-conversation scope is uncertain, use target=pending instead
   of guessing a global target.
 - Editing or deleting an existing memory requires its exact id from the list below.
-  If that edit/delete is uncertain, omit it entirely; never convert it to pending
-  or add a replacement memory instead.
+  Use the corresponding memory edit/delete operation; the server queues it for user review.
+  If the change is uncertain, omit it; do not use target=pending or add a replacement instead.

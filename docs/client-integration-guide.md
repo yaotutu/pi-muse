@@ -250,6 +250,7 @@ Pi Muse 是**单进程、单用户、单一助手身份、多会话上下文、�
   - 请求必须带上当前 `piSessionId`；若会话已重置，服务端返回 `409`。
 - **长期记忆与 Dream（`/api/memories*`、`/api/dream*`，`rich-ui` / `webhook`）**：
   - 均为实例全局管理。长期记忆上限 500 条（满额返回 `409`）按需被模型检索；Dream 每两小时整理一次对话并产出待决建议（`pending`），调用 `POST /api/dream/pending/:pendingId` 应用（`apply`）或丢弃（`dismiss`）时即使建议来自已删专题会话，也只写入全局目标，绝不借此重建已删会话。
+  - Dream 可自动新增记忆。带 `memoryChange` 的待决项表示既有记忆的修改或删除，展示原文和拟议结果，应用时不传 `target`。`409 stale_memory` 后先回读原记忆及待决列表，不自动重试；仍在队列的建议可忽略。
 - **游标分页通用规范（全端适用）**：
   - 适用于执行记录（`/api/runs`）、审批历史（`/api/approvals`）、信息条目/run（`/api/information/items|runs`）和模型追踪（`/api/traces`）。
   - `cursor` / `nextCursor` 是绑定了当次过滤条件的不透明字符串，翻页时原样回传即可；**只要切换了任何过滤参数，必须清空旧 `cursor` 从第一页重新拉取**，否则会返回 `400`。此类分页不冻结快照，新增项出现在第一页。

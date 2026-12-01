@@ -168,9 +168,16 @@ export const SettingsView = () => {
             <button disabled={runningDream} onClick={() => { setRunningDream(true); void runDream().then(setDreamOverview, (e: Error) => flash(e.message)).finally(() => setRunningDream(false)); }}>{runningDream ? "整理中" : "立即整理"}</button>
             {dreamOverview.lastRun && <p>最近结果：{dreamOverview.lastRun.status} · {dreamOverview.lastRun.processed} 条 {dreamOverview.lastRun.error}</p>}
             {dreamOverview.pending.map((item) => <div className="border p-2" key={item.id}>
-              <p className="whitespace-pre-wrap">{item.text}</p>
-              <select value={pendingTargets[item.id] ?? item.suggestedTarget} onChange={(e) => setPendingTargets({ ...pendingTargets, [item.id]: e.target.value as "user" | "soul" | "instructions" | "memory" })}>{Object.entries(TARGET_LABELS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select>
-              <button onClick={() => void resolveDreamPending(item.id, { action: "apply", target: pendingTargets[item.id] ?? item.suggestedTarget }).then(setDreamOverview, (e: Error) => flash(e.message))}>应用</button>
+              {item.memoryChange ? (
+                <dl>
+                  <dt>修改前</dt>
+                  <dd className="whitespace-pre-wrap">{item.memoryChange.expectedVersion.text}</dd>
+                  <dt>修改后</dt>
+                  <dd className="whitespace-pre-wrap">{item.memoryChange.op === "delete" ? "删除此记忆" : item.text}</dd>
+                </dl>
+              ) : <p className="whitespace-pre-wrap">{item.text}</p>}
+              <select aria-label="建议归属" disabled={Boolean(item.memoryChange)} value={pendingTargets[item.id] ?? item.suggestedTarget} onChange={(e) => setPendingTargets({ ...pendingTargets, [item.id]: e.target.value as "user" | "soul" | "instructions" | "memory" })}>{Object.entries(TARGET_LABELS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select>
+              <button onClick={() => void resolveDreamPending(item.id, { action: "apply", target: item.memoryChange ? undefined : pendingTargets[item.id] ?? item.suggestedTarget }).then(setDreamOverview, (e: Error) => flash(e.message))}>应用</button>
               <button onClick={() => void resolveDreamPending(item.id, { action: "dismiss" }).then(setDreamOverview, (e: Error) => flash(e.message))}>忽略</button>
             </div>)}
           </section>

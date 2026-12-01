@@ -6,7 +6,7 @@ import { test, type TestContext } from "node:test";
 import { createService } from "../support/test-service.js";
 import { createConfig } from "../../src/config/load-config.js";
 import { dreamOverviewResponse } from "../../src/modules/dream/http/schemas.js";
-import { memoriesResponse } from "../../src/modules/memory/http/schemas.js";
+import { memoryItem, memoriesResponse } from "../../src/modules/memory/http/schemas.js";
 import { createFakeModel } from "../support/fake-model.js";
 
 const createFixture = async (t: TestContext) => {
@@ -111,6 +111,53 @@ test("Dream integration: main agent consolidates USER/SOUL/MEMORY, advances curs
   assert.equal(secondRun.status, 200);
   assert.equal(model.requests.length, beforeCalls);
   assert.equal(dreamOverviewResponse.parse(secondRun.body).lastRun?.processed, 0);
+});
+
+test("Dream API reviews memory edits and deletions against the original version", async (t) => {
+  const { json, chat } = await createFixture(t);
+  const add = async (text: string) => memoryItem.parse((await json("/api/memories", "POST", { text })).body);
+  const edit = await add("Original edit");
+  const remove = await add("Original deletion");
+  const missing = await add("Will be removed before review");
+  await chat("main", [
+    `修改记忆:${edit.id}:Proposed edit`,
+    `删除记忆:${remove.id}`,
+    `删除记忆:${missing.id}`,
+    "长期事实:An automatic addition",
+  ].join("\n"), "dream-review");
+  const run = await json("/api/dream/run", "POST", {});
+  assert.equal(run.status, 200);
+  const { pending } = dreamOverviewResponse.parse((await json("/api/dream")).body);
+  const proposal = (id: string) => {
+    const item = pending.find((item) => item.memoryChange?.id === id);
+    assert.ok(item);
+    return item;
+  };
+  const decide = (id: string, action: "apply" | "dismiss") =>
+    json(`/api/dream/pending/${proposal(id).id}`, "POST", { action });
+  assert.equal(pending.length, 3);
+  assert.deepEqual(proposal(edit.id).memoryChange, {
+    id: edit.id, op: "edit", expectedVersion: { text: edit.text, updatedAt: edit.updatedAt },
+  });
+  assert.equal(proposal(edit.id).text, "Proposed edit");
+  assert.equal(proposal(remove.id).text, remove.text);
+  assert.equal((await json(`/api/memories/${edit.id}`)).body.text, edit.text);
+  assert.equal((await json(`/api/memories/${remove.id}`)).status, 200);
+  assert.equal(memoriesResponse.parse((await json("/api/memories?q=automatic")).body).memories.length, 1);
+  assert.equal((await decide(edit.id, "apply")).status, 200);
+  assert.equal((await json(`/api/memories/${edit.id}`)).body.text, "Proposed edit");
+  assert.equal((await decide(remove.id, "apply")).status, 200);
+  assert.equal((await json(`/api/memories/${remove.id}`)).status, 404);
+  assert.equal((await json(`/api/memories/${missing.id}`, "DELETE", {
+    expectedVersion: { text: missing.text, updatedAt: missing.updatedAt },
+  })).status, 200);
+  const stale = await decide(missing.id, "apply");
+  assert.equal(stale.status, 409);
+  assert.equal(stale.body.code, "stale_memory");
+  assert.deepEqual(dreamOverviewResponse.parse((await json("/api/dream")).body).pending, [proposal(missing.id)]);
+  const dismissed = await decide(missing.id, "dismiss");
+  assert.equal(dismissed.status, 200);
+  assert.deepEqual(dreamOverviewResponse.parse(dismissed.body).pending, []);
 });
 
 test("Dream integration: non-main chat holds shared instruction and profile suggestions in pending, and respects failure cursor boundary", async (t) => {

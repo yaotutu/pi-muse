@@ -1,3 +1,5 @@
+import { MEMORY_TEXT_LIMIT } from "../../memory/domain/types.js";
+import type { MemoryVersion } from "../../memory/domain/memory-service.js";
 import type { DreamPending, DreamTarget } from "./types.js";
 
 /**
@@ -54,12 +56,12 @@ export type Rejected = { change: ProposedChange; reason: string };
 
 /** 校验的上下文：当前内容与会话身份，全部来自服务端读取，不来自模型。 */
 export type ProposalContext = {
-  existingMemoryIds: ReadonlySet<string>;
+  memoryVersions: ReadonlyMap<string, MemoryVersion>;
 };
 
 export type ProposalPlan = {
   /** 可以直接写入的变更。 */
-  apply: Extract<ProposedChange, { target: "memory" }>[];
+  apply: Extract<ProposedChange, { target: "memory"; op: "add" }>[];
   /** 需要用户决定的条目，来自模型主动标记或服务端降级。 */
   pending: Omit<DreamPending, "id" | "createdAt">[];
   /** 被服务端拒绝的建议，只进入报告计数，不写入。 */
@@ -84,11 +86,29 @@ export const planProposal = (
       plan.pending.push({ text: change.text, suggestedTarget: change.target, reason: "global_from_session" });
       continue;
     }
-    if (change.op !== "add" && !context.existingMemoryIds.has(change.id)) {
+    if (change.op === "add") {
+      plan.apply.push(change);
+      continue;
+    }
+    const expected = context.memoryVersions.get(change.id);
+    if (!expected) {
       plan.rejected.push({ change, reason: "unknown memory id" });
       continue;
     }
-    plan.apply.push(change);
+    if (change.op === "edit" && change.text.length > MEMORY_TEXT_LIMIT) {
+      plan.rejected.push({ change, reason: "memory text exceeds maximum length" });
+      continue;
+    }
+    plan.pending.push({
+      suggestedTarget: "memory",
+      reason: "ambiguous",
+      text: change.op === "edit" ? change.text : expected.text,
+      memoryChange: {
+        op: change.op,
+        id: change.id,
+        expectedVersion: { text: expected.text, updatedAt: expected.updatedAt },
+      },
+    });
   }
   return plan;
 };

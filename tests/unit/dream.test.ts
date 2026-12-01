@@ -106,7 +106,7 @@ test("proposal planner requires review before modifying shared instructions", ()
 
   // 全局资料和指令需用户确认，不能由整理轮直接写入。
   const plan = planProposal(parsed, {
-    existingMemoryIds: new Set(),
+    memoryVersions: new Map(),
   });
   assert.deepEqual(
     plan.apply.map((c) => c.target),
@@ -149,7 +149,7 @@ test("global Dream system prompts and hard rules load from src/modules/dream/age
   assert.match(rules, /Never save credentials/);
   assert.match(rules, /must use target=pending/);
   assert.match(rules, /Do not copy a local preference or a one-off request to a shared target/);
-  assert.match(rules, /If that edit\/delete is uncertain, omit it entirely/);
+  assert.match(rules, /the server queues it for user review/);
   const input = buildDreamInput(
     {
       summary: "summary-text",
@@ -413,7 +413,7 @@ test("Dream does not overwrite or remove memories edited while a proposal was ru
   const service = createDreamService({
     ...deps,
     propose: async () => {
-      await memory.edit(edit.id, "Keep user edit");
+      await memory.edit(edit.id, "Stale replacement");
       await memory.edit(remove.id, "Keep user replacement");
       return {
         ok: true,
@@ -425,11 +425,45 @@ test("Dream does not overwrite or remove memories edited while a proposal was ru
     },
   });
   await service.runNow();
-  assert.deepEqual((await memory.list()).map((item) => item.text), ["Keep user edit", "Keep user replacement"]);
+  assert.deepEqual((await memory.list()).map((item) => item.text), ["Stale replacement", "Keep user replacement"]);
   const state = await repository.read();
-  assert.equal(state.cursors.main, undefined);
-  assert.equal(state.lastRun?.status, "failed");
-  assert.match(state.lastRun?.error ?? "", /memory.*changed/i);
+  assert.equal(state.cursors.main, "m-1");
+  assert.deepEqual(state.lastRun?.changed, []);
+  assert.deepEqual(state.pending.map((item) => item.memoryChange), [
+    { op: "edit", id: edit.id, expectedVersion: { text: edit.text, updatedAt: edit.updatedAt } },
+    { op: "delete", id: remove.id, expectedVersion: { text: remove.text, updatedAt: remove.updatedAt } },
+  ]);
+  for (const pending of state.pending) {
+    const result = await service.resolvePending(pending.id, { action: "apply" });
+    assert.equal(!result.ok && result.code, "stale_memory");
+  }
+  assert.deepEqual((await repository.read()).pending, state.pending);
+  assert.equal((await service.resolvePending(state.pending[0]!.id, { action: "dismiss" })).ok, true);
+});
+
+test("retrying a Dream edit after pending removal fails preserves the new version", async (t) => {
+  const id = "existing";
+  const { deps, repository, memory, service } = await setupDreamRun(t, [
+    { target: "memory", op: "edit", id, text: "Same text", source: "m-1" },
+  ]);
+  const original = await memory.add("Same text", "user", id);
+  await service.runNow();
+  const [pending] = (await repository.read()).pending;
+  assert.ok(pending);
+  const failingService = createDreamService({
+    ...deps,
+    repository: {
+      ...repository,
+      update: async () => { throw new Error("Unable to remove pending"); },
+    },
+  });
+  await assert.rejects(failingService.resolvePending(pending.id, { action: "apply" }), /Unable to remove pending/);
+  const edited = await memory.get(id);
+  assert.notEqual(edited?.updatedAt, original.updatedAt);
+  const retry = await service.resolvePending(pending.id, { action: "apply" });
+  assert.equal(!retry.ok && retry.code, "stale_memory");
+  assert.deepEqual(await memory.get(id), edited);
+  assert.equal((await repository.read()).pending[0]?.id, pending.id);
 });
 
 test("Dream keeps oversized memories out of the shared store", async (t) => {

@@ -94,12 +94,36 @@ test("dream state survives closing and reopening the database", async (t) => {
   t.after(() => rm(directory, { recursive: true, force: true }));
   const first = await openDreamDatabase(directory);
   const expected = fullState();
+  expected.pending.push({
+    id: "pending_edit", text: "New text", suggestedTarget: "memory", reason: "ambiguous", createdAt: TIMESTAMP,
+    memoryChange: { op: "edit", id: "existing", expectedVersion: { text: "Original text", updatedAt: TIMESTAMP } },
+  });
   await createDreamRepository(first).update(() => ({ state: expected, result: undefined }));
   await first.close();
 
   const second = await openDreamDatabase(directory);
   t.after(() => second.close());
   assert.deepEqual(await createDreamRepository(second).read(), expected);
+});
+
+test("Dream v1 migration preserves existing append suggestions", async (t) => {
+  const directory = await tempDirectory("pi-muse-dream-sqlite-migrate");
+  t.after(() => rm(directory, { recursive: true, force: true }));
+  const managed = await openSqliteDatabase(join(directory, "main.sqlite"));
+  t.after(() => managed.close());
+  ensureSqliteModules(managed, [{
+    ...dreamModule,
+    version: 1,
+    ddl: dreamModule.ddl.map((statement) => statement.replace(",\n    memory_change_json TEXT", "")),
+  }]);
+  managed.database.exec("INSERT INTO dream_state VALUES (1, 1, NULL)");
+  managed.database.prepare("INSERT INTO dream_pending VALUES (?, ?, ?, ?, ?, ?, ?)")
+    .run("existing", 0, "Original suggestion", "user", "ambiguous", TIMESTAMP, SESSION);
+  ensureSqliteModules(managed, [dreamModule]);
+  assert.deepEqual((await createDreamRepository(managed).read()).pending, [{
+    id: "existing", text: "Original suggestion", suggestedTarget: "user", reason: "ambiguous",
+    createdAt: TIMESTAMP, sourceSessionId: SESSION,
+  }]);
 });
 
 test("corrupted rows are rejected instead of silently reset", async (t) => {
@@ -141,6 +165,6 @@ test("a missing module registration is reported instead of silently creating tab
   await assert.rejects(repository.read(), /module dream is not registered|missing schema ledger/);
 
   assert.equal(dreamModule.id, "dream");
-  assert.equal(dreamModule.version, 1);
+  assert.equal(dreamModule.version, 2);
   assert.deepEqual([...dreamModule.tables], ["dream_state", "dream_cursors", "dream_pending"]);
 });

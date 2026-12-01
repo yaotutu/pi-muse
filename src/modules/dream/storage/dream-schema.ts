@@ -1,3 +1,4 @@
+import { z } from "zod";
 import type { ManagedSqliteDatabase } from "../../../storage/sqlite-database.js";
 import { SQLITE_MODULE_LEDGER_TABLE, type SqliteModule } from "../../../storage/sqlite-modules.js";
 import { canonicalJson } from "../../../shared/canonical-json.js";
@@ -8,6 +9,12 @@ import {
   type DreamRun,
   type DreamState,
 } from "../domain/types.js";
+
+const memoryChangeSchema = z.strictObject({
+  op: z.enum(["edit", "delete"]),
+  id: z.string().min(1),
+  expectedVersion: z.strictObject({ text: z.string().min(1), updatedAt: z.iso.datetime() }),
+});
 
 /**
  * Dream 状态形状校验：开关、游标、最近运行与待决项必须是合法形状。
@@ -48,7 +55,7 @@ export const parseDreamState = (value: unknown): DreamState => {
       throw new InvalidDocumentError("dream");
     }
   }
-  const allowedPending = new Set(["id", "text", "suggestedTarget", "reason", "createdAt", "sourceSessionId"]);
+  const allowedPending = new Set(["id", "text", "suggestedTarget", "reason", "createdAt", "sourceSessionId", "memoryChange"]);
   if (
     !(state.pending as unknown[]).every((item) => {
       const pending = item as Record<string, unknown>;
@@ -58,7 +65,10 @@ export const parseDreamState = (value: unknown): DreamState => {
         typeof pending.text === "string" && pending.text.length > 0 &&
         typeof pending.suggestedTarget === "string" && targets.includes(pending.suggestedTarget) &&
         typeof pending.reason === "string" && reasons.includes(pending.reason) &&
-        typeof pending.createdAt === "string" && Number.isFinite(Date.parse(pending.createdAt));
+        typeof pending.createdAt === "string" && Number.isFinite(Date.parse(pending.createdAt)) &&
+        (pending.memoryChange === undefined || (
+          pending.suggestedTarget === "memory" && memoryChangeSchema.safeParse(pending.memoryChange).success
+        ));
     })
   ) {
     throw new InvalidDocumentError("dream");
@@ -78,7 +88,7 @@ export const parseDreamState = (value: unknown): DreamState => {
  * - dream_cursors 按来源会话保存游标，保留插入顺序。
  * - dream_pending 按行保存待确认建议，保留顺序与来源会话。
  */
-const DREAM_SCHEMA_VERSION = 1;
+const DREAM_SCHEMA_VERSION = 2;
 
 const DREAM_TABLE_DDL = [
   `CREATE TABLE IF NOT EXISTS dream_state (
@@ -98,7 +108,8 @@ const DREAM_TABLE_DDL = [
     suggested_target TEXT NOT NULL CHECK (suggested_target IN ('user', 'soul', 'instructions', 'memory')),
     reason TEXT NOT NULL CHECK (reason IN ('ambiguous', 'global_from_session', 'no_purpose')),
     created_at TEXT NOT NULL,
-    source_session_id TEXT
+    source_session_id TEXT,
+    memory_change_json TEXT
   )`,
 ] as const;
 
@@ -113,6 +124,10 @@ export const dreamModule: SqliteModule = {
   version: DREAM_SCHEMA_VERSION,
   tables: DREAM_TABLES,
   ddl: DREAM_TABLE_DDL,
+  migrate: (database, fromVersion) => {
+    if (fromVersion !== 1) throw new Error(`Unsupported Dream schema version ${fromVersion}`);
+    database.exec("ALTER TABLE dream_pending ADD COLUMN memory_change_json TEXT");
+  },
 };
 
 const tableExists = (managed: ManagedSqliteDatabase, table: string): boolean =>
@@ -160,7 +175,15 @@ type PendingRow = {
   id: string; position: number; text: string;
   suggested_target: DreamPending["suggestedTarget"];
   reason: DreamPending["reason"];
-  created_at: string; source_session_id: string | null;
+  created_at: string; source_session_id: string | null; memory_change_json: string | null;
+};
+
+const parseMemoryChange = (raw: string): NonNullable<DreamPending["memoryChange"]> => {
+  try {
+    return memoryChangeSchema.parse(JSON.parse(raw));
+  } catch {
+    throw new InvalidDocumentError("dream");
+  }
 };
 
 const parseLastRun = (raw: string | null): DreamRun | undefined => {
@@ -187,13 +210,14 @@ export const readDreamState = (managed: ManagedSqliteDatabase): DreamState => {
     cursors[row.session_id] = row.cursor;
   }
   const pending = (database.prepare(
-    "SELECT id, position, text, suggested_target, reason, created_at, source_session_id FROM dream_pending ORDER BY position",
+    "SELECT id, position, text, suggested_target, reason, created_at, source_session_id, memory_change_json FROM dream_pending ORDER BY position",
   ).all() as PendingRow[]).map<DreamPending>((row) => ({
     id: row.id,
     text: row.text,
     suggestedTarget: row.suggested_target,
     reason: row.reason,
     createdAt: row.created_at,
+    ...(row.memory_change_json !== null ? { memoryChange: parseMemoryChange(row.memory_change_json) } : {}),
     ...(row.source_session_id !== null ? { sourceSessionId: row.source_session_id } : {}),
   }));
   const lastRun = parseLastRun(stateRow.last_run_json);
@@ -211,6 +235,7 @@ const projectPending = (pending: DreamPending) => ({
   reason: pending.reason,
   createdAt: pending.createdAt,
   sourceSessionId: pending.sourceSessionId ?? null,
+  memoryChange: pending.memoryChange ?? null,
 });
 
 /**
@@ -260,7 +285,7 @@ export const applyDreamState = (
         old.index === index &&
         canonicalJson(projectPending(old.pending)) === canonicalJson(projectPending(pending))) return;
     database.prepare(
-      "INSERT INTO dream_pending (id, position, text, suggested_target, reason, created_at, source_session_id) VALUES (?, ?, ?, ?, ?, ?, ?) ON CONFLICT(id) DO UPDATE SET position = excluded.position, text = excluded.text, suggested_target = excluded.suggested_target, reason = excluded.reason, created_at = excluded.created_at, source_session_id = excluded.source_session_id",
+      "INSERT INTO dream_pending (id, position, text, suggested_target, reason, created_at, source_session_id, memory_change_json) VALUES (?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT(id) DO UPDATE SET position = excluded.position, text = excluded.text, suggested_target = excluded.suggested_target, reason = excluded.reason, created_at = excluded.created_at, source_session_id = excluded.source_session_id, memory_change_json = excluded.memory_change_json",
     ).run(
       pending.id,
       index,
@@ -269,6 +294,7 @@ export const applyDreamState = (
       pending.reason,
       pending.createdAt,
       pending.sourceSessionId ?? null,
+      pending.memoryChange ? canonicalJson(pending.memoryChange) : null,
     );
   });
 };
