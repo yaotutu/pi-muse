@@ -13,7 +13,7 @@ Message attachments enter model context with chat history; workspace files are p
 ## Agenda and Reminders {#agenda}
 
 「日程」 (Agenda) is a primary client entry. One item carries a schedule, a deadline, and reminders at the same time; the three are independent and each may be empty. Items live on the server, and chat can record or change them for you. See [Agenda, to-dos, and reminders](agenda.md) for the entry points, reminder rules, and limits.
-On Android, tap the bell in Chat to view agenda reminders and scheduled task results that requested notification. Opening an item marks it as read and opens the agenda item or run details.
+On Android, tap the bell in Chat to view agenda reminders and scheduled task results that requested notification. Opening an item marks it as read and opens the agenda item or run details. Filter to Unread, expand a preview, or mark all current notifications as read. Expanding a preview and receiving a new notification during the bulk action both preserve its unread status.
 
 ## Scheduled Tasks and Memory {#tasks-and-memory}
 
