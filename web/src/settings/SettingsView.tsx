@@ -1,9 +1,11 @@
 import { useEffect, useState } from "react";
 import {
   addMemory,
+  ApiError,
   editMemory,
   forgetMemory,
   getSessionSnapshot,
+  getMemory,
   getDreamOverview,
   updateDream,
   runDream,
@@ -38,7 +40,9 @@ export const SettingsView = () => {
   const [memories, setMemories] = useState<MemoryDto[]>([]);
   const [searchQuery, setSearchQuery] = useState("");
   const [draft, setDraft] = useState("");
-  const [editing, setEditing] = useState<{ id: string; text: string } | null>(null);
+  const [editing, setEditing] = useState<{ original: MemoryDto; text: string } | null>(null);
+  const [memoryBusy, setMemoryBusy] = useState(false);
+  const [memoryConflict, setMemoryConflict] = useState<{ id: string; latest?: MemoryDto; readError?: string } | null>(null);
   const [profile, setProfile] = useState<{ soul: string; user: string } | null>(null);
   const [instructions, setInstructions] = useState("");
   const [dreamOverview, setDreamOverview] = useState<DreamOverviewDto | null>(null);
@@ -57,6 +61,35 @@ export const SettingsView = () => {
     void listMemories(query).then(setMemories, (e: Error) => flash(e.message));
   };
 
+  const readMemoryConflict = async (id: string) => {
+    try {
+      setMemoryConflict({ id, latest: await getMemory(id) });
+    } catch (error) {
+      const readError = error instanceof ApiError && error.status === 404 ? "记忆已删除" : "无法读取当前版本";
+      setMemoryConflict({ id, readError });
+    }
+  };
+
+  const mutateMemory = async (id: string, action: () => Promise<unknown>, onSuccess: () => void) => {
+    setMemoryBusy(true);
+    try {
+      await action();
+      setMemoryConflict(null);
+      onSuccess();
+      reloadMemories();
+    } catch (error) {
+      if (error instanceof ApiError && (error.status === 409 || error.status === 404)) {
+        setMemoryConflict({ id });
+        await readMemoryConflict(id);
+        reloadMemories();
+      } else {
+        flash(error instanceof Error ? error.message : "操作失败");
+      }
+    } finally {
+      setMemoryBusy(false);
+    }
+  };
+
   const reload = () => {
     void getSessionSnapshot().then((data) => {
       setIdentity(data.identity);
@@ -69,6 +102,8 @@ export const SettingsView = () => {
   };
 
   useEffect(reload, []);
+
+  const latestMemory = memoryConflict?.latest;
 
   return (
     <div className="h-full overflow-y-auto px-6 py-5">
@@ -157,74 +192,111 @@ export const SettingsView = () => {
               className="flex-1 rounded-lg border border-stone-300 px-3 py-1.5 text-sm outline-none focus:border-stone-500"
             />
           </div>
+          {memoryConflict && (
+            <div role="status" className="mt-3 space-y-2 rounded-lg border border-amber-200 p-3 text-sm">
+              <p>{memoryConflict.readError ?? "记忆已变更，请查看当前版本。"}</p>
+              {latestMemory && (
+                <p className="whitespace-pre-wrap">{latestMemory.text}</p>
+              )}
+              {!latestMemory && (
+                <button
+                  disabled={memoryBusy}
+                  onClick={() => {
+                    setMemoryBusy(true);
+                    void readMemoryConflict(memoryConflict.id).finally(() => setMemoryBusy(false));
+                  }}
+                  className="rounded border border-stone-300 px-3 py-1 text-xs"
+                >
+                  重新读取当前版本
+                </button>
+              )}
+              {editing && latestMemory && (
+                <button
+                  disabled={memoryBusy}
+                  onClick={() => {
+                    setEditing({ ...editing, original: latestMemory });
+                    setMemoryConflict(null);
+                  }}
+                  className="rounded border border-stone-300 px-3 py-1 text-xs"
+                >
+                  以当前版本为基准继续编辑
+                </button>
+              )}
+              {!editing && (
+                <button
+                  disabled={memoryBusy}
+                  onClick={() => { setMemoryConflict(null); reloadMemories(); }}
+                  className="rounded border border-stone-300 px-3 py-1 text-xs"
+                >
+                  取消删除
+                </button>
+              )}
+              {!editing && latestMemory && (
+                <button
+                  disabled={memoryBusy}
+                  onClick={() => void mutateMemory(latestMemory.id, () => forgetMemory(latestMemory.id, latestMemory), () => flash("已删除"))}
+                  className="rounded border border-red-200 px-3 py-1 text-xs text-red-600"
+                >
+                  删除当前版本
+                </button>
+              )}
+            </div>
+          )}
+          {editing && (
+            <div className="mt-3 space-y-2 rounded-lg border border-stone-200 p-3 text-sm">
+              <textarea
+                aria-label="记忆草稿"
+                value={editing.text}
+                disabled={memoryBusy}
+                onChange={(e) => setEditing({ ...editing, text: e.target.value })}
+                rows={2}
+                className="w-full resize-none rounded border border-stone-300 px-2 py-1 text-sm outline-none focus:border-stone-500"
+              />
+              <div className="flex gap-2">
+                <button
+                  disabled={memoryBusy || memoryConflict?.id === editing.original.id}
+                  onClick={() => void mutateMemory(
+                    editing.original.id,
+                    () => editMemory(editing.original.id, editing.text, editing.original),
+                    () => { setEditing(null); flash("已修改"); },
+                  )}
+                  className="rounded bg-stone-800 px-3 py-1 text-xs font-medium text-white disabled:opacity-50"
+                >
+                  保存
+                </button>
+                <button
+                  disabled={memoryBusy}
+                  onClick={() => { setEditing(null); setMemoryConflict(null); }}
+                  className="rounded border border-stone-300 px-3 py-1 text-xs text-stone-600"
+                >
+                  取消
+                </button>
+              </div>
+            </div>
+          )}
           <div className="mt-3 space-y-2">
             {memories.length === 0 && (
               <p className="py-2 text-center text-sm text-stone-400">还没有匹配的记忆</p>
             )}
-            {memories.map((memory) => (
-              <div
-                key={memory.id}
-                className="rounded-lg border border-stone-200 px-3 py-2 text-sm"
-              >
-                {editing?.id === memory.id ? (
-                  <div className="space-y-2">
-                    <textarea
-                      value={editing.text}
-                      onChange={(e) => setEditing({ id: memory.id, text: e.target.value })}
-                      rows={2}
-                      className="w-full resize-none rounded border border-stone-300 px-2 py-1 text-sm outline-none focus:border-stone-500"
-                    />
-                    <div className="flex gap-2">
-                      <button
-                        onClick={() =>
-                          void editMemory(memory.id, editing.text).then(
-                            () => {
-                              setEditing(null);
-                              reloadMemories();
-                              flash("已修改");
-                            },
-                            (e: Error) => flash(e.message),
-                          )
-                        }
-                        className="rounded bg-stone-800 px-3 py-1 text-xs font-medium text-white"
-                      >
-                        保存
-                      </button>
-                      <button
-                        onClick={() => setEditing(null)}
-                        className="rounded border border-stone-300 px-3 py-1 text-xs text-stone-600"
-                      >
-                        取消
-                      </button>
-                    </div>
-                  </div>
-                ) : (
-                  <div className="flex items-start justify-between gap-3">
-                    <p className="whitespace-pre-wrap text-stone-700">{memory.text}</p>
-                    <div className="flex shrink-0 gap-1">
-                      <button
-                        onClick={() => setEditing({ id: memory.id, text: memory.text })}
-                        className="rounded border border-stone-300 px-2 py-0.5 text-xs text-stone-600 hover:bg-stone-50"
-                      >
-                        编辑
-                      </button>
-                      <button
-                        onClick={() =>
-                          void forgetMemory(memory.id).then(
-                            () => {
-                              reloadMemories();
-                              flash("已删除");
-                            },
-                            (e: Error) => flash(e.message),
-                          )
-                        }
-                        className="rounded border border-red-200 px-2 py-0.5 text-xs text-red-600 hover:bg-red-50"
-                      >
-                        忘记
-                      </button>
-                    </div>
-                  </div>
-                )}
+            {memories.filter((memory) => memory.id !== editing?.original.id).map((memory) => (
+              <div key={memory.id} className="flex items-start justify-between gap-3 rounded-lg border border-stone-200 px-3 py-2 text-sm">
+                <p className="whitespace-pre-wrap text-stone-700">{memory.text}</p>
+                <div className="flex shrink-0 gap-1">
+                  <button
+                    disabled={memoryBusy || editing !== null}
+                    onClick={() => { setMemoryConflict(null); setEditing({ original: memory, text: memory.text }); }}
+                    className="rounded border border-stone-300 px-2 py-0.5 text-xs text-stone-600 hover:bg-stone-50 disabled:opacity-50"
+                  >
+                    编辑
+                  </button>
+                  <button
+                    disabled={memoryBusy || editing !== null || memoryConflict?.id === memory.id}
+                    onClick={() => void mutateMemory(memory.id, () => forgetMemory(memory.id, memory), () => flash("已删除"))}
+                    className="rounded border border-red-200 px-2 py-0.5 text-xs text-red-600 hover:bg-red-50 disabled:opacity-50"
+                  >
+                    忘记
+                  </button>
+                </div>
               </div>
             ))}
           </div>

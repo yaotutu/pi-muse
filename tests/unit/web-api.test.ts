@@ -128,17 +128,22 @@ test("memory client uses dedicated /api/memories routes with query params, patch
   // 4. editMemory
   const editedMem = { ...memory, text: "User likes tea" };
   body = editedMem;
-  const edited = await editMemory("mem-1", "User likes tea");
+  const edited = await editMemory("mem-1", "User likes tea", item);
   assert.deepEqual(edited, editedMem);
   assert.equal(requests[3].path, "/api/memories/mem-1");
   assert.equal(requests[3].init?.method, "PATCH");
-  assert.deepEqual(JSON.parse(String(requests[3].init?.body)), { text: "User likes tea" });
+  assert.deepEqual(JSON.parse(String(requests[3].init?.body)), {
+    text: "User likes tea", expectedVersion: { updatedAt: item.updatedAt, text: item.text },
+  });
 
   // 5. forgetMemory
   body = { ok: true, id: "mem-1" };
-  await forgetMemory("mem-1");
+  await forgetMemory("mem-1", edited);
   assert.equal(requests[4].path, "/api/memories/mem-1");
   assert.equal(requests[4].init?.method, "DELETE");
+  assert.deepEqual(JSON.parse(String(requests[4].init?.body)), {
+    expectedVersion: { updatedAt: edited.updatedAt, text: edited.text },
+  });
 
   // 6. 错误处理
   status = 404;

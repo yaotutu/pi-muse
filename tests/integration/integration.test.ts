@@ -1157,14 +1157,15 @@ test("P3 memory: REST CRUD, chat tool write, prompt injection and identity setti
   const single = await h.request(`/api/memories/${created.id}`).then((x) => x.json());
   assert.equal(single.text, "MEMORY-REST 用户每天早上跑步");
   const edited = await h
-    .request(`/api/memories/${created.id}`, { text: "MEMORY-REST 用户改为晚上跑步" }, "PATCH")
+    .request(`/api/memories/${created.id}`, { text: "MEMORY-REST 用户改为晚上跑步", expectedVersion: { updatedAt: single.updatedAt, text: single.text } }, "PATCH")
     .then((x) => x.json());
   assert.equal(edited.text, "MEMORY-REST 用户改为晚上跑步");
+  const deleteBody = { expectedVersion: { updatedAt: edited.updatedAt, text: edited.text } };
   assert.equal(
-    (await h.request(`/api/memories/${created.id}`, undefined, "DELETE")).status,
+    (await h.request(`/api/memories/${created.id}`, deleteBody, "DELETE")).status,
     200,
   );
-  assert.equal((await h.request("/api/memories/missing", undefined, "DELETE")).status, 404);
+  assert.equal((await h.request("/api/memories/missing", deleteBody, "DELETE")).status, 404);
   // 对话式：说"记住 X"→ memory 工具真实写入 memory.json。
   const ev = await h.events(input([user("记住我每周三健身")], "mem-run"));
   assert.equal(ev.at(-1)?.type, "RUN_FINISHED");

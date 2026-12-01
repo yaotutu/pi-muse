@@ -50,6 +50,7 @@ type JsonSchema = {
   type?: string | string[];
   description?: string;
   enum?: string[];
+  const?: unknown;
   default?: unknown;
   minimum?: number;
   maximum?: number;
@@ -802,6 +803,13 @@ test("docs: memory and Dream endpoints pin layering, capacity, prompt inheritanc
   const memoryPatch = paths["/api/memories/{id}"]?.patch;
   const memoryDelete = paths["/api/memories/{id}"]?.delete;
   assert.ok(memoryDetail && memoryPatch && memoryDelete);
+  for (const [operation, required] of [[memoryPatch, ["expectedVersion", "text"]], [memoryDelete, ["expectedVersion"]]] as const) {
+    assert.equal(operation.requestBody?.required, true);
+    const schema = operation.requestBody.content["application/json"].schema;
+    assert.deepEqual(schema.required?.slice().sort(), required);
+    assert.deepEqual(schema.properties?.expectedVersion?.required?.slice().sort(), ["text", "updatedAt"]);
+    assert.equal(operation.responses["409"]?.content?.["application/json"]?.schema?.properties?.code?.const, "MEMORY_VERSION_CONFLICT");
+  }
 
   const globalGet = paths["/api/dream"]?.get;
   const globalPut = paths["/api/dream"]?.put;

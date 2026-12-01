@@ -34,7 +34,7 @@ export class MemoryChangedError extends Error {
   }
 }
 
-type MemoryVersion = Pick<MemoryItem, "text" | "updatedAt">;
+export type MemoryVersion = Pick<MemoryItem, "text" | "updatedAt">;
 
 const requireMemoryVersion = (item: MemoryItem, expected?: MemoryVersion) => {
   if (expected && (item.updatedAt !== expected.updatedAt || item.text !== expected.text)) {
@@ -124,12 +124,18 @@ export const createMemoryService = (repository: MemoryRepository, identityReader
           result: item,
         };
       }),
-    edit: (id: string, text: string, expected?: MemoryVersion): Promise<MemoryItem | undefined> =>
+    edit: (
+      id: string,
+      text: string,
+      expected?: MemoryVersion,
+      options?: { allowAlreadyApplied: boolean },
+    ): Promise<MemoryItem | undefined> =>
       repository.update((state) => {
         const found = state.memories.find((item) => item.id === id);
         if (!found) return { result: undefined };
         const normalized = normalizeMemoryText(text);
-        if (expected && found.text === normalized) return { result: found };
+        // Dream 可将已达到目标文本的变更视为完成，HTTP 写入始终先校验版本。
+        if (options?.allowAlreadyApplied && found.text === normalized) return { result: found };
         requireMemoryVersion(found, expected);
         const edited = { ...found, text: normalized, updatedAt: now() };
         return {

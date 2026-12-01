@@ -239,7 +239,7 @@ export const createDreamService = (deps: DreamDependencies) => {
               const expected = memoryAtProposal.get(item.id);
               if (!expected) continue;
               const applied = item.op === "edit"
-                ? await memory.edit(item.id, item.text, expected)
+                ? await memory.edit(item.id, item.text, expected, { allowAlreadyApplied: true })
                 : await memory.forget(item.id, expected);
               if (applied) changed.add("memory");
             }

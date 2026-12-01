@@ -10,6 +10,8 @@ The client has no memory page and no Dream page: memories are read and written t
 
 ## Manage long-term memories {#manage-long-term-memories}
 
+On Android, open More → Assistant → Memory to search, add, view, edit, or delete memories. If the entry changed on the server, review its latest content before continuing.
+
 Use `/api/memories` to browse, search by keyword, add, edit or delete. The limit is 500 records, each 1–2000 characters. A full store rejects additions rather than discarding records. Search is case-insensitive substring matching.
 
 Memories live as plain text in `state/assistant/memory.md`, one record per line with a stable id, so you can read or edit them directly. Tool edits and deletes still match by id exactly. If the file format is damaged the server reports a clear error instead of treating it as an empty store or silently dropping records.

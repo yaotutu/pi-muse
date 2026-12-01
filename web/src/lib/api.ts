@@ -1,3 +1,4 @@
+import type { MemoryVersion } from "../../../src/modules/memory/domain/memory-service.js";
 // 服务端契约类型（仅 import type，不进入打包产物）：字段变化即编译报错。
 import type { IdentitySnapshotDto } from "../../../src/modules/identity/http/schemas.js";
 import type { ChatMessageDto, ConversationSnapshotDto, SessionDto } from "../../../src/conversation/http/schemas.js";
@@ -403,18 +404,19 @@ export const addMemory = async (text: string): Promise<MemoryDto> => {
   return response.json();
 };
 
-export const editMemory = async (id: string, text: string): Promise<MemoryDto> => {
+export const editMemory = async (id: string, text: string, expectedVersion: MemoryVersion): Promise<MemoryDto> => {
   const response = await request(`/api/memories/${id}`, {
     method: "PATCH",
-    body: JSON.stringify({ text }),
+    body: JSON.stringify({ text, expectedVersion: { updatedAt: expectedVersion.updatedAt, text: expectedVersion.text } }),
   });
   if (!response.ok) throw new ApiError(response.status, "保存失败");
   return response.json();
 };
 
-export const forgetMemory = async (id: string): Promise<void> => {
+export const forgetMemory = async (id: string, expectedVersion: MemoryVersion): Promise<void> => {
   const response = await request(`/api/memories/${id}`, {
     method: "DELETE",
+    body: JSON.stringify({ expectedVersion: { updatedAt: expectedVersion.updatedAt, text: expectedVersion.text } }),
   });
   if (!response.ok) throw new ApiError(response.status, "删除失败");
 };

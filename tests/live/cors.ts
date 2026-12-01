@@ -75,14 +75,15 @@ const execute = async (options: { configPath: string; keepArtifacts: boolean }) 
       signal: AbortSignal.timeout(10_000),
     });
     assert.equal(createRes.status, 200, "REST memory creation failed");
-    createdMemoryId = ((await createRes.json()) as { id: string }).id;
+    const { id, updatedAt, text } = (await createRes.json()) as { id: string; updatedAt: string; text: string };
+    createdMemoryId = id;
 
     // 5. 真实 PATCH 跨域修改记忆，断言 200、CORS 回显及 GET 落盘
     const updatedText = `${marker}-updated`;
     const patchRes = await fetch(`${baseUrl}/api/memories/${createdMemoryId}`, {
       method: "PATCH",
       headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json", Origin: "http://localhost:8082" },
-      body: JSON.stringify({ text: updatedText }),
+      body: JSON.stringify({ text: updatedText, expectedVersion: { updatedAt, text } }),
       signal: AbortSignal.timeout(10_000),
     });
     assert.equal(patchRes.status, 200);
@@ -100,7 +101,7 @@ const execute = async (options: { configPath: string; keepArtifacts: boolean }) 
     const unauthPatch = await fetch(`${baseUrl}/api/memories/${createdMemoryId}`, {
       method: "PATCH",
       headers: { "Content-Type": "application/json", Origin: "http://localhost:8082" },
-      body: JSON.stringify({ text: `${marker}-unauthorized` }),
+      body: JSON.stringify({ text: `${marker}-unauthorized`, expectedVersion: { updatedAt, text } }),
       signal: AbortSignal.timeout(10_000),
     });
     assert.equal(unauthPatch.status, 401);
@@ -118,15 +119,15 @@ const execute = async (options: { configPath: string; keepArtifacts: boolean }) 
         headers: { Authorization: `Bearer ${token}` }, signal: AbortSignal.timeout(10_000),
       }).then(async (response) => {
         assert.equal(response.status, 200);
-        return (await response.json()) as { memories: { id: string; text: string }[] };
+        return (await response.json()) as { memories: { id: string; updatedAt: string; text: string }[] };
       }).catch(() => null);
       cleanup.memoryDeleted = remaining !== null;
-      const ids = new Set(remaining?.memories.filter((item) => item.text === marker || item.text === `${marker}-updated`).map((item) => item.id));
-      if (createdMemoryId) ids.add(createdMemoryId);
-      for (const id of ids) {
+      const items = remaining?.memories.filter((item) => item.id === createdMemoryId || item.text === marker || item.text === `${marker}-updated`) ?? [];
+      for (const { id, updatedAt, text } of items) {
         const delMem = await fetch(`${baseUrl}/api/memories/${id}`, {
           method: "DELETE",
-          headers: { Authorization: `Bearer ${token}` },
+          headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+          body: JSON.stringify({ expectedVersion: { updatedAt, text } }),
           signal: AbortSignal.timeout(10_000),
         }).catch(() => null);
         cleanup.memoryDeleted = cleanup.memoryDeleted && delMem?.status === 200;

@@ -1,8 +1,8 @@
 import { Hono } from "hono";
 import type { MemoryService } from "../domain/memory-service.js";
-import { MemoryLimitError } from "../domain/memory-service.js";
+import { MemoryChangedError, MemoryLimitError } from "../domain/memory-service.js";
 import type { MemoryItem } from "../domain/types.js";
-import { createMemorySchema, memoriesQuerySchema, updateMemorySchema } from "./schemas.js";
+import { createMemorySchema, deleteMemorySchema, memoriesQuerySchema, updateMemorySchema } from "./schemas.js";
 
 const parseQueryObject = (url: URL): Record<string, string> | undefined => {
   const values: Record<string, string> = {};
@@ -19,6 +19,12 @@ export const createMemoriesRoutes = (
 ) => {
   const { memory } = dependencies;
   const app = new Hono();
+  app.onError((error, c) => {
+    if (error instanceof MemoryChangedError) {
+      return c.json({ error: "Memory version has changed", code: "MEMORY_VERSION_CONFLICT" }, 409);
+    }
+    throw error;
+  });
 
   app.get("/api/memories", async (c) => {
     const raw = parseQueryObject(new URL(c.req.url));
@@ -66,13 +72,15 @@ export const createMemoriesRoutes = (
   app.patch("/api/memories/:id", async (c) => {
     const parsed = updateMemorySchema.safeParse(await c.req.json().catch(() => undefined));
     if (!parsed.success) return c.json({ error: "Invalid memory request", code: "INVALID_REQUEST" }, 400);
-    const item = await memory.edit(c.req.param("id"), parsed.data.text);
+    const item = await memory.edit(c.req.param("id"), parsed.data.text, parsed.data.expectedVersion);
     return item ? c.json(item) : c.json({ error: "Memory not found", code: "MEMORY_NOT_FOUND" }, 404);
   });
 
   app.delete("/api/memories/:id", async (c) => {
     const id = c.req.param("id");
-    const ok = await memory.forget(id);
+    const parsed = deleteMemorySchema.safeParse(await c.req.json().catch(() => undefined));
+    if (!parsed.success) return c.json({ error: "Invalid memory request", code: "INVALID_REQUEST" }, 400);
+    const ok = await memory.forget(id, parsed.data.expectedVersion);
     return ok ? c.json({ ok: true as const, id }) : c.json({ error: "Memory not found", code: "MEMORY_NOT_FOUND" }, 404);
   });
 

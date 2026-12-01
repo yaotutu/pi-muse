@@ -123,31 +123,54 @@ test("memories REST API: CRUD lifecycle, query parameters, sorting, limits and s
   assert.equal((await request("/api/memories?order=invalid")).status, 400);
   assert.equal((await request("/api/memories?q=a&q=b")).status, 400);
 
-  // 8. PATCH /api/memories/:id 修改记忆
-  const patchRes = await request(`/api/memories/${mem1.id}`, {
-    method: "PATCH",
-    body: JSON.stringify({ text: "用户喜欢喝手冲咖啡" }),
-  });
-  assert.equal(patchRes.status, 200);
-  const patched = memoryItem.parse(await patchRes.json());
+  const path = `/api/memories/${mem1.id}`;
+  const expectedVersion = { updatedAt: mem1.updatedAt, text: mem1.text };
+  const mutate = (method: "PATCH" | "DELETE", body?: object, target = path) =>
+    request(target, { method, body: body === undefined ? undefined : JSON.stringify(body) });
+
+  for (const [method, body] of [["PATCH", { text: "new" }], ["DELETE", undefined]] as const) {
+    const response = await mutate(method, body);
+    assert.equal(response.status, 400);
+    assert.equal((await response.json()).code, "INVALID_REQUEST");
+  }
+  assert.equal((await mutate("DELETE", { expectedVersion: { text: mem1.text } })).status, 400);
+  assert.equal((await mutate("PATCH", { text: "", expectedVersion })).status, 400);
+  assert.equal((await mutate("PATCH", { text: "new", expectedVersion }, "/api/memories/non-existent-id")).status, 404);
+
+  // 同一个版本并发编辑时，只有先获得写队列的一方成功。
+  const results = await Promise.all([
+    mutate("PATCH", { text: "用户喜欢喝手冲咖啡", expectedVersion }),
+    mutate("PATCH", { text: "用户喜欢喝茶", expectedVersion }),
+  ]);
+  assert.deepEqual(results.map((response) => response.status).sort(), [200, 409]);
+  const patched = memoryItem.parse(await results.find((response) => response.status === 200)!.json());
+  const rejected = results.find((response) => response.status === 409)!;
+  assert.equal((await rejected.json()).code, "MEMORY_VERSION_CONFLICT");
   assert.equal(patched.id, mem1.id);
-  assert.equal(patched.text, "用户喜欢喝手冲咖啡");
   assert.equal(patched.source, mem1.source);
   assert.equal(patched.createdAt, mem1.createdAt);
 
-  // PATCH 参数校验
-  assert.equal((await request(`/api/memories/${mem1.id}`, { method: "PATCH", body: JSON.stringify({ text: "" }) })).status, 400);
-  assert.equal((await request("/api/memories/non-existent-id", { method: "PATCH", body: JSON.stringify({ text: "new" }) })).status, 404);
+  const staleRetry = await mutate("PATCH", { text: patched.text, expectedVersion });
+  assert.equal(staleRetry.status, 409);
+  assert.equal((await staleRetry.json()).code, "MEMORY_VERSION_CONFLICT");
 
-  // 9. DELETE /api/memories/:id 删除记忆
-  const delRes = await request(`/api/memories/${mem1.id}`, { method: "DELETE" });
+  // 两个字段都必须精确匹配，即使另一个字段已经是当前版本。
+  for (const staleVersion of [
+    { updatedAt: patched.updatedAt, text: mem1.text },
+    { updatedAt: "2000-01-01T00:00:00.000Z", text: patched.text },
+  ]) {
+    const response = await mutate("DELETE", { expectedVersion: staleVersion });
+    assert.equal(response.status, 409);
+    assert.equal((await response.json()).code, "MEMORY_VERSION_CONFLICT");
+  }
+  assert.deepEqual(await (await request(path)).json(), patched);
+
+  const deleteBody = { expectedVersion: { updatedAt: patched.updatedAt, text: patched.text } };
+  const delRes = await mutate("DELETE", deleteBody);
   assert.equal(delRes.status, 200);
   assert.deepEqual(deleteMemoryResponse.parse(await delRes.json()), { ok: true, id: mem1.id });
-
-  // 再次删除返回 404
-  assert.equal((await request(`/api/memories/${mem1.id}`, { method: "DELETE" })).status, 404);
-  // 获取已删除条目返回 404
-  assert.equal((await request(`/api/memories/${mem1.id}`)).status, 404);
+  assert.equal((await mutate("DELETE", deleteBody)).status, 404);
+  assert.equal((await request(path)).status, 404);
 
   // 列表仅剩 mem2
   const finalList = memoriesResponse.parse(await (await request("/api/memories")).json());

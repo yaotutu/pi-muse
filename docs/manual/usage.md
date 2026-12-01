@@ -18,7 +18,7 @@
 ## 定时任务与记忆 {#tasks-and-memory}
 
 - [定时任务](scheduled-tasks.md)：通过聊天创建定时任务，在「会话详情 → 定时任务」查看当前会话的任务。
-- [记忆与 Dream](memory-and-dream.md)：长期记忆查询和管理，以及独立配置的记忆整理；客户端未提供管理页，按服务端接口操作。
+- [记忆与 Dream](memory-and-dream.md)：长期记忆查询和管理，以及独立配置的记忆整理；Android 在「更多 → 助手 → 记忆」管理长期记忆，Dream 整理通过服务端管理。
 
 ## 资料与设置 {#profile-and-settings}
 

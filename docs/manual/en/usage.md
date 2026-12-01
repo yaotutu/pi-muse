@@ -18,7 +18,7 @@ On Android, tap the bell in Chat to view agenda reminders and scheduled task res
 ## Scheduled Tasks and Memory {#tasks-and-memory}
 
 - [Scheduled tasks](scheduled-tasks.md): create scheduled jobs through chat and review the current session’s jobs under 「会话详情 → 定时任务」.
-- [Memory and Dream](memory-and-dream.md): long-term memory search and management, plus separately configured consolidation. The client has no management page, so use the server interfaces.
+- [Memory and Dream](memory-and-dream.md): long-term memory search and management, plus separately configured consolidation. On Android, manage long-term memory under More → Assistant → Memory. Use the server interfaces to manage Dream consolidation.
 
 ## Profile and Settings {#profile-and-settings}
 

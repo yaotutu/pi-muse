@@ -36,6 +36,14 @@
 
 ## 变更与须知记录
 
+### 2026-12-01 — 长期记忆修改和删除需要原始版本
+
+- **影响端形态** `all`
+- **类型** `breaking`
+- **契约入口** `/docs` 的「记忆」分组，`PATCH` 和 `DELETE /api/memories/{id}`。
+- 修改和删除都需要 JSON 请求体，携带用户读到的版本。将该条目原始 `updatedAt` 与 `text` 原样放入 `expectedVersion`，包括原始空白和换行。
+- 收到 `409 MEMORY_VERSION_CONFLICT` 时，保留修改草稿，通过详情接口读取并显示当前条目，待用户确认后再提交。条目已删除时返回 `404 MEMORY_NOT_FOUND`。
+
 ### 2026-11-30 — 主聊天 MCP 单服务选用开关
 
 - `PATCH /api/assistant/mcp/:name` 接收 `{ "enabled": boolean }`，返回与 `GET /api/assistant/mcp` 相同的最新选用清单。
